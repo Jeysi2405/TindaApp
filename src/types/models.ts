@@ -150,5 +150,11 @@ export interface UpdateCheckResult {
   updateAvailable: boolean;
   checkedAt: string;
   message: string;
+  releaseTitle?: string | null;
+  releaseNotes?: string | null;
+  releaseUrl?: string | null;
+  apkDownloadUrl?: string | null;
+  apkFileName?: string | null;
+  apkSizeBytes?: number | null;
 }
 

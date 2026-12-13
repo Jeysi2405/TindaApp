@@ -33,6 +33,8 @@ class TindaLiteRTModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TindaLiteRT")
 
+    Events("onApkDownloadProgress")
+
     AsyncFunction("isLiteRTAvailableAsync") {
       try {
         getOrCreateModel().isReady()
@@ -165,6 +167,41 @@ class TindaLiteRTModule : Module() {
         "locationLabel" to result.locationLabel,
         "bytesWritten" to result.bytesWritten,
         "exportedAt" to result.exportedAt
+      )
+    }.runOnQueue(Queues.DEFAULT)
+
+    AsyncFunction("downloadUpdateApkAsync") { url: String, fileName: String ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android application context is unavailable")
+      val result = ApkUpdateManager.downloadApk(
+        context = context.applicationContext,
+        urlString = url,
+        requestedFileName = fileName
+      ) { bytesDownloaded, totalBytes, progress, bytesPerSecond ->
+        sendEvent(
+          "onApkDownloadProgress",
+          mapOf(
+            "bytesDownloaded" to bytesDownloaded,
+            "totalBytes" to totalBytes,
+            "progress" to progress,
+            "bytesPerSecond" to bytesPerSecond
+          )
+        )
+      }
+      mapOf(
+        "filePath" to result.filePath,
+        "fileName" to result.fileName,
+        "bytesDownloaded" to result.bytesDownloaded
+      )
+    }.runOnQueue(Queues.DEFAULT)
+
+    AsyncFunction("installDownloadedApkAsync") { filePath: String ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android application context is unavailable")
+      val result = ApkUpdateManager.installApk(context.applicationContext, filePath)
+      mapOf(
+        "launched" to result.launched,
+        "needsPermission" to result.needsPermission
       )
     }.runOnQueue(Queues.DEFAULT)
 

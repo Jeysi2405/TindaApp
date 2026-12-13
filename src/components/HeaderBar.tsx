@@ -4,9 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 export interface HeaderBarProps {
   pendingOutboxCount: number;
   subtitle?: string;
+  showBadges?: boolean;
 }
 
-export function HeaderBar({ pendingOutboxCount, subtitle }: HeaderBarProps) {
+export function HeaderBar({
+  pendingOutboxCount,
+  subtitle,
+  showBadges = true,
+}: HeaderBarProps) {
   return (
     <View style={styles.container}>
       <View style={styles.titleBlock}>
@@ -16,15 +21,17 @@ export function HeaderBar({ pendingOutboxCount, subtitle }: HeaderBarProps) {
         </Text>
       </View>
 
-      <View style={styles.badges}>
-        <View style={styles.offlinePill}>
-          <View style={styles.greenDot} />
-          <Text style={styles.offlineText}>SQLite Local</Text>
+      {showBadges ? (
+        <View style={styles.badges}>
+          <View style={styles.offlinePill}>
+            <View style={styles.greenDot} />
+            <Text style={styles.offlineText}>SQLite Local</Text>
+          </View>
+          <View style={styles.outboxPill}>
+            <Text style={styles.outboxText}>Outbox: {pendingOutboxCount}</Text>
+          </View>
         </View>
-        <View style={styles.outboxPill}>
-          <Text style={styles.outboxText}>Outbox: {pendingOutboxCount}</Text>
-        </View>
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -32,6 +39,7 @@ export function HeaderBar({ pendingOutboxCount, subtitle }: HeaderBarProps) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#0F766E',
+    minHeight: 66,
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',

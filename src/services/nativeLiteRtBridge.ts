@@ -1,12 +1,18 @@
 import {
+  downloadUpdateApkAsync,
   exportCsvToDownloadsAsync,
   exportSqliteBackupToDownloadsAsync,
   getBackgroundForecastStatusAsync,
+  installDownloadedApkAsync,
   isLiteRTAvailableAsync,
   isNativeLiteRTLinked,
   predictBatchDemandAsync,
   scheduleBackgroundForecastAsync,
+  subscribeApkDownloadProgress,
   triggerImmediateBackgroundForecastAsync,
+  type ApkDownloadProgressEvent,
+  type ApkDownloadResult,
+  type ApkInstallResult,
   type BackgroundForecastStatus,
   type LocalBackupExportResult,
 } from '../../modules/tinda-litert';
@@ -22,13 +28,19 @@ export const androidLiteRtBackend: LiteRtInferenceBackend = {
 };
 
 export {
+  downloadUpdateApkAsync,
   exportCsvToDownloadsAsync,
   exportSqliteBackupToDownloadsAsync,
   getBackgroundForecastStatusAsync,
+  installDownloadedApkAsync,
   isLiteRTAvailableAsync,
   isNativeLiteRTLinked,
   scheduleBackgroundForecastAsync,
+  subscribeApkDownloadProgress,
   triggerImmediateBackgroundForecastAsync,
+  type ApkDownloadProgressEvent,
+  type ApkDownloadResult,
+  type ApkInstallResult,
   type BackgroundForecastStatus,
   type LocalBackupExportResult,
 };

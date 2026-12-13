@@ -15,7 +15,29 @@ export interface LocalBackupExportResult {
   exportedAt: string;
 }
 
+export interface ApkDownloadProgressEvent {
+  bytesDownloaded: number;
+  totalBytes: number;
+  progress: number;
+  bytesPerSecond: number;
+}
+
+export interface ApkDownloadResult {
+  filePath: string;
+  fileName: string;
+  bytesDownloaded: number;
+}
+
+export interface ApkInstallResult {
+  launched: boolean;
+  needsPermission: boolean;
+}
+
 interface TindaLiteRTNativeModule {
+  addListener?: (
+    eventName: 'onApkDownloadProgress',
+    listener: (event: ApkDownloadProgressEvent) => void
+  ) => { remove(): void };
   isLiteRTAvailableAsync(): Promise<boolean>;
   predictNext7DaysDemandAsync(features: number[]): Promise<number>;
   predictBatchDemandAsync(
@@ -36,6 +58,11 @@ interface TindaLiteRTNativeModule {
     fileName: string,
     csvContent: string
   ): Promise<LocalBackupExportResult>;
+  downloadUpdateApkAsync(
+    url: string,
+    fileName: string
+  ): Promise<ApkDownloadResult>;
+  installDownloadedApkAsync(filePath: string): Promise<ApkInstallResult>;
 }
 
 const nativeModule =
@@ -126,4 +153,36 @@ export async function exportCsvToDownloadsAsync(
     );
   }
   return nativeModule.exportCsvToDownloadsAsync(fileName, csvContent);
+}
+
+export function subscribeApkDownloadProgress(
+  listener: (event: ApkDownloadProgressEvent) => void
+): { remove(): void } {
+  if (!nativeModule || typeof nativeModule.addListener !== 'function') {
+    return { remove: () => {} };
+  }
+  return nativeModule.addListener('onApkDownloadProgress', listener);
+}
+
+export async function downloadUpdateApkAsync(
+  url: string,
+  fileName: string
+): Promise<ApkDownloadResult> {
+  if (!nativeModule) {
+    throw new Error(
+      'Direct APK update download requires the Android native build.'
+    );
+  }
+  return nativeModule.downloadUpdateApkAsync(url, fileName);
+}
+
+export async function installDownloadedApkAsync(
+  filePath: string
+): Promise<ApkInstallResult> {
+  if (!nativeModule) {
+    throw new Error(
+      'One-tap APK installation requires the Android native build.'
+    );
+  }
+  return nativeModule.installDownloadedApkAsync(filePath);
 }

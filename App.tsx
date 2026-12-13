@@ -223,7 +223,10 @@ function TindaAppShell() {
   return (
     <View style={styles.safeArea}>
       <StatusBar style="light" />
-      <HeaderBar pendingOutboxCount={pendingOutboxCount} />
+      <HeaderBar
+        pendingOutboxCount={pendingOutboxCount}
+        showBadges={activeTab !== 'settings'}
+      />
 
       <View style={styles.body}>
         {isLocked ? (

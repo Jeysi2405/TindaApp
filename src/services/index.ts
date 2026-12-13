@@ -76,6 +76,8 @@ export {
 } from './salesService';
 export {
   APP_VERSION,
+  DEFAULT_GITHUB_REPO,
+  DEFAULT_RELEASES_LIST_URL,
   DEFAULT_UPDATE_MANIFEST_URL,
   checkForAppUpdatesManual,
   compareSemver,

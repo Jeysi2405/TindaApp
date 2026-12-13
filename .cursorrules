@@ -1,0 +1,6 @@
+# TindaApp Permanent Versioning & Release Rules
+
+- Always use the exact format "Tinda App vX.Y.Z" for release titles (e.g., "Tinda App v1.0.1") and "Tinda App vX.Y.Z.apk" for output APK files (e.g., "Tinda App v1.0.1.apk").
+- Only increment the rightmost digit on each update, and each digit (X, Y, Z) can only go up to 9 (never 10 or higher).
+- When a digit reaches 9, the next update rolls it over to 0 and increments the digit to its left (e.g., v1.0.9 -> v1.1.0, v1.1.9 -> v1.2.0, v1.9.9 -> v2.0.0).
+- Use `node scripts/bump-version.mjs` (`npm run bump-version`) to bump versions across `package.json`, `app.json`, `src/services/updateCheckService.ts`, `modules/tinda-litert/android/build.gradle`, and `android/app/build.gradle`.

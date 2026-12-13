@@ -2,7 +2,7 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0F766E",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -46,6 +46,9 @@
           "faceIDPermission": "Allow TindaApp to verify store owner identity locally for Settings and Analytics."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "githubRepo": "Jeysi2405/TindaApp"
+    }
   }
 }

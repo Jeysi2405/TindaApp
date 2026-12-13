@@ -23,3 +23,8 @@ export {
   type StockDeltaModalProps,
 } from './StockDeltaModal';
 export { TabBar, type AppTab, type TabBarProps } from './TabBar';
+export {
+  PulsingRadarIcon,
+  UpdateModal,
+  type UpdateModalProps,
+} from './UpdateModal';

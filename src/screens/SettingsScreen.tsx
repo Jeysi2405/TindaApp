@@ -3,13 +3,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
-import { PinSetupModal } from '../components';
+import { PinSetupModal, PulsingRadarIcon, UpdateModal } from '../components';
 import {
   APP_VERSION,
   checkForAppUpdatesManual,
@@ -48,7 +50,7 @@ export interface SettingsScreenProps {
   refreshSignal: number;
   onDataMutated: () => void;
   onLockConfigChanged: () => void;
-  onLockNow: () => void;
+  onLockNow?: () => void;
 }
 
 function formatTimestamp(iso: string | null | undefined): string {
@@ -63,11 +65,19 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function formatFriendlyUpdateStatus(result: UpdateCheckResult): string {
+  if (result.status === 'OFFLINE_OR_UNREACHABLE') {
+    return /HTTP\s+\d+/i.test(result.message)
+      ? "Couldn't reach update server. Your data remains offline."
+      : result.message;
+  }
+  return result.message;
+}
+
 export function SettingsScreen({
   refreshSignal,
   onDataMutated,
   onLockConfigChanged,
-  onLockNow,
 }: SettingsScreenProps) {
   const db = useSQLiteContext();
   const [liteRtReady, setLiteRtReady] = useState(false);
@@ -77,6 +87,7 @@ export function SettingsScreen({
   const [driftCount, setDriftCount] = useState(0);
   const [lastUpdateCheck, setLastUpdateCheck] =
     useState<UpdateCheckResult | null>(null);
+  const [showUpdateStatus, setShowUpdateStatus] = useState(false);
   const [lockStatus, setLockStatus] = useState<OwnerLockStatus>({
     enabled: false,
     biometricEnabled: false,
@@ -95,6 +106,9 @@ export function SettingsScreen({
   const [pinModalMode, setPinModalMode] = useState<'enable' | 'disable' | null>(
     null
   );
+  const [backupSheetVisible, setBackupSheetVisible] = useState(false);
+  const [diagnosticsVisible, setDiagnosticsVisible] = useState(false);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [runningWorker, setRunningWorker] = useState(false);
   const [seedingDemo, setSeedingDemo] = useState(false);
@@ -198,6 +212,7 @@ export function SettingsScreen({
       };
       await recordLastBackupMetadata(db, meta);
       setLastBackup(meta);
+      setBackupSheetVisible(false);
       Alert.alert(
         'SQLite Backup Saved',
         `Saved full offline database backup (${formatBytes(exported.bytesWritten)}) to:\n${exported.locationLabel}`
@@ -229,6 +244,7 @@ export function SettingsScreen({
       };
       await recordLastBackupMetadata(db, meta);
       setLastBackup(meta);
+      setBackupSheetVisible(false);
       Alert.alert(
         'CSV Export Saved',
         `Exported ${bundle.productCount} products, ${bundle.saleCount} sales, and ${bundle.movementCount} stock deltas (${formatBytes(exported.bytesWritten)}) to:\n${exported.locationLabel}`
@@ -250,11 +266,20 @@ export function SettingsScreen({
         currentVersion: APP_VERSION,
       });
       setLastUpdateCheck(result);
-    } catch (err) {
-      Alert.alert(
-        'Update Check Failed',
-        err instanceof Error ? err.message : 'Unable to check for updates.'
-      );
+      setShowUpdateStatus(true);
+      if (result.status === 'UPDATE_AVAILABLE') {
+        setUpdateModalVisible(true);
+      }
+    } catch {
+      setLastUpdateCheck({
+        status: 'OFFLINE_OR_UNREACHABLE',
+        currentVersion: APP_VERSION,
+        latestVersion: null,
+        updateAvailable: false,
+        checkedAt: new Date().toISOString(),
+        message: "Couldn't reach update server. Your data remains offline.",
+      });
+      setShowUpdateStatus(true);
     } finally {
       setCheckingUpdates(false);
     }
@@ -270,15 +295,15 @@ export function SettingsScreen({
       setWorkerStatus(status);
       onDataMutated();
       Alert.alert(
-        'Background Forecast Refreshed',
+        'AI Forecasts Refreshed',
         enqueued
-          ? 'WorkManager job queued and local demand_forecasts cache updated.'
-          : 'Local demand_forecasts cache updated offline.'
+          ? 'WorkManager job queued and local forecasts updated.'
+          : 'Local demand forecasts updated offline.'
       );
     } catch (err) {
       Alert.alert(
         'Forecast Error',
-        err instanceof Error ? err.message : 'Failed to run forecast job.'
+        err instanceof Error ? err.message : 'Failed to refresh forecasts.'
       );
     } finally {
       setRunningWorker(false);
@@ -309,296 +334,208 @@ export function SettingsScreen({
     }
   }, [db, onDataMutated]);
 
+  const confirmLoadDemoHistory = useCallback(() => {
+    Alert.alert(
+      'Load 21-Day Demo Sales History?',
+      'This adds 21 days of sample sales to your local SQLite database and recalculates forecasts.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Load Demo Data',
+          onPress: () => {
+            handleLoadDemoHistory().catch(() => {});
+          },
+        },
+      ]
+    );
+  }, [handleLoadDemoHistory]);
+
+  const showBiometricRow = lockStatus.enabled && biometrics.available;
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Owner Security (PIN / Biometrics)</Text>
-        <Text style={styles.bodyText}>
-          Optionally lock Restock Analytics, Sales Ledger, and Settings with a
-          salted local PIN hash and device biometrics while keeping POS checkout
-          fast.
-        </Text>
-
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Owner Lock</Text>
-          <Text
-            style={
-              lockStatus.enabled ? styles.infoValueOk : styles.infoValueMuted
-            }
-          >
-            {lockStatus.enabled
-              ? `Enabled (${lockStatus.pinLength}-digit PIN)`
-              : 'Disabled (Optional)'}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Device Biometrics</Text>
-          <Text style={styles.infoValue}>
-            {biometrics.available
-              ? lockStatus.biometricEnabled
-                ? `${biometrics.label} Enabled`
-                : `${biometrics.label} Available`
-              : 'Not Enrolled'}
-          </Text>
-        </View>
-
-        <View style={styles.btnStack}>
-          {!lockStatus.enabled ? (
+      {/* SECURITY */}
+      <View style={styles.section}>
+        <Text style={styles.sectionHeader}>SECURITY</Text>
+        <View style={styles.sectionGroup}>
+          <View style={styles.row}>
             <Pressable
               style={({ pressed }) => [
-                styles.primaryBtn,
-                pressed && styles.pressed,
+                styles.rowTextBlock,
+                styles.rowTextTapArea,
+                pressed && styles.rowTextPressed,
               ]}
-              onPress={() => setPinModalMode('enable')}
+              onPress={() =>
+                setPinModalMode(lockStatus.enabled ? 'disable' : 'enable')
+              }
+              accessibilityRole="switch"
+              accessibilityState={{ checked: lockStatus.enabled }}
+              accessibilityLabel="Owner Lock"
             >
-              <Text style={styles.primaryBtnText}>
-                Enable Owner PIN / Biometric Lock
-              </Text>
+              <Text style={styles.rowTitle}>Owner Lock</Text>
             </Pressable>
-          ) : (
+            <Switch
+              value={lockStatus.enabled}
+              onValueChange={() =>
+                setPinModalMode(lockStatus.enabled ? 'disable' : 'enable')
+              }
+              trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
+              thumbColor={lockStatus.enabled ? '#0F766E' : '#F8FAFC'}
+              ios_backgroundColor="#CBD5E1"
+              accessibilityLabel="Owner Lock"
+            />
+          </View>
+
+          {showBiometricRow ? (
             <>
-              {biometrics.available ? (
+              <View style={styles.divider} />
+              <View style={styles.row}>
                 <Pressable
                   style={({ pressed }) => [
-                    styles.secondaryBtn,
-                    pressed && styles.pressed,
+                    styles.rowTextBlock,
+                    styles.rowTextTapArea,
+                    pressed && styles.rowTextPressed,
                   ]}
                   onPress={() => {
                     handleToggleBiometrics().catch(() => {});
                   }}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: lockStatus.biometricEnabled }}
+                  accessibilityLabel="Biometric Unlock"
                 >
-                  <Text style={styles.secondaryBtnText}>
-                    {lockStatus.biometricEnabled
-                      ? `Disable ${biometrics.label} Unlock`
-                      : `Enable ${biometrics.label} Unlock`}
-                  </Text>
+                  <Text style={styles.rowTitle}>Biometric Unlock</Text>
                 </Pressable>
-              ) : null}
-
-              <View style={styles.inlineRow}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.halfSecondaryBtn,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={onLockNow}
-                >
-                  <Text style={styles.secondaryBtnText}>Lock Now</Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.halfDangerBtn,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => setPinModalMode('disable')}
-                >
-                  <Text style={styles.dangerBtnText}>Disable Lock</Text>
-                </Pressable>
+                <Switch
+                  value={lockStatus.biometricEnabled}
+                  onValueChange={() => {
+                    handleToggleBiometrics().catch(() => {});
+                  }}
+                  trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
+                  thumbColor={
+                    lockStatus.biometricEnabled ? '#0F766E' : '#F8FAFC'
+                  }
+                  ios_backgroundColor="#CBD5E1"
+                  accessibilityLabel="Biometric Unlock"
+                />
               </View>
             </>
-          )}
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Export / Backup Database (Local)</Text>
-        <Text style={styles.bodyText}>
-          Save a complete offline copy of your store data directly to Android{' '}
-          <Text style={styles.bold}>Downloads/TindaApp/</Text> so you never lose
-          records when switching phones.
-        </Text>
-
-        {lastBackup ? (
-          <View style={styles.backupBox}>
-            <Text style={styles.backupTitle}>
-              Last Backup ({lastBackup.format === 'SQLITE_DB' ? 'SQLite .db' : 'CSV'})
-            </Text>
-            <Text style={styles.backupMeta}>{lastBackup.locationLabel}</Text>
-            <Text style={styles.backupMeta}>
-              {formatBytes(lastBackup.bytesWritten)} •{' '}
-              {formatTimestamp(lastBackup.exportedAt)}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.btnStack}>
+      {/* STORE DATA */}
+      <View style={styles.section}>
+        <Text style={styles.sectionHeader}>STORE DATA</Text>
+        <View style={styles.sectionGroup}>
           <Pressable
-            style={({ pressed }) => [
-              styles.exportDbBtn,
-              exportingType !== null && styles.disabledBtn,
-              pressed && exportingType === null && styles.pressed,
-            ]}
-            disabled={exportingType !== null}
-            onPress={() => {
-              handleExportSqliteBackup().catch(() => {});
-            }}
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => setBackupSheetVisible(true)}
+            accessibilityRole="button"
           >
-            {exportingType === 'db' ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryBtnText}>
-                Export SQLite Backup (.db) to Downloads
-              </Text>
-            )}
+            <View style={styles.rowTextBlock}>
+              <Text style={styles.rowTitle}>Backup Data</Text>
+              <Text style={styles.rowSubtitle}>Downloads/TindaApp</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
           </Pressable>
 
+          <View style={styles.divider} />
+
           <Pressable
             style={({ pressed }) => [
-              styles.secondaryBtn,
-              exportingType !== null && styles.disabledBtn,
-              pressed && exportingType === null && styles.pressed,
-            ]}
-            disabled={exportingType !== null}
-            onPress={() => {
-              handleExportCsvBackup().catch(() => {});
-            }}
-          >
-            {exportingType === 'csv' ? (
-              <ActivityIndicator size="small" color="#0F172A" />
-            ) : (
-              <Text style={styles.secondaryBtnText}>
-                Export Spreadsheet Backup (.csv) to Downloads
-              </Text>
-            )}
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Offline-First & Data Integrity</Text>
-        <Text style={styles.bodyText}>
-          All SQLite queries are strictly parameterized, stock changes use
-          commutative deltas, and zero store data is ever transmitted to any
-          external server.
-        </Text>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Ledger Integrity</Text>
-          <Text style={styles.infoValueOk}>
-            {driftCount === 0 ? '0 Drift (Verified)' : `${driftCount} Drift`}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Pending Sync Outbox</Text>
-          <Text style={styles.infoValue}>{outboxCount} local mutations</Text>
-        </View>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>On-Device AI & WorkManager</Text>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>LiteRT Runtime (Android)</Text>
-          <Text
-            style={liteRtReady ? styles.infoValueOk : styles.infoValueMuted}
-          >
-            {liteRtReady ? 'Active (Interpreter CPU)' : 'WMA Fallback Active'}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Periodic Worker (6h)</Text>
-          <Text style={styles.infoValue}>
-            {workerStatus?.periodicState ?? 'Local Mode'}
-          </Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Last Background Run</Text>
-          <Text style={styles.infoValue}>
-            {formatTimestamp(workerStatus?.lastCompletedAt)}
-          </Text>
-        </View>
-
-        <View style={styles.btnStack}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              pressed && styles.pressed,
+              styles.row,
+              pressed && !runningWorker && styles.rowPressed,
             ]}
             disabled={runningWorker}
             onPress={() => {
               handleRunBackgroundForecast().catch(() => {});
             }}
+            accessibilityRole="button"
           >
-            {runningWorker ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryBtnText}>
-                Recalculate Forecasts in Background
+            <View style={styles.rowTextBlock}>
+              <Text style={styles.rowTitle}>Refresh AI Forecasts</Text>
+              <Text style={styles.rowSubtitle} numberOfLines={1}>
+                Last run: {formatTimestamp(workerStatus?.lastCompletedAt)}
               </Text>
+            </View>
+            {runningWorker ? (
+              <ActivityIndicator size="small" color="#0F766E" />
+            ) : null}
+          </Pressable>
+        </View>
+      </View>
+
+      {/* APP */}
+      <View style={styles.section}>
+        <Text style={styles.sectionHeader}>APP</Text>
+        <View style={styles.sectionGroup}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.row,
+              pressed && !checkingUpdates && styles.rowPressed,
+            ]}
+            disabled={checkingUpdates}
+            onPress={() => {
+              handleManualUpdateCheck().catch(() => {});
+            }}
+            accessibilityRole="button"
+          >
+            <View style={styles.rowTextBlock}>
+              <Text style={styles.rowTitle}>Check for Updates</Text>
+            </View>
+            {checkingUpdates ? (
+              <PulsingRadarIcon size={22} />
+            ) : (
+              <Text style={styles.rightValue}>v{APP_VERSION}</Text>
             )}
           </Pressable>
 
+          {showUpdateStatus && lastUpdateCheck ? (
+            <Pressable
+              style={styles.inlineStatusBar}
+              disabled={lastUpdateCheck.status !== 'UPDATE_AVAILABLE'}
+              onPress={() => setUpdateModalVisible(true)}
+            >
+              <Text
+                style={[
+                  styles.inlineStatusText,
+                  lastUpdateCheck.status === 'UPDATE_AVAILABLE'
+                    ? styles.statusTeal
+                    : lastUpdateCheck.status === 'UP_TO_DATE'
+                      ? styles.statusOk
+                      : styles.statusMuted,
+                ]}
+              >
+                {formatFriendlyUpdateStatus(lastUpdateCheck)}
+                {lastUpdateCheck.status === 'UPDATE_AVAILABLE'
+                  ? ' Tap to update ›'
+                  : ''}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <View style={styles.divider} />
+
           <Pressable
-            style={({ pressed }) => [
-              styles.secondaryBtn,
-              pressed && styles.pressed,
-            ]}
-            disabled={seedingDemo}
-            onPress={() => {
-              handleLoadDemoHistory().catch(() => {});
-            }}
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => setDiagnosticsVisible(true)}
+            accessibilityRole="button"
           >
-            <Text style={styles.secondaryBtnText}>
-              {seedingDemo
-                ? 'Generating 21-Day Demo Sales…'
-                : 'Load 21-Day Demo Sales History (Offline)'}
-            </Text>
+            <View style={styles.rowTextBlock}>
+              <Text style={styles.rowTitle}>System & Diagnostics</Text>
+              <Text style={styles.rowSubtitle}>
+                Offline · {driftCount} Drift
+              </Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
           </Pressable>
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>App Updates (Manual Only)</Text>
-        <Text style={styles.bodyText}>
-          TindaApp never connects to the internet automatically. Tap below only
-          when you have Wi-Fi or mobile data and want to check for a newer APK
-          version.
-        </Text>
-
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Installed Version</Text>
-          <Text style={styles.infoValue}>v{APP_VERSION}</Text>
-        </View>
-
-        {lastUpdateCheck ? (
-          <View style={styles.updateStatusBox}>
-            <Text style={styles.updateStatusTitle}>
-              {lastUpdateCheck.status === 'UPDATE_AVAILABLE'
-                ? `Update Available (v${lastUpdateCheck.latestVersion})`
-                : lastUpdateCheck.status === 'UP_TO_DATE'
-                  ? 'Up to Date'
-                  : 'Offline / Unreachable'}
-            </Text>
-            <Text style={styles.updateStatusMsg}>
-              {lastUpdateCheck.message}
-            </Text>
-            <Text style={styles.updateCheckedAt}>
-              Last checked: {formatTimestamp(lastUpdateCheck.checkedAt)}
-            </Text>
-          </View>
-        ) : null}
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.updateBtn,
-            checkingUpdates && styles.disabledBtn,
-            pressed && !checkingUpdates && styles.pressed,
-          ]}
-          disabled={checkingUpdates}
-          onPress={() => {
-            handleManualUpdateCheck().catch(() => {});
-          }}
-          accessibilityRole="button"
-        >
-          {checkingUpdates ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Text style={styles.updateBtnText}>Check for App Updates</Text>
-          )}
-        </Pressable>
-      </View>
-
+      {/* PIN Setup / Disable Modal */}
       <PinSetupModal
         visible={pinModalMode !== null}
         mode={pinModalMode ?? 'enable'}
@@ -608,6 +545,220 @@ export function SettingsScreen({
         onEnablePin={handleEnablePin}
         onDisablePin={handleDisablePin}
       />
+
+      {/* Animated Release Update Sheet */}
+      <UpdateModal
+        visible={updateModalVisible}
+        updateInfo={lastUpdateCheck}
+        onClose={() => setUpdateModalVisible(false)}
+      />
+
+      {/* Backup Data Bottom Sheet */}
+      <Modal
+        visible={backupSheetVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (exportingType === null) setBackupSheetVisible(false);
+        }}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={styles.sheetScrim}
+            onPress={() => {
+              if (exportingType === null) setBackupSheetVisible(false);
+            }}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={styles.sheetTitle}>Backup Data</Text>
+                <Text style={styles.sheetSubtitle}>
+                  Saves to Downloads/TindaApp
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setBackupSheetVisible(false)}
+                disabled={exportingType !== null}
+                style={styles.closeBtn}
+              >
+                <Text style={styles.closeText}>Close</Text>
+              </Pressable>
+            </View>
+
+            {lastBackup ? (
+              <View style={styles.lastBackupRow}>
+                <Text style={styles.lastBackupText}>
+                  Last backup:{' '}
+                  {lastBackup.format === 'SQLITE_DB' ? '.db' : '.csv'} ·{' '}
+                  {formatBytes(lastBackup.bytesWritten)} ·{' '}
+                  {formatTimestamp(lastBackup.exportedAt)}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.sheetGroup}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.sheetRow,
+                  pressed && exportingType === null && styles.rowPressed,
+                ]}
+                disabled={exportingType !== null}
+                onPress={() => {
+                  handleExportSqliteBackup().catch(() => {});
+                }}
+              >
+                <View style={styles.rowTextBlock}>
+                  <Text style={styles.sheetRowTitle}>
+                    Export SQLite Database (.db)
+                  </Text>
+                  <Text style={styles.rowSubtitle}>
+                    Complete offline database file
+                  </Text>
+                </View>
+                {exportingType === 'db' ? (
+                  <ActivityIndicator size="small" color="#0F766E" />
+                ) : (
+                  <Text style={styles.chevron}>›</Text>
+                )}
+              </Pressable>
+
+              <View style={styles.divider} />
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.sheetRow,
+                  pressed && exportingType === null && styles.rowPressed,
+                ]}
+                disabled={exportingType !== null}
+                onPress={() => {
+                  handleExportCsvBackup().catch(() => {});
+                }}
+              >
+                <View style={styles.rowTextBlock}>
+                  <Text style={styles.sheetRowTitle}>
+                    Export Spreadsheet (.csv)
+                  </Text>
+                  <Text style={styles.rowSubtitle}>
+                    Products, sales, and stock movements
+                  </Text>
+                </View>
+                {exportingType === 'csv' ? (
+                  <ActivityIndicator size="small" color="#0F766E" />
+                ) : (
+                  <Text style={styles.chevron}>›</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* System & Diagnostics Bottom Sheet */}
+      <Modal
+        visible={diagnosticsVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setDiagnosticsVisible(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={styles.sheetScrim}
+            onPress={() => setDiagnosticsVisible(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={styles.sheetTitle}>System & Diagnostics</Text>
+                <Text style={styles.sheetSubtitle}>
+                  Local database & on-device AI
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setDiagnosticsVisible(false)}
+                style={styles.closeBtn}
+              >
+                <Text style={styles.closeText}>Close</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.diagScroll} bounces={false}>
+              <View style={styles.sheetGroup}>
+                <View style={styles.diagRow}>
+                  <Text style={styles.diagLabel}>Ledger Integrity</Text>
+                  <Text
+                    style={
+                      driftCount === 0
+                        ? styles.diagValueOk
+                        : styles.diagValueWarn
+                    }
+                  >
+                    {driftCount === 0
+                      ? '0 Drift (Verified)'
+                      : `${driftCount} Drift`}
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+
+                <View style={styles.diagRow}>
+                  <Text style={styles.diagLabel}>Pending Sync Outbox</Text>
+                  <Text style={styles.diagValue}>{outboxCount}</Text>
+                </View>
+                <View style={styles.divider} />
+
+                <View style={styles.diagRow}>
+                  <Text style={styles.diagLabel}>LiteRT Runtime</Text>
+                  <Text
+                    style={
+                      liteRtReady ? styles.diagValueOk : styles.diagValueMuted
+                    }
+                  >
+                    {liteRtReady ? 'Active (CPU)' : 'WMA Fallback'}
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+
+                <View style={styles.diagRow}>
+                  <Text style={styles.diagLabel}>WorkManager (6h)</Text>
+                  <Text style={styles.diagValue}>
+                    {workerStatus?.periodicState ?? 'Local Mode'}
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+
+                <View style={styles.diagRow}>
+                  <Text style={styles.diagLabel}>Last Forecast Run</Text>
+                  <Text style={styles.diagValue} numberOfLines={1}>
+                    {formatTimestamp(workerStatus?.lastCompletedAt)}
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.sheetRow,
+                    pressed && !seedingDemo && styles.rowPressed,
+                  ]}
+                  disabled={seedingDemo}
+                  onPress={confirmLoadDemoHistory}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.tealActionText}>
+                    {seedingDemo
+                      ? 'Loading 21-Day Demo Sales…'
+                      : 'Load 21-Day Demo Sales History'}
+                  </Text>
+                  {seedingDemo ? (
+                    <ActivityIndicator size="small" color="#0F766E" />
+                  ) : null}
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -618,190 +769,218 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F6F8',
   },
   content: {
-    padding: 12,
-    gap: 12,
-    paddingBottom: 28,
+    paddingTop: 20,
+    paddingBottom: 40,
+    gap: 24,
   },
-  card: {
+  section: {
+    gap: 8,
+  },
+  sectionHeader: {
+    paddingHorizontal: 16,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  sectionGroup: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: '#E2E8F0',
-    gap: 10,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  bodyText: {
-    fontSize: 13,
-    color: '#475569',
-    lineHeight: 19,
-  },
-  bold: {
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  infoRow: {
+  row: {
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    gap: 8,
+    gap: 12,
   },
-  infoLabel: {
+  rowPressed: {
+    backgroundColor: '#F8FAFC',
+  },
+  rowTextBlock: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  rowTextTapArea: {
+    minHeight: 36,
+  },
+  rowTextPressed: {
+    opacity: 0.7,
+  },
+  rowTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  rowSubtitle: {
     fontSize: 13,
+    color: '#64748B',
+  },
+  rightValue: {
+    fontSize: 14,
     fontWeight: '600',
     color: '#64748B',
   },
-  infoValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-    textAlign: 'right',
-    flexShrink: 1,
+  chevron: {
+    fontSize: 22,
+    lineHeight: 24,
+    color: '#94A3B8',
+    fontWeight: '400',
   },
-  infoValueOk: {
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E2E8F0',
+    marginLeft: 16,
+  },
+  inlineStatusBar: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    paddingTop: 2,
+  },
+  inlineStatusText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  statusTeal: {
+    color: '#0F766E',
+  },
+  statusOk: {
     color: '#047857',
   },
-  infoValueMuted: {
-    fontSize: 13,
+  statusMuted: {
+    color: '#475569',
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheetScrim: {
+    flex: 1,
+  },
+  sheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 28,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+  },
+  sheetTitle: {
+    fontSize: 17,
     fontWeight: '800',
+    color: '#0F172A',
+  },
+  sheetSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  closeBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  closeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  lastBackupRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#F0FDFA',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#CCFBF1',
+  },
+  lastBackupText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0F766E',
+  },
+  sheetGroup: {
+    backgroundColor: '#FFFFFF',
+  },
+  diagScroll: {
+    maxHeight: 420,
+  },
+  sheetRow: {
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  sheetRowTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  diagRow: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  diagLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#475569',
+  },
+  diagValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  diagValueOk: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  diagValueWarn: {
+    fontSize: 14,
+    fontWeight: '700',
     color: '#B45309',
   },
-  btnStack: {
-    gap: 8,
-    marginTop: 4,
-  },
-  inlineRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  halfSecondaryBtn: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  halfDangerBtn: {
-    flex: 1,
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerBtnText: {
-    color: '#B91C1C',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  primaryBtn: {
-    backgroundColor: '#0F766E',
-    minHeight: 46,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  exportDbBtn: {
-    backgroundColor: '#059669',
-    minHeight: 48,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
+  diagValueMuted: {
     fontSize: 14,
-    fontWeight: '800',
-  },
-  secondaryBtn: {
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  secondaryBtnText: {
-    color: '#1E293B',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  backupBox: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 10,
-    padding: 10,
-    gap: 3,
-  },
-  backupTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#065F46',
-  },
-  backupMeta: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#047857',
-  },
-  updateStatusBox: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    padding: 10,
-    gap: 4,
-  },
-  updateStatusTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  updateStatusMsg: {
-    fontSize: 12,
-    color: '#475569',
-    lineHeight: 17,
-  },
-  updateCheckedAt: {
-    fontSize: 11,
+    fontWeight: '700',
     color: '#64748B',
-    marginTop: 2,
   },
-  updateBtn: {
-    backgroundColor: '#0F172A',
-    minHeight: 48,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  disabledBtn: {
-    opacity: 0.55,
-  },
-  updateBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  pressed: {
-    opacity: 0.85,
+  tealActionText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F766E',
   },
 });
