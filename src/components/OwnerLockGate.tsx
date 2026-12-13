@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+import { hapticError, hapticSuccess } from '../utils/haptics';
+import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
 
 export interface OwnerLockGateProps {
   screenLabel: string;
@@ -31,6 +34,7 @@ export function OwnerLockGate({
   const [entered, setEntered] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const handleDigitPress = async (key: string) => {
     if (checking) return;
@@ -54,10 +58,13 @@ export function OwnerLockGate({
       try {
         const ok = await onVerifyPin(next);
         if (ok) {
+          hapticSuccess();
           setEntered('');
           onUnlocked();
         } else {
-          setErrorText('Incorrect PIN. Please try again.');
+          hapticError();
+          setShakeKey((k) => k + 1);
+          setErrorText('Wrong PIN. Try again.');
           setEntered('');
         }
       } finally {
@@ -70,10 +77,13 @@ export function OwnerLockGate({
     setErrorText(null);
     const ok = await onBiometricUnlock();
     if (ok) {
+      hapticSuccess();
       setEntered('');
       onUnlocked();
     } else {
-      setErrorText('Biometric check cancelled. Enter your Owner PIN.');
+      hapticError();
+      setShakeKey((k) => k + 1);
+      setErrorText('Cancelled. Enter your PIN.');
     }
   };
 
@@ -82,67 +92,73 @@ export function OwnerLockGate({
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.badge}>OWNER LOCK ACTIVE</Text>
+        <Text style={styles.badge}>LOCKED</Text>
         <Text style={styles.title}>Unlock {screenLabel}</Text>
-        <Text style={styles.subtitle}>
-          Enter your {dotCount}-digit local Owner PIN to view store analytics or
-          settings.
-        </Text>
+        <Text style={styles.subtitle}>Enter your {dotCount}-digit PIN.</Text>
 
-        <View style={styles.dotsRow}>
-          {Array.from({ length: dotCount }).map((_, idx) => (
-            <View
-              key={idx}
-              style={[styles.dot, idx < entered.length && styles.dotFilled]}
-            />
-          ))}
-        </View>
+        <ShakeView shakeKey={shakeKey} style={styles.dotsRow}>
+          {Array.from({ length: dotCount }).map((_, idx) => {
+            const filled = idx < entered.length;
+            return (
+              <AnimatedPop
+                key={idx}
+                triggerKey={filled}
+                peakScale={filled ? 1.32 : 0.9}
+              >
+                <View style={[styles.dot, filled && styles.dotFilled]} />
+              </AnimatedPop>
+            );
+          })}
+        </ShakeView>
 
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
         <View style={styles.keypad}>
           {KEYPAD_ROWS.map((row, rowIdx) => (
             <View key={rowIdx} style={styles.keypadRow}>
-              {row.map((key) => (
-                <Pressable
-                  key={key}
-                  style={({ pressed }) => [
-                    styles.keyBtn,
-                    (key === 'Clear' || key === '⌫') && styles.keyBtnUtility,
-                    pressed && styles.keyBtnPressed,
-                  ]}
-                  onPress={() => {
-                    handleDigitPress(key).catch(() => {});
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.keyText,
-                      (key === 'Clear' || key === '⌫') && styles.keyUtilityText,
+              {row.map((key) => {
+                const isUtil = key === 'Clear' || key === '⌫';
+                return (
+                  <ScalePressable
+                    key={key}
+                    scaleTo={0.91}
+                    haptic="tap"
+                    style={styles.flexOne}
+                    contentStyle={[
+                      styles.keyBtn,
+                      isUtil && styles.keyBtnUtility,
                     ]}
+                    onPress={() => {
+                      handleDigitPress(key).catch(() => {});
+                    }}
                   >
-                    {key}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={[
+                        styles.keyText,
+                        isUtil && styles.keyUtilityText,
+                      ]}
+                    >
+                      {key}
+                    </Text>
+                  </ScalePressable>
+                );
+              })}
             </View>
           ))}
         </View>
 
         {biometricAvailable ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.bioBtn,
-              pressed && styles.keyBtnPressed,
-            ]}
+          <ScalePressable
+            scaleTo={0.96}
+            haptic="tap"
+            style={styles.bioWrap}
+            contentStyle={styles.bioBtn}
             onPress={() => {
               handleBiometricPress().catch(() => {});
             }}
           >
-            <Text style={styles.bioBtnText}>
-              Unlock with {biometricLabel}
-            </Text>
-          </Pressable>
+            <Text style={styles.bioBtnText}>Use {biometricLabel}</Text>
+          </ScalePressable>
         ) : null}
       </View>
     </View>
@@ -150,6 +166,9 @@ export function OwnerLockGate({
 }
 
 const styles = StyleSheet.create({
+  flexOne: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: DARK_THEME.background,
@@ -159,7 +178,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 20,
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
@@ -167,37 +186,38 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   badge: {
-    backgroundColor: DARK_THEME.warnBg,
+    backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
-    borderColor: DARK_THEME.warnBorder,
-    color: DARK_THEME.warnText,
-    fontSize: 11,
-    fontWeight: '900',
-    paddingHorizontal: 10,
+    borderColor: DARK_THEME.accentBorder,
+    color: DARK_THEME.accentBright,
+    fontSize: 10,
+    fontFamily: FONTS.extraBold,
+    letterSpacing: 0.8,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: 999,
     overflow: 'hidden',
   },
   title: {
     fontSize: 20,
-    fontWeight: '900',
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
   },
   dotsRow: {
     flexDirection: 'row',
-    gap: 14,
-    marginVertical: 8,
+    gap: 16,
+    marginVertical: 10,
   },
   dot: {
-    width: 16,
-    height: 16,
+    width: 15,
+    height: 15,
     borderRadius: 8,
     borderWidth: 2,
     borderColor: DARK_THEME.borderStrong,
@@ -209,13 +229,13 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: DARK_THEME.dangerText,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
     textAlign: 'center',
   },
   keypad: {
     width: '100%',
-    maxWidth: 280,
+    maxWidth: 284,
     gap: 10,
     marginTop: 4,
   },
@@ -224,7 +244,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   keyBtn: {
-    flex: 1,
     minHeight: 56,
     borderRadius: 14,
     backgroundColor: DARK_THEME.surfaceElevated,
@@ -236,33 +255,31 @@ const styles = StyleSheet.create({
   keyBtnUtility: {
     backgroundColor: DARK_THEME.surfaceSubtle,
   },
-  keyBtnPressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.97 }],
-  },
   keyText: {
-    fontSize: 22,
-    fontWeight: '900',
+    fontSize: 21,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   keyUtilityText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
   },
-  bioBtn: {
+  bioWrap: {
     width: '100%',
-    maxWidth: 280,
+    maxWidth: 284,
+    marginTop: 6,
+  },
+  bioBtn: {
     minHeight: 48,
     borderRadius: 12,
     backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
   bioBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
 });

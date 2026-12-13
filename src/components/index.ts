@@ -15,6 +15,14 @@ export {
   type DailySummaryHeaderProps,
 } from './DailySummaryHeader';
 export { HeaderBar, type HeaderBarProps } from './HeaderBar';
+export {
+  AnimatedPop,
+  FadeSlideIn,
+  ScalePressable,
+  ShakeView,
+  type HapticKind,
+  type ScalePressableProps,
+} from './Motion';
 export { OwnerLockGate, type OwnerLockGateProps } from './OwnerLockGate';
 export { PinSetupModal, type PinSetupModalProps } from './PinSetupModal';
 export { ProductCard, type ProductCardProps } from './ProductCard';

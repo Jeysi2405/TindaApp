@@ -2,15 +2,15 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0A0F0E",
+    "backgroundColor": "#0E0B09",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0A1210"
+      "backgroundColor": "#0E0B09"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,11 +18,11 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "userInterfaceStyle": "dark",
-      "backgroundColor": "#0A0F0E",
+      "backgroundColor": "#0E0B09",
       "adaptiveIcon": {
-        "backgroundColor": "#0A1210",
+        "backgroundColor": "#FF6316",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow TindaApp to scan product barcodes for fast POS checkout and inventory updates.",
+          "cameraPermission": "Allow TindaApp to use your camera to scan item barcodes.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -48,9 +48,11 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow TindaApp to verify store owner identity locally for Settings and Analytics."
+          "faceIDPermission": "Allow TindaApp to unlock Settings and Sales with your face or fingerprint."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-splash-screen"
     ],
     "extra": {
       "githubRepo": "Jeysi2405/TindaApp"

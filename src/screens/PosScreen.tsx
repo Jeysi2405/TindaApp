@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -11,10 +12,13 @@ import {
   View,
 } from 'react-native';
 import {
+  AnimatedPop,
   BarcodeScannerModal,
   CartCheckoutModal,
   DailySummaryHeader,
+  FadeSlideIn,
   ProductCard,
+  ScalePressable,
 } from '../components';
 import {
   formatPeso,
@@ -26,7 +30,9 @@ import {
   type DailySalesSummary,
 } from '../services';
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { CartItem, Product } from '../types/models';
+import { hapticError, hapticSuccess } from '../utils/haptics';
 
 export interface PosScreenProps {
   refreshSignal: number;
@@ -81,7 +87,6 @@ export function PosScreen({
     };
   }, [db, search, selectedCategory, refreshSignal]);
 
-  // Keep a full catalog map so cart lookups work across category/search filters
   const [allProductsMap, setAllProductsMap] = useState<Record<string, Product>>(
     {}
   );
@@ -110,9 +115,10 @@ export function PosScreen({
     setCart((prev) => {
       const currentQty = prev[product.id] ?? 0;
       if (currentQty >= product.current_stock) {
+        hapticError();
         Alert.alert(
-          'Stock Limit',
-          `Only ${product.current_stock} in stock for ${product.name}.`
+          'Not Enough Stock',
+          `Only ${product.current_stock} left for ${product.name}.`
         );
         return prev;
       }
@@ -150,6 +156,7 @@ export function PosScreen({
           return copy;
         }
         if (product && next > product.current_stock) {
+          hapticError();
           return prev;
         }
         return {
@@ -167,15 +174,17 @@ export function PosScreen({
       try {
         const matched = await getProductByBarcode(db, barcode);
         if (!matched) {
+          hapticError();
           setSearch(barcode);
           setFeedbackBanner({
-            text: `No item found for barcode "${barcode}".`,
+            text: `No item found for "${barcode}".`,
             tone: 'warn',
           });
           return;
         }
 
         if (matched.current_stock <= 0) {
+          hapticError();
           setFeedbackBanner({
             text: `${matched.name} is out of stock.`,
             tone: 'warn',
@@ -183,15 +192,17 @@ export function PosScreen({
           return;
         }
 
+        hapticSuccess();
         handleAddToCart(matched);
         setFeedbackBanner({
-          text: `Scanned +1: ${matched.name} (${formatPeso(matched.unit_price)})`,
+          text: `Added ${matched.name} (${formatPeso(matched.unit_price)})`,
           tone: 'ok',
         });
       } catch (err) {
         console.error('Barcode lookup failed:', err);
+        hapticError();
         setFeedbackBanner({
-          text: 'Could not look up scanned barcode.',
+          text: 'Could not read that barcode.',
           tone: 'warn',
         });
       }
@@ -232,15 +243,16 @@ export function PosScreen({
 
       setCart({});
       onDataMutated();
+      hapticSuccess();
       setFeedbackBanner({
-        text: `Sale saved • Total ${formatPeso(result.sale.total_amount)} | Sukli ${formatPeso(result.sale.change_amount)}`,
+        text: `Saved · Total ${formatPeso(result.sale.total_amount)} · Change ${formatPeso(result.sale.change_amount)}`,
         tone: 'ok',
       });
       Alert.alert(
-        'Sale Saved Offline',
+        'Sale Done',
         `Total: ${formatPeso(result.sale.total_amount)}\nCash: ${formatPeso(
           result.sale.cash_received
-        )}\nChange (Sukli): ${formatPeso(result.sale.change_amount)}`
+        )}\nChange: ${formatPeso(result.sale.change_amount)}`
       );
     },
     [db, cartItems, onDataMutated]
@@ -260,7 +272,7 @@ export function PosScreen({
         <View style={styles.searchRow}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search item name or barcode..."
+            placeholder="Search items..."
             placeholderTextColor={DARK_THEME.textMuted}
             value={search}
             onChangeText={(text) => {
@@ -269,17 +281,21 @@ export function PosScreen({
             }}
             clearButtonMode="while-editing"
           />
-          <Pressable
-            style={({ pressed }) => [
-              styles.scanBtn,
-              pressed && styles.scanBtnPressed,
-            ]}
+          <ScalePressable
+            scaleTo={0.94}
+            haptic="tap"
+            contentStyle={styles.scanBtn}
             onPress={() => setScannerOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel="Scan product barcode with camera"
+            accessibilityLabel="Scan barcode"
           >
+            <MaterialCommunityIcons
+              name="barcode-scan"
+              size={18}
+              color={DARK_THEME.accentBright}
+            />
             <Text style={styles.scanBtnText}>Scan</Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         <ScrollView
@@ -290,9 +306,11 @@ export function PosScreen({
           {['All', ...categories].map((category) => {
             const active = selectedCategory === category;
             return (
-              <Pressable
+              <ScalePressable
                 key={category}
-                style={[styles.chip, active && styles.chipActive]}
+                scaleTo={0.94}
+                haptic="select"
+                contentStyle={[styles.chip, active && styles.chipActive]}
                 onPress={() => setSelectedCategory(category)}
               >
                 <Text
@@ -300,34 +318,36 @@ export function PosScreen({
                 >
                   {category}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             );
           })}
         </ScrollView>
 
         {feedbackBanner ? (
-          <Pressable
-            style={[
-              styles.banner,
-              feedbackBanner.tone === 'ok'
-                ? styles.bannerOk
-                : styles.bannerWarn,
-            ]}
-            onPress={() => setFeedbackBanner(null)}
-          >
-            <Text
+          <FadeSlideIn offsetY={-6} duration={160}>
+            <Pressable
               style={[
-                styles.bannerText,
+                styles.banner,
                 feedbackBanner.tone === 'ok'
-                  ? styles.bannerTextOk
-                  : styles.bannerTextWarn,
+                  ? styles.bannerOk
+                  : styles.bannerWarn,
               ]}
-              numberOfLines={2}
+              onPress={() => setFeedbackBanner(null)}
             >
-              {feedbackBanner.text}
-            </Text>
-            <Text style={styles.bannerDismiss}>Dismiss</Text>
-          </Pressable>
+              <Text
+                style={[
+                  styles.bannerText,
+                  feedbackBanner.tone === 'ok'
+                    ? styles.bannerTextOk
+                    : styles.bannerTextWarn,
+                ]}
+                numberOfLines={2}
+              >
+                {feedbackBanner.text}
+              </Text>
+              <Text style={styles.bannerDismiss}>OK</Text>
+            </Pressable>
+          </FadeSlideIn>
         ) : null}
       </View>
 
@@ -335,6 +355,7 @@ export function PosScreen({
         data={products}
         keyExtractor={(item) => item.id}
         numColumns={2}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.gridContent,
           cartStats.count > 0 && styles.gridContentWithCart,
@@ -350,50 +371,57 @@ export function PosScreen({
         )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No matching items</Text>
+            <Text style={styles.emptyTitle}>No items found</Text>
             <Text style={styles.emptySubtitle}>
-              Try clearing your search or category filter.
+              Try another word or tap All.
             </Text>
           </View>
         }
       />
 
       {cartStats.count > 0 ? (
-        <View style={styles.cartDock}>
-          <View style={styles.cartDockTop}>
-            <Text style={styles.cartDockSummary} numberOfLines={1}>
-              Active Cart ({cartStats.count}{' '}
-              {cartStats.count === 1 ? 'item' : 'items'}) • Subtotal{' '}
-              {formatPeso(cartStats.total)}
-            </Text>
-            <Pressable
-              style={styles.clearMiniBtn}
-              onPress={() => setCart({})}
-              hitSlop={6}
-            >
-              <Text style={styles.clearMiniText}>Clear</Text>
-            </Pressable>
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.cartBar,
-              pressed && styles.cartBarPressed,
-            ]}
-            onPress={() => setCheckoutOpen(true)}
-            accessibilityRole="button"
-          >
-            <View style={styles.cartBarLeft}>
-              <View style={styles.countPill}>
-                <Text style={styles.countPillText}>{cartStats.count}</Text>
-              </View>
-              <Text style={styles.cartBarLabel}>Checkout</Text>
+        <FadeSlideIn offsetY={24} duration={200} style={styles.cartDockWrap}>
+          <View style={styles.cartDock}>
+            <View style={styles.cartDockTop}>
+              <Text style={styles.cartDockSummary} numberOfLines={1}>
+                {cartStats.count}{' '}
+                {cartStats.count === 1 ? 'item' : 'items'} ·{' '}
+                {formatPeso(cartStats.total)}
+              </Text>
+              <ScalePressable
+                scaleTo={0.93}
+                haptic="tap"
+                contentStyle={styles.clearMiniBtn}
+                onPress={() => setCart({})}
+                hitSlop={6}
+              >
+                <Text style={styles.clearMiniText}>Clear</Text>
+              </ScalePressable>
             </View>
-            <Text style={styles.cartBarTotal}>
-              {formatPeso(cartStats.total)}
-            </Text>
-          </Pressable>
-        </View>
+
+            <ScalePressable
+              scaleTo={0.97}
+              haptic="medium"
+              contentStyle={styles.cartBar}
+              onPress={() => setCheckoutOpen(true)}
+              accessibilityRole="button"
+            >
+              <View style={styles.cartBarLeft}>
+                <AnimatedPop
+                  triggerKey={cartStats.count}
+                  peakScale={1.22}
+                  style={styles.countPill}
+                >
+                  <Text style={styles.countPillText}>{cartStats.count}</Text>
+                </AnimatedPop>
+                <Text style={styles.cartBarLabel}>Checkout</Text>
+              </View>
+              <Text style={styles.cartBarTotal}>
+                {formatPeso(cartStats.total)}
+              </Text>
+            </ScalePressable>
+          </View>
+        </FadeSlideIn>
       ) : null}
 
       <CartCheckoutModal
@@ -410,8 +438,8 @@ export function PosScreen({
 
       <BarcodeScannerModal
         visible={scannerOpen}
-        title="Scan Item for POS"
-        subtitle="Scanned item will be added straight to the active cart"
+        title="Scan Item"
+        subtitle="Point at a barcode to add"
         onClose={() => setScannerOpen(false)}
         onBarcodeDetected={(code) => {
           handleBarcodeDetected(code).catch((err) => {
@@ -447,31 +475,30 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceSubtle,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 15,
-    fontWeight: '600',
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
     minHeight: 46,
   },
   scanBtn: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
     borderColor: DARK_THEME.accentBorder,
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scanBtnPressed: {
-    opacity: 0.85,
-  },
   scanBtnText: {
     color: DARK_THEME.accentBright,
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
   },
   categoryList: {
     gap: 6,
@@ -491,19 +518,20 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   chipTextActive: {
-    color: DARK_THEME.textPrimary,
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
   },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 8,
   },
   bannerOk: {
@@ -519,7 +547,7 @@ const styles = StyleSheet.create({
   bannerText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
   },
   bannerTextOk: {
     color: DARK_THEME.okText,
@@ -529,7 +557,7 @@ const styles = StyleSheet.create({
   },
   bannerDismiss: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
   },
   gridContent: {
@@ -538,7 +566,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   gridContentWithCart: {
-    paddingBottom: 196,
+    paddingBottom: 204,
   },
   gridRow: {
     gap: 10,
@@ -549,29 +577,32 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   emptySubtitle: {
     fontSize: 13,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
   },
-  cartDock: {
+  cartDockWrap: {
     position: 'absolute',
     left: 12,
     right: 12,
     bottom: 92,
+  },
+  cartDock: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 16,
-    padding: 8,
+    borderRadius: 18,
+    padding: 9,
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
-    gap: 6,
+    gap: 7,
     elevation: 10,
     shadowColor: '#000000',
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
   },
   cartDockTop: {
@@ -583,13 +614,13 @@ const styles = StyleSheet.create({
   cartDockSummary: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   clearMiniBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
     backgroundColor: DARK_THEME.dangerBg,
     borderWidth: 1,
     borderColor: DARK_THEME.dangerBorder,
@@ -597,19 +628,16 @@ const styles = StyleSheet.create({
   clearMiniText: {
     color: DARK_THEME.dangerText,
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   cartBar: {
     backgroundColor: DARK_THEME.accentDeep,
-    borderRadius: 12,
+    borderRadius: 13,
     paddingHorizontal: 16,
     minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  cartBarPressed: {
-    opacity: 0.9,
   },
   cartBarLeft: {
     flexDirection: 'row',
@@ -617,7 +645,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   countPill: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.22)',
     minWidth: 28,
     height: 28,
     borderRadius: 14,
@@ -628,16 +656,16 @@ const styles = StyleSheet.create({
   countPillText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
+    fontFamily: FONTS.extraBold,
   },
   cartBarLabel: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 15,
+    fontFamily: FONTS.extraBold,
   },
   cartBarTotal: {
     color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.extraBold,
   },
 });

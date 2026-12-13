@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +9,10 @@ import {
 } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { CartItem } from '../types/models';
+import { hapticError } from '../utils/haptics';
+import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
 
 export interface CartCheckoutModalProps {
   visible: boolean;
@@ -34,6 +36,7 @@ export function CartCheckoutModal({
   const [cashText, setCashText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const totalAmount = useMemo(
     () =>
@@ -61,7 +64,9 @@ export function CartCheckoutModal({
 
   const handleConfirm = async () => {
     if (!canCheckout) {
-      setErrorMessage('Enter cash received equal to or greater than total.');
+      hapticError();
+      setShakeKey((k) => k + 1);
+      setErrorMessage('Cash is not enough.');
       return;
     }
     setErrorMessage(null);
@@ -71,8 +76,10 @@ export function CartCheckoutModal({
       setCashText('');
       onClose();
     } catch (err) {
+      hapticError();
+      setShakeKey((k) => k + 1);
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to save sale locally.'
+        err instanceof Error ? err.message : 'Could not save sale.'
       );
     } finally {
       setSubmitting(false);
@@ -88,21 +95,32 @@ export function CartCheckoutModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
+          <View style={styles.handle} />
           <View style={styles.header}>
             <Text style={styles.title}>Checkout</Text>
             <View style={styles.headerActions}>
               {items.length > 0 ? (
-                <Pressable onPress={onClearCart} style={styles.clearBtn}>
+                <ScalePressable
+                  scaleTo={0.94}
+                  haptic="tap"
+                  contentStyle={styles.clearBtn}
+                  onPress={onClearCart}
+                >
                   <Text style={styles.clearText}>Clear</Text>
-                </Pressable>
+                </ScalePressable>
               ) : null}
-              <Pressable onPress={onClose} style={styles.closeBtn}>
+              <ScalePressable
+                scaleTo={0.94}
+                haptic="tap"
+                contentStyle={styles.closeBtn}
+                onPress={onClose}
+              >
                 <Text style={styles.closeText}>Close</Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           </View>
 
-          <ScrollView style={styles.list}>
+          <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
             {items.map((item) => {
               const lineTotal = roundCurrency(
                 item.product.unit_price * item.quantity
@@ -115,21 +133,27 @@ export function CartCheckoutModal({
                       {item.product.name}
                     </Text>
                     <Text style={styles.itemMeta}>
-                      {formatPeso(item.product.unit_price)} each • Stock:{' '}
-                      {item.product.current_stock}
+                      {formatPeso(item.product.unit_price)} each ·{' '}
+                      {item.product.current_stock} left
                     </Text>
                   </View>
 
                   <View style={styles.qtyControls}>
-                    <Pressable
-                      style={styles.qtyBtn}
+                    <ScalePressable
+                      scaleTo={0.9}
+                      haptic="tap"
+                      contentStyle={styles.qtyBtn}
                       onPress={() => onUpdateQuantity(item.product.id, -1)}
                     >
-                      <Text style={styles.qtyBtnText}>-</Text>
-                    </Pressable>
-                    <Text style={styles.qtyValue}>{item.quantity}</Text>
-                    <Pressable
-                      style={[
+                      <Text style={styles.qtyBtnText}>−</Text>
+                    </ScalePressable>
+                    <AnimatedPop triggerKey={item.quantity} peakScale={1.2}>
+                      <Text style={styles.qtyValue}>{item.quantity}</Text>
+                    </AnimatedPop>
+                    <ScalePressable
+                      scaleTo={0.9}
+                      haptic="tap"
+                      contentStyle={[
                         styles.qtyBtn,
                         atMaxStock && styles.qtyBtnDisabled,
                       ]}
@@ -137,7 +161,7 @@ export function CartCheckoutModal({
                       onPress={() => onUpdateQuantity(item.product.id, 1)}
                     >
                       <Text style={styles.qtyBtnText}>+</Text>
-                    </Pressable>
+                    </ScalePressable>
                   </View>
 
                   <Text style={styles.lineTotal}>{formatPeso(lineTotal)}</Text>
@@ -146,13 +170,13 @@ export function CartCheckoutModal({
             })}
           </ScrollView>
 
-          <View style={styles.summaryBox}>
+          <ShakeView shakeKey={shakeKey} style={styles.summaryBox}>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total Due</Text>
+              <Text style={styles.totalLabel}>Total</Text>
               <Text style={styles.totalValue}>{formatPeso(totalAmount)}</Text>
             </View>
 
-            <Text style={styles.inputLabel}>Cash Received (Bayad)</Text>
+            <Text style={styles.inputLabel}>Cash Given</Text>
             <TextInput
               style={styles.cashInput}
               keyboardType="decimal-pad"
@@ -166,49 +190,57 @@ export function CartCheckoutModal({
             />
 
             <View style={styles.quickRow}>
-              <Pressable
-                style={styles.quickChip}
+              <ScalePressable
+                scaleTo={0.93}
+                haptic="select"
+                contentStyle={[styles.quickChip, styles.quickChipAccent]}
                 onPress={() => {
                   setCashText(totalAmount.toFixed(2));
                   setErrorMessage(null);
                 }}
               >
-                <Text style={styles.quickChipText}>Exact</Text>
-              </Pressable>
+                <Text style={styles.quickChipAccentText}>Exact</Text>
+              </ScalePressable>
               {QUICK_BILLS.map((bill) => (
-                <Pressable
+                <ScalePressable
                   key={bill}
-                  style={styles.quickChip}
+                  scaleTo={0.93}
+                  haptic="select"
+                  contentStyle={styles.quickChip}
                   onPress={() => {
                     setCashText(String(bill));
                     setErrorMessage(null);
                   }}
                 >
                   <Text style={styles.quickChipText}>₱{bill}</Text>
-                </Pressable>
+                </ScalePressable>
               ))}
             </View>
 
             <View style={styles.changeRow}>
-              <Text style={styles.changeLabel}>Change (Sukli)</Text>
-              <Text
-                style={[
-                  styles.changeValue,
-                  changeAmount < 0 && styles.changeShort,
-                ]}
-              >
-                {changeAmount >= 0
-                  ? formatPeso(changeAmount)
-                  : `Short ${formatPeso(Math.abs(changeAmount))}`}
-              </Text>
+              <Text style={styles.changeLabel}>Change</Text>
+              <AnimatedPop triggerKey={changeAmount} peakScale={1.08}>
+                <Text
+                  style={[
+                    styles.changeValue,
+                    changeAmount < 0 && styles.changeShort,
+                  ]}
+                >
+                  {changeAmount >= 0
+                    ? formatPeso(changeAmount)
+                    : `Short ${formatPeso(Math.abs(changeAmount))}`}
+                </Text>
+              </AnimatedPop>
             </View>
 
             {errorMessage ? (
               <Text style={styles.errorText}>{errorMessage}</Text>
             ) : null}
 
-            <Pressable
-              style={[
+            <ScalePressable
+              scaleTo={0.97}
+              haptic="medium"
+              contentStyle={[
                 styles.confirmBtn,
                 !canCheckout && styles.confirmBtnDisabled,
               ]}
@@ -217,11 +249,11 @@ export function CartCheckoutModal({
             >
               <Text style={styles.confirmBtnText}>
                 {submitting
-                  ? 'Saving Offline...'
-                  : `Complete Sale • ${formatPeso(totalAmount)}`}
+                  ? 'Saving...'
+                  : `Done · ${formatPeso(totalAmount)}`}
               </Text>
-            </Pressable>
-          </View>
+            </ScalePressable>
+          </ShakeView>
         </View>
       </View>
     </Modal>
@@ -236,60 +268,68 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: DARK_THEME.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderColor: DARK_THEME.borderStrong,
     maxHeight: '88%',
-    paddingBottom: 20,
+    paddingBottom: 24,
+  },
+  handle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: DARK_THEME.handle,
+    alignSelf: 'center',
+    marginTop: 10,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: DARK_THEME.border,
   },
   title: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   clearBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.dangerBg,
     borderWidth: 1,
     borderColor: DARK_THEME.dangerBorder,
   },
   clearText: {
     color: DARK_THEME.dangerText,
-    fontWeight: '700',
-    fontSize: 13,
+    fontFamily: FONTS.bold,
+    fontSize: 12,
   },
   closeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
   },
   closeText: {
     color: DARK_THEME.textPrimary,
-    fontWeight: '700',
-    fontSize: 13,
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
   },
   list: {
-    maxHeight: 240,
-    paddingHorizontal: 16,
+    maxHeight: 230,
+    paddingHorizontal: 18,
   },
   cartRow: {
     flexDirection: 'row',
@@ -303,12 +343,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemName: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   itemMeta: {
-    fontSize: 12,
+    fontSize: 11,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
     marginTop: 2,
   },
@@ -331,27 +372,27 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   qtyBtnText: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 17,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   qtyValue: {
     minWidth: 22,
     textAlign: 'center',
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   lineTotal: {
     minWidth: 68,
     textAlign: 'right',
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.accentBright,
   },
   summaryBox: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
     gap: 10,
   },
   totalRow: {
@@ -360,29 +401,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   totalLabel: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   totalValue: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
   },
   inputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   cashInput: {
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
     backgroundColor: DARK_THEME.surfaceSubtle,
   },
@@ -392,17 +434,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   quickChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
   },
+  quickChipAccent: {
+    backgroundColor: DARK_THEME.accentTranslucent,
+    borderColor: DARK_THEME.accentBorder,
+  },
   quickChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textPrimary,
+  },
+  quickChipAccentText: {
+    fontSize: 12,
+    fontFamily: FONTS.bold,
+    color: DARK_THEME.accentBright,
   },
   changeRow: {
     flexDirection: 'row',
@@ -411,18 +462,18 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceSubtle,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 12,
   },
   changeLabel: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   changeValue: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.okText,
   },
   changeShort: {
@@ -430,13 +481,13 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: DARK_THEME.dangerText,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
   },
   confirmBtn: {
     backgroundColor: DARK_THEME.accentDeep,
-    minHeight: 50,
-    borderRadius: 12,
+    minHeight: 52,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
@@ -447,7 +498,7 @@ const styles = StyleSheet.create({
   },
   confirmBtnText: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontFamily: FONTS.extraBold,
   },
 });

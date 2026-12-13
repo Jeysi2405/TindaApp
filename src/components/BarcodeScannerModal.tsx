@@ -5,15 +5,10 @@ import {
   type BarcodeType,
 } from 'expo-camera';
 import React, { useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+import { ScalePressable } from './Motion';
 
 export interface BarcodeScannerModalProps {
   visible: boolean;
@@ -36,7 +31,7 @@ const RETAIL_BARCODE_TYPES: BarcodeType[] = [
 export function BarcodeScannerModal({
   visible,
   title = 'Scan Barcode',
-  subtitle = 'Point camera at a product barcode',
+  subtitle = 'Point camera at a barcode',
   onClose,
   onBarcodeDetected,
 }: BarcodeScannerModalProps) {
@@ -95,39 +90,40 @@ export function BarcodeScannerModal({
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
-          <Pressable
-            style={styles.closeBtn}
+          <ScalePressable
+            scaleTo={0.94}
+            haptic="tap"
+            contentStyle={styles.closeBtn}
             onPress={handleClose}
             accessibilityRole="button"
           >
             <Text style={styles.closeBtnText}>Close</Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         <View style={styles.cameraArea}>
           {!permission ? (
             <View style={styles.permissionBox}>
-              <Text style={styles.permissionText}>
-                Checking camera permission…
-              </Text>
+              <Text style={styles.permissionText}>Opening camera...</Text>
             </View>
           ) : !permission.granted ? (
             <View style={styles.permissionBox}>
-              <Text style={styles.permissionTitle}>Camera Access Needed</Text>
+              <Text style={styles.permissionTitle}>Allow Camera</Text>
               <Text style={styles.permissionText}>
-                Allow camera access to scan product barcodes offline, or enter a
-                barcode manually below.
+                Turn on camera to scan barcodes, or type the code below.
               </Text>
-              <Pressable
-                style={styles.grantBtn}
+              <ScalePressable
+                scaleTo={0.96}
+                haptic="tap"
+                contentStyle={styles.grantBtn}
                 onPress={() => {
                   requestPermission().catch((err) => {
                     console.error('Camera permission error:', err);
                   });
                 }}
               >
-                <Text style={styles.grantBtnText}>Enable Camera</Text>
-              </Pressable>
+                <Text style={styles.grantBtnText}>Allow Camera</Text>
+              </ScalePressable>
             </View>
           ) : (
             <View style={styles.cameraContainer}>
@@ -142,48 +138,51 @@ export function BarcodeScannerModal({
               />
               <View style={styles.reticleOverlay} pointerEvents="none">
                 <View style={styles.reticleBox} />
-                <Text style={styles.reticleHint}>
-                  Align barcode inside the box
-                </Text>
+                <Text style={styles.reticleHint}>Place barcode in box</Text>
               </View>
 
-              <Pressable
-                style={[styles.torchBtn, torchOn && styles.torchBtnActive]}
+              <ScalePressable
+                scaleTo={0.94}
+                haptic="select"
+                contentStyle={[
+                  styles.torchBtn,
+                  torchOn && styles.torchBtnActive,
+                ]}
                 onPress={() => setTorchOn((v) => !v)}
               >
                 <Text style={styles.torchBtnText}>
-                  {torchOn ? 'Flashlight: ON' : 'Flashlight: OFF'}
+                  {torchOn ? 'Light On' : 'Light Off'}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           )}
         </View>
 
         <View style={styles.manualBox}>
-          <Text style={styles.manualLabel}>
-            Damaged barcode? Type barcode manually:
-          </Text>
+          <Text style={styles.manualLabel}>Or type barcode:</Text>
           <View style={styles.manualRow}>
             <TextInput
               style={styles.manualInput}
               placeholder="e.g. 4807770270017"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={DARK_THEME.textMuted}
               keyboardType="number-pad"
               value={manualCode}
               onChangeText={setManualCode}
               onSubmitEditing={handleManualSubmit}
               returnKeyType="done"
             />
-            <Pressable
-              style={[
+            <ScalePressable
+              scaleTo={0.95}
+              haptic="tap"
+              contentStyle={[
                 styles.manualSubmitBtn,
                 !manualCode.trim() && styles.manualSubmitDisabled,
               ]}
               disabled={!manualCode.trim()}
               onPress={handleManualSubmit}
             >
-              <Text style={styles.manualSubmitText}>Lookup</Text>
-            </Pressable>
+              <Text style={styles.manualSubmitText}>Find</Text>
+            </ScalePressable>
           </View>
         </View>
       </View>
@@ -213,12 +212,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: DARK_THEME.textPrimary,
-    fontSize: 19,
-    fontWeight: '800',
+    fontSize: 18,
+    fontFamily: FONTS.bold,
   },
   subtitle: {
     color: DARK_THEME.textSecondary,
-    fontSize: 13,
+    fontSize: 12,
+    fontFamily: FONTS.regular,
     marginTop: 2,
   },
   closeBtn: {
@@ -233,8 +233,8 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     color: DARK_THEME.textPrimary,
-    fontWeight: '800',
-    fontSize: 14,
+    fontFamily: FONTS.bold,
+    fontSize: 13,
   },
   cameraArea: {
     flex: 1,
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    paddingBottom: 20,
+    paddingBottom: 22,
   },
   reticleOverlay: {
     position: 'absolute',
@@ -265,36 +265,36 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 3,
     borderColor: DARK_THEME.accentBright,
-    backgroundColor: 'rgba(20, 184, 166, 0.08)',
+    backgroundColor: 'rgba(255, 99, 22, 0.12)',
   },
   reticleHint: {
     color: DARK_THEME.textPrimary,
-    backgroundColor: 'rgba(10, 15, 14, 0.78)',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(14, 11, 9, 0.82)',
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 999,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
     overflow: 'hidden',
   },
   torchBtn: {
-    backgroundColor: 'rgba(19, 28, 26, 0.88)',
+    backgroundColor: 'rgba(23, 19, 16, 0.9)',
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 999,
     minHeight: 44,
     justifyContent: 'center',
   },
   torchBtnActive: {
-    backgroundColor: '#D97706',
-    borderColor: '#FBBF24',
+    backgroundColor: DARK_THEME.accentDeep,
+    borderColor: DARK_THEME.accentBright,
   },
   torchBtnText: {
     color: DARK_THEME.textPrimary,
-    fontWeight: '800',
-    fontSize: 14,
+    fontFamily: FONTS.bold,
+    fontSize: 13,
   },
   permissionBox: {
     padding: 24,
@@ -304,11 +304,12 @@ const styles = StyleSheet.create({
   permissionTitle: {
     color: DARK_THEME.textPrimary,
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   permissionText: {
     color: DARK_THEME.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
+    fontFamily: FONTS.regular,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -321,8 +322,8 @@ const styles = StyleSheet.create({
   },
   grantBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontFamily: FONTS.bold,
   },
   manualBox: {
     backgroundColor: DARK_THEME.surface,
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
   manualLabel: {
     color: DARK_THEME.textSecondary,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
   },
   manualRow: {
     flexDirection: 'row',
@@ -347,15 +348,15 @@ const styles = StyleSheet.create({
     color: DARK_THEME.textPrimary,
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingHorizontal: 13,
     paddingVertical: 11,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
   },
   manualSubmitBtn: {
     backgroundColor: DARK_THEME.accentDeep,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 18,
     justifyContent: 'center',
     minHeight: 46,
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
   },
   manualSubmitText: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     fontSize: 14,
   },
 });

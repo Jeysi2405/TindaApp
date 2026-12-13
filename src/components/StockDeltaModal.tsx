@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { Product, StockMovementReason } from '../types/models';
+import { hapticError } from '../utils/haptics';
+import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
 
 export interface StockDeltaModalProps {
   visible: boolean;
@@ -39,6 +35,7 @@ export function StockDeltaModal({
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
 
   if (!product) {
     return null;
@@ -55,10 +52,12 @@ export function StockDeltaModal({
 
   const handleApply = async () => {
     if (!isValidDelta) {
+      hapticError();
+      setShakeKey((k) => k + 1);
       setErrorMessage(
         reason === 'RESTOCK'
-          ? 'Enter a positive whole number for restock.'
-          : 'Enter a non-zero whole number (e.g. -2 or +3).'
+          ? 'Enter a number above 0.'
+          : 'Enter a number like -2 or +3.'
       );
       return;
     }
@@ -69,8 +68,10 @@ export function StockDeltaModal({
       await onApplyDelta(product.id, parsedDelta, reason);
       onClose();
     } catch (err) {
+      hapticError();
+      setShakeKey((k) => k + 1);
       setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to record stock delta.'
+        err instanceof Error ? err.message : 'Could not update stock.'
       );
     } finally {
       setSubmitting(false);
@@ -85,13 +86,16 @@ export function StockDeltaModal({
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Stock Delta Operation</Text>
+        <ShakeView shakeKey={shakeKey} style={styles.card}>
+          <Text style={styles.title}>Update Stock</Text>
           <Text style={styles.productName}>{product.name}</Text>
 
           <View style={styles.modeRow}>
-            <Pressable
-              style={[
+            <ScalePressable
+              scaleTo={0.96}
+              haptic="select"
+              style={styles.flexOne}
+              contentStyle={[
                 styles.modeBtn,
                 reason === 'RESTOCK' && styles.modeBtnActive,
               ]}
@@ -107,11 +111,14 @@ export function StockDeltaModal({
                   reason === 'RESTOCK' && styles.modeTextActive,
                 ]}
               >
-                RESTOCK (+)
+                Add Stock
               </Text>
-            </Pressable>
-            <Pressable
-              style={[
+            </ScalePressable>
+            <ScalePressable
+              scaleTo={0.96}
+              haptic="select"
+              style={styles.flexOne}
+              contentStyle={[
                 styles.modeBtn,
                 reason === 'ADJUSTMENT' && styles.modeBtnActive,
               ]}
@@ -127,14 +134,12 @@ export function StockDeltaModal({
                   reason === 'ADJUSTMENT' && styles.modeTextActive,
                 ]}
               >
-                ADJUSTMENT (+/-)
+                Fix Count
               </Text>
-            </Pressable>
+            </ScalePressable>
           </View>
 
-          <Text style={styles.label}>
-            Delta Quantity (applied atomically as current_stock + delta)
-          </Text>
+          <Text style={styles.label}>How many?</Text>
           <TextInput
             style={styles.input}
             keyboardType="numbers-and-punctuation"
@@ -150,9 +155,12 @@ export function StockDeltaModal({
           <View style={styles.presetsRow}>
             {(reason === 'RESTOCK' ? RESTOCK_PRESETS : ADJUST_PRESETS).map(
               (preset) => (
-                <Pressable
+                <ScalePressable
                   key={preset}
-                  style={styles.presetChip}
+                  scaleTo={0.93}
+                  haptic="select"
+                  style={styles.flexOne}
+                  contentStyle={styles.presetChip}
                   onPress={() => {
                     setDeltaText(String(preset));
                     setErrorMessage(null);
@@ -161,27 +169,29 @@ export function StockDeltaModal({
                   <Text style={styles.presetText}>
                     {preset > 0 ? `+${preset}` : `${preset}`}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               )
             )}
           </View>
 
           <View style={styles.previewBox}>
             <Text style={styles.previewText}>
-              Current: <Text style={styles.bold}>{product.current_stock}</Text>
+              Now: <Text style={styles.bold}>{product.current_stock}</Text>
             </Text>
             <Text style={styles.previewArrow}>→</Text>
-            <Text style={styles.previewText}>
-              After Delta:{' '}
-              <Text
-                style={[
-                  styles.bold,
-                  projectedStock < 0 && styles.negativePreview,
-                ]}
-              >
-                {projectedStock}
+            <AnimatedPop triggerKey={projectedStock} peakScale={1.12}>
+              <Text style={styles.previewText}>
+                New:{' '}
+                <Text
+                  style={[
+                    styles.bold,
+                    projectedStock < 0 && styles.negativePreview,
+                  ]}
+                >
+                  {projectedStock}
+                </Text>
               </Text>
-            </Text>
+            </AnimatedPop>
           </View>
 
           {errorMessage ? (
@@ -189,11 +199,20 @@ export function StockDeltaModal({
           ) : null}
 
           <View style={styles.actions}>
-            <Pressable style={styles.cancelBtn} onPress={onClose}>
+            <ScalePressable
+              scaleTo={0.96}
+              haptic="tap"
+              style={styles.flexOne}
+              contentStyle={styles.cancelBtn}
+              onPress={onClose}
+            >
               <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={[
+            </ScalePressable>
+            <ScalePressable
+              scaleTo={0.96}
+              haptic="medium"
+              style={styles.flexOne}
+              contentStyle={[
                 styles.submitBtn,
                 (!isValidDelta || submitting) && styles.submitBtnDisabled,
               ]}
@@ -201,17 +220,20 @@ export function StockDeltaModal({
               onPress={handleApply}
             >
               <Text style={styles.submitText}>
-                {submitting ? 'Applying...' : 'Commit Delta'}
+                {submitting ? 'Saving...' : 'Save'}
               </Text>
-            </Pressable>
+            </ScalePressable>
           </View>
-        </View>
+        </ShakeView>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  flexOne: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: DARK_THEME.backdrop,
@@ -220,20 +242,20 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
     padding: 18,
     gap: 12,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 18,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   productName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   modeRow: {
@@ -241,7 +263,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modeBtn: {
-    flex: 1,
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
@@ -255,7 +276,7 @@ const styles = StyleSheet.create({
   },
   modeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
   },
   modeTextActive: {
@@ -264,17 +285,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     color: DARK_THEME.textSecondary,
-    fontWeight: '600',
+    fontFamily: FONTS.semiBold,
   },
   input: {
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
     backgroundColor: DARK_THEME.surfaceSubtle,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   presetsRow: {
@@ -282,9 +303,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetChip: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 9,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
@@ -292,7 +312,7 @@ const styles = StyleSheet.create({
   },
   presetText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   previewBox: {
@@ -302,20 +322,21 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceSubtle,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    padding: 12,
-    borderRadius: 10,
+    padding: 13,
+    borderRadius: 12,
   },
   previewText: {
-    fontSize: 14,
+    fontSize: 13,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   previewArrow: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.accentBright,
   },
   bold: {
-    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
   },
   negativePreview: {
@@ -323,8 +344,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: DARK_THEME.dangerText,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
   },
   actions: {
     flexDirection: 'row',
@@ -332,9 +353,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   cancelBtn: {
-    flex: 1,
     minHeight: 46,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
@@ -342,13 +362,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelText: {
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textPrimary,
+    fontSize: 14,
   },
   submitBtn: {
-    flex: 1,
     minHeight: 46,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
@@ -358,7 +378,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   submitText: {
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: '#FFFFFF',
+    fontSize: 14,
   },
 });

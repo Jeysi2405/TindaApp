@@ -9,6 +9,9 @@ import {
   View,
 } from 'react-native';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+import { hapticSelect } from '../utils/haptics';
+import { AnimatedPop } from './Motion';
 
 export type AppTab = 'pos' | 'inventory' | 'restock' | 'ledger' | 'settings';
 
@@ -24,10 +27,10 @@ const TABS: readonly {
   label: string;
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 }[] = [
-  { key: 'pos', label: 'POS', icon: 'storefront-outline' },
+  { key: 'pos', label: 'Sell', icon: 'storefront-outline' },
   { key: 'inventory', label: 'Stock', icon: 'cube-outline' },
   { key: 'restock', label: 'Restock', icon: 'package-up' },
-  { key: 'ledger', label: 'Ledger', icon: 'receipt-text-outline' },
+  { key: 'ledger', label: 'Sales', icon: 'receipt-text-outline' },
   { key: 'settings', label: 'Settings', icon: 'cog-outline' },
 ];
 
@@ -53,9 +56,9 @@ function FloatingTabItem({
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
-        toValue: isActive ? 1.04 : 1,
+        toValue: isActive ? 1.05 : 1,
         damping: 14,
-        stiffness: 220,
+        stiffness: 230,
         useNativeDriver: true,
       }),
     ]).start();
@@ -66,20 +69,25 @@ function FloatingTabItem({
   return (
     <Pressable
       style={styles.tabButton}
-      onPress={onPress}
+      onPress={() => {
+        if (!isActive) {
+          hapticSelect();
+        }
+        onPress();
+      }}
       onPressIn={() => {
         Animated.spring(scaleAnim, {
-          toValue: 0.93,
+          toValue: 0.92,
           damping: 16,
-          stiffness: 300,
+          stiffness: 320,
           useNativeDriver: true,
         }).start();
       }}
       onPressOut={() => {
         Animated.spring(scaleAnim, {
-          toValue: isActive ? 1.04 : 1,
+          toValue: isActive ? 1.05 : 1,
           damping: 14,
-          stiffness: 220,
+          stiffness: 230,
           useNativeDriver: true,
         }).start();
       }}
@@ -97,7 +105,7 @@ function FloatingTabItem({
               {
                 scale: pillAnim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0.85, 1],
+                  outputRange: [0.82, 1],
                 }),
               },
             ],
@@ -114,7 +122,9 @@ function FloatingTabItem({
             color={tintColor}
           />
           {badgeCount > 0 ? (
-            <View
+            <AnimatedPop
+              triggerKey={badgeCount}
+              peakScale={1.25}
               style={[
                 styles.badge,
                 tab.key === 'restock'
@@ -125,7 +135,7 @@ function FloatingTabItem({
               <Text style={styles.badgeText}>
                 {badgeCount > 99 ? '99+' : badgeCount}
               </Text>
-            </View>
+            </AnimatedPop>
           ) : null}
         </View>
         <Text
@@ -190,7 +200,7 @@ const styles = StyleSheet.create({
     gap: 2,
     elevation: 14,
     shadowColor: '#000000',
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.48,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
   },
@@ -223,14 +233,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.tabInactive,
-    letterSpacing: 0.15,
+    letterSpacing: 0.1,
   },
   labelActive: {
     color: DARK_THEME.accentBright,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   badge: {
     position: 'absolute',
@@ -249,11 +259,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#D97706',
   },
   badgeRestock: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accentWarm,
   },
   badgeText: {
     color: '#FFFFFF',
     fontSize: 9,
-    fontWeight: '900',
+    fontFamily: FONTS.extraBold,
   },
 });

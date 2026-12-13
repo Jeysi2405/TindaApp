@@ -1,4 +1,13 @@
+import {
+  Sora_400Regular,
+  Sora_500Medium,
+  Sora_600SemiBold,
+  Sora_700Bold,
+  Sora_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/sora';
 import { NavigationBar } from 'expo-navigation-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import {
   SQLiteProvider,
   useSQLiteContext,
@@ -17,12 +26,12 @@ import {
   View,
 } from 'react-native';
 import {
+  FadeSlideIn,
   HeaderBar,
   OwnerLockGate,
   TabBar,
   type AppTab,
 } from './src/components';
-import { DARK_THEME } from './src/theme/colors';
 import { DATABASE_NAME, initializeDatabase } from './src/db';
 import {
   InventoryScreen,
@@ -33,7 +42,6 @@ import {
 } from './src/screens';
 import {
   getOwnerLockStatus,
-  getPendingOutboxCount,
   getTodaySalesSummary,
   listCachedRestockSuggestions,
   listProducts,
@@ -52,6 +60,10 @@ import {
   scheduleBackgroundForecastAsync,
   triggerImmediateBackgroundForecastAsync,
 } from './src/services/nativeLiteRtBridge';
+import { DARK_THEME } from './src/theme/colors';
+import { FONTS } from './src/theme/typography';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 async function handleInitDatabase(db: SQLiteDatabase): Promise<void> {
   await initializeDatabase(db);
@@ -74,11 +86,11 @@ const PROTECTED_TABS: ReadonlySet<AppTab> = new Set([
 ]);
 
 const TAB_TITLES: Record<AppTab, string> = {
-  pos: 'POS',
-  inventory: 'Inventory',
-  restock: 'Restock Analytics',
-  ledger: 'Sales & Ledger Analytics',
-  settings: 'Owner Settings',
+  pos: 'Sell',
+  inventory: 'Stock',
+  restock: 'Restock',
+  ledger: 'Sales',
+  settings: 'Settings',
 };
 
 function TindaAppShell() {
@@ -86,7 +98,6 @@ function TindaAppShell() {
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [lockRefreshSignal, setLockRefreshSignal] = useState(0);
-  const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [restockAlertCount, setRestockAlertCount] = useState(0);
   const [todaySummary, setTodaySummary] =
@@ -108,7 +119,7 @@ function TindaAppShell() {
   });
   const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
 
-  // Enforce dark system chrome (root window & light Android navigation bar icons)
+  // Enforce dark warm-charcoal system chrome
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(DARK_THEME.background).catch(() => {});
     if (Platform.OS === 'android') {
@@ -121,7 +132,7 @@ function TindaAppShell() {
     scheduleBackgroundForecastAsync(6).catch(() => {});
   }, []);
 
-  // Re-lock Owner Analytics & Settings automatically when app goes to background
+  // Re-lock Owner tabs automatically when app goes to background
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background' || nextState === 'inactive') {
@@ -153,13 +164,11 @@ function TindaAppShell() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [outboxCount, lowStockItems, summary, cachedForecasts] =
-        await Promise.all([
-          getPendingOutboxCount(db),
-          listProducts(db, { lowStockOnly: true }),
-          getTodaySalesSummary(db),
-          listCachedRestockSuggestions(db),
-        ]);
+      const [lowStockItems, summary, cachedForecasts] = await Promise.all([
+        listProducts(db, { lowStockOnly: true }),
+        getTodaySalesSummary(db),
+        listCachedRestockSuggestions(db),
+      ]);
 
       let forecasts = cachedForecasts;
       if (forecasts.length === 0) {
@@ -170,7 +179,6 @@ function TindaAppShell() {
       }
 
       if (!cancelled) {
-        setPendingOutboxCount(outboxCount);
         setLowStockCount(lowStockItems.length);
         setTodaySummary(summary);
         setRestockAlertCount(
@@ -235,12 +243,9 @@ function TindaAppShell() {
     <View style={styles.safeArea}>
       <StatusBar style="light" />
       <NavigationBar style="dark" />
-      <HeaderBar
-        pendingOutboxCount={pendingOutboxCount}
-        showBadges={activeTab !== 'settings'}
-      />
+      <HeaderBar sectionTitle={TAB_TITLES[activeTab]} />
 
-      <View style={styles.body}>
+      <FadeSlideIn key={`${activeTab}-${isLocked ? 'locked' : 'open'}`} style={styles.body} offsetY={6} duration={160}>
         {isLocked ? (
           <OwnerLockGate
             screenLabel={TAB_TITLES[activeTab]}
@@ -284,7 +289,7 @@ function TindaAppShell() {
             onLockNow={handleLockNow}
           />
         )}
-      </View>
+      </FadeSlideIn>
 
       <TabBar
         activeTab={activeTab}
@@ -300,12 +305,30 @@ function LoadingFallback() {
   return (
     <View style={styles.loadingContainer}>
       <ActivityIndicator size="large" color={DARK_THEME.accent} />
-      <Text style={styles.loadingText}>Opening local TindaApp SQLite DB…</Text>
+      <Text style={styles.loadingText}>Loading...</Text>
     </View>
   );
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    Sora_400Regular,
+    Sora_500Medium,
+    Sora_600SemiBold,
+    Sora_700Bold,
+    Sora_800ExtraBold,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return <View style={styles.splashHold} />;
+  }
+
   return (
     <Suspense fallback={<LoadingFallback />}>
       <SQLiteProvider
@@ -320,6 +343,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  splashHold: {
+    flex: 1,
+    backgroundColor: DARK_THEME.background,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: DARK_THEME.background,
@@ -337,8 +364,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.accentBright,
   },
 });

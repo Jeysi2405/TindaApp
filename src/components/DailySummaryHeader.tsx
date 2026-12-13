@@ -1,7 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+import { AnimatedPop, ScalePressable } from './Motion';
 
 export interface DailySummaryHeaderProps {
   todayRevenue: number;
@@ -12,8 +14,7 @@ export interface DailySummaryHeaderProps {
 }
 
 /**
- * Compact, high-contrast Daily Summary KPI strip displayed at the top of the
- * home screen for instant visibility behind a sari-sari store counter.
+ * Compact daily numbers strip at the top of the Sell screen.
  */
 export function DailySummaryHeader({
   todayRevenue,
@@ -26,59 +27,62 @@ export function DailySummaryHeader({
 
   return (
     <View style={styles.container}>
-      <Pressable
-        style={({ pressed }) => [
-          styles.kpiCard,
-          styles.kpiRevenue,
-          pressed && styles.kpiPressed,
-        ]}
+      <ScalePressable
+        style={styles.cardFlexWide}
+        contentStyle={[styles.kpiCard, styles.kpiRevenue]}
         onPress={onPressSales}
         accessibilityRole="button"
-        accessibilityLabel={`Today's sales ${formatPeso(todayRevenue)}`}
+        accessibilityLabel={`Today ${formatPeso(todayRevenue)}`}
       >
-        <Text style={styles.kpiLabel}>TODAY&apos;S SALES</Text>
-        <Text style={styles.kpiValueRevenue} numberOfLines={1} adjustsFontSizeToFit>
-          {formatPeso(todayRevenue)}
-        </Text>
-      </Pressable>
+        <Text style={styles.kpiLabel}>TODAY</Text>
+        <AnimatedPop triggerKey={todayRevenue} peakScale={1.08}>
+          <Text
+            style={styles.kpiValueRevenue}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatPeso(todayRevenue)}
+          </Text>
+        </AnimatedPop>
+      </ScalePressable>
 
-      <Pressable
-        style={({ pressed }) => [styles.kpiCard, pressed && styles.kpiPressed]}
+      <ScalePressable
+        style={styles.cardFlex}
+        contentStyle={styles.kpiCard}
         onPress={onPressSales}
         accessibilityRole="button"
-        accessibilityLabel={`${todayTransactions} transactions today`}
+        accessibilityLabel={`${todayTransactions} sales today`}
       >
-        <Text style={styles.kpiLabel}>TRANSACTIONS</Text>
-        <Text style={styles.kpiValue}>{todayTransactions}</Text>
-      </Pressable>
+        <Text style={styles.kpiLabel}>SALES</Text>
+        <AnimatedPop triggerKey={todayTransactions} peakScale={1.15}>
+          <Text style={styles.kpiValue}>{todayTransactions}</Text>
+        </AnimatedPop>
+      </ScalePressable>
 
-      <Pressable
-        style={({ pressed }) => [
+      <ScalePressable
+        style={styles.cardFlex}
+        contentStyle={[
           styles.kpiCard,
           hasLowStock ? styles.kpiLowStockAlert : styles.kpiLowStockOk,
-          pressed && styles.kpiPressed,
         ]}
         onPress={onPressLowStock}
         accessibilityRole="button"
         accessibilityLabel={`${lowStockCount} low stock items`}
       >
-        <Text
-          style={[
-            styles.kpiLabel,
-            hasLowStock && styles.kpiLabelAlert,
-          ]}
-        >
-          LOW STOCK
+        <Text style={[styles.kpiLabel, hasLowStock && styles.kpiLabelAlert]}>
+          LOW
         </Text>
-        <Text
-          style={[
-            styles.kpiValue,
-            hasLowStock ? styles.kpiValueAlert : styles.kpiValueOk,
-          ]}
-        >
-          {lowStockCount}
-        </Text>
-      </Pressable>
+        <AnimatedPop triggerKey={lowStockCount} peakScale={1.15}>
+          <Text
+            style={[
+              styles.kpiValue,
+              hasLowStock ? styles.kpiValueAlert : styles.kpiValueOk,
+            ]}
+          >
+            {lowStockCount}
+          </Text>
+        </AnimatedPop>
+      </ScalePressable>
     </View>
   );
 }
@@ -92,53 +96,52 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     gap: 8,
   },
-  kpiCard: {
+  cardFlexWide: {
+    flex: 1.4,
+  },
+  cardFlex: {
     flex: 1,
+  },
+  kpiCard: {
     backgroundColor: DARK_THEME.surface,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    minHeight: 58,
+    borderRadius: 14,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    minHeight: 60,
     justifyContent: 'center',
   },
   kpiRevenue: {
-    flex: 1.35,
     borderColor: DARK_THEME.accentBorder,
     backgroundColor: DARK_THEME.surfaceElevated,
   },
   kpiLowStockAlert: {
     backgroundColor: DARK_THEME.warnBg,
-    borderWidth: 1,
     borderColor: DARK_THEME.warnBorder,
   },
   kpiLowStockOk: {
     backgroundColor: DARK_THEME.okBg,
     borderColor: DARK_THEME.okBorder,
   },
-  kpiPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.98 }],
-  },
   kpiLabel: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   kpiLabelAlert: {
     color: DARK_THEME.warnText,
   },
   kpiValueRevenue: {
-    fontSize: 17,
-    fontWeight: '900',
+    fontSize: 16,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
     marginTop: 2,
   },
   kpiValue: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
     marginTop: 2,
   },

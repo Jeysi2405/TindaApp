@@ -1,39 +1,40 @@
 /**
- * TindaApp Dark Obsidian-Emerald Theme Tokens.
- * Cohesive high-contrast palette enforced across all screens, modals, and sheets.
+ * TindaApp Dark Warm-Charcoal & Logo Orange Theme Tokens.
+ * Sampled directly from the TindaApp orange storefront icon (#FF412B -> #FF6316 -> #FF8700).
  */
 export const DARK_THEME = {
-  // Core surfaces
-  background: '#0A0F0E',
-  surface: '#131C1A',
-  surfaceElevated: '#182421',
-  surfaceSubtle: '#0E1614',
-  border: '#1F2E2A',
-  borderStrong: '#243631',
+  // Core surfaces (warm obsidian charcoal)
+  background: '#0E0B09',
+  surface: '#171310',
+  surfaceElevated: '#211B17',
+  surfaceSubtle: '#120E0C',
+  border: '#2C241E',
+  borderStrong: '#3D3129',
 
-  // Primary Emerald-Teal accents
-  accent: '#14B8A6',
-  accentDeep: '#0D9488',
-  accentBright: '#2DD4BF',
-  accentTranslucent: 'rgba(20, 184, 166, 0.15)',
-  accentBorder: 'rgba(45, 212, 191, 0.35)',
+  // Primary Logo Orange accents
+  accent: '#FF6316',
+  accentDeep: '#EA580C',
+  accentBright: '#FF8A3D',
+  accentWarm: '#FF4B2B',
+  accentTranslucent: 'rgba(255, 99, 22, 0.16)',
+  accentBorder: 'rgba(255, 138, 61, 0.36)',
 
   // Text
-  textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  textMuted: '#64748B',
-  textOnAccent: '#042F2E',
+  textPrimary: '#FAF7F5',
+  textSecondary: '#A89E96',
+  textMuted: '#756B63',
+  textOnAccent: '#FFFFFF',
 
   // Tab bar
-  tabInactive: '#8A9B96',
+  tabInactive: '#8F847B',
 
-  // Semantic badges (translucent dark-mode pills)
+  // Semantic badges (translucent dark-mode pills, distinct from primary orange)
   okBg: 'rgba(16, 185, 129, 0.16)',
   okBorder: 'rgba(52, 211, 153, 0.34)',
   okText: '#34D399',
 
   warnBg: 'rgba(245, 158, 11, 0.16)',
-  warnBorder: 'rgba(251, 191, 36, 0.36)',
+  warnBorder: 'rgba(251, 191, 36, 0.38)',
   warnText: '#FBBF24',
 
   dangerBg: 'rgba(244, 63, 94, 0.16)',
@@ -46,8 +47,8 @@ export const DARK_THEME = {
   infoText: '#38BDF8',
 
   // Modals & sheets
-  backdrop: 'rgba(3, 7, 6, 0.76)',
-  handle: '#2E433E',
+  backdrop: 'rgba(8, 5, 3, 0.78)',
+  handle: '#473B33',
 } as const;
 
 /** Bottom scroll clearance so content never hides behind the floating tab bar. */

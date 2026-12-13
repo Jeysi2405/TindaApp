@@ -1,18 +1,19 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FadeSlideIn, ScalePressable } from '../components';
 import {
   formatPeso,
   getTodaySalesSummary,
-  listPendingOutboxMutations,
   listRecentSales,
   listStockMovements,
   type DailySalesSummary,
 } from '../services';
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type {
-  OutboxMutation,
   SaleWithItems,
+  StockMovementReason,
   StockMovementWithProduct,
 } from '../types/models';
 
@@ -20,14 +21,25 @@ export interface LedgerScreenProps {
   refreshSignal: number;
 }
 
-type LedgerSection = 'sales' | 'movements' | 'outbox';
+type LedgerSection = 'sales' | 'movements';
+
+const REASON_LABELS: Record<StockMovementReason, string> = {
+  SALE: 'Sold',
+  RESTOCK: 'Added',
+  ADJUSTMENT: 'Fixed',
+};
 
 function formatShortTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString();
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
@@ -41,7 +53,6 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
   });
   const [sales, setSales] = useState<SaleWithItems[]>([]);
   const [movements, setMovements] = useState<StockMovementWithProduct[]>([]);
-  const [outbox, setOutbox] = useState<OutboxMutation[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,18 +60,16 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
       getTodaySalesSummary(db),
       listRecentSales(db, 30),
       listStockMovements(db, 60),
-      listPendingOutboxMutations(db, 100),
     ])
-      .then(([today, recentSales, recentMovements, pendingOutbox]) => {
+      .then(([today, recentSales, recentMovements]) => {
         if (!cancelled) {
           setSummary(today);
           setSales(recentSales);
           setMovements(recentMovements);
-          setOutbox(pendingOutbox);
         }
       })
       .catch((err) => {
-        console.error('Failed to load ledger:', err);
+        console.error('Failed to load sales history:', err);
       });
     return () => {
       cancelled = true;
@@ -71,20 +80,21 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
     <View style={styles.container}>
       <View style={styles.summaryRow}>
         <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>Today&apos;s Sales</Text>
+          <Text style={styles.metricLabel}>TODAY</Text>
           <Text style={styles.metricValue}>
             {formatPeso(summary.totalRevenue)}
           </Text>
           <Text style={styles.metricSub}>
-            {summary.salesCount} receipts • {summary.totalUnitsSold} pcs
+            {summary.salesCount} {summary.salesCount === 1 ? 'sale' : 'sales'} ·{' '}
+            {summary.totalUnitsSold} items
           </Text>
         </View>
         <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>Est. Gross Profit</Text>
+          <Text style={styles.metricLabel}>PROFIT</Text>
           <Text style={[styles.metricValue, styles.profitValue]}>
             {formatPeso(summary.estimatedProfit)}
           </Text>
-          <Text style={styles.metricSub}>Outbox queued: {outbox.length}</Text>
+          <Text style={styles.metricSub}>Today&apos;s estimate</Text>
         </View>
       </View>
 
@@ -92,15 +102,20 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
         {(
           [
             { key: 'sales', label: `Sales (${sales.length})` },
-            { key: 'movements', label: `Stock Deltas (${movements.length})` },
-            { key: 'outbox', label: `Outbox (${outbox.length})` },
+            { key: 'movements', label: `Stock Log (${movements.length})` },
           ] as const
         ).map((tab) => {
           const active = section === tab.key;
           return (
-            <Pressable
+            <ScalePressable
               key={tab.key}
-              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              scaleTo={0.96}
+              haptic="select"
+              style={styles.flexOne}
+              contentStyle={[
+                styles.segmentBtn,
+                active && styles.segmentBtnActive,
+              ]}
               onPress={() => setSection(tab.key)}
             >
               <Text
@@ -108,120 +123,103 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
               >
                 {tab.label}
               </Text>
-            </Pressable>
+            </ScalePressable>
           );
         })}
       </View>
 
-      {section === 'sales' ? (
-        <FlatList
-          data={sales}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.cardRow}>
-                <Text style={styles.cardTitle}>
-                  {formatPeso(item.total_amount)}
-                </Text>
-                <Text style={styles.timestamp}>
-                  {formatShortTime(item.created_at)}
-                </Text>
-              </View>
-              <Text style={styles.subText}>
-                Cash: {formatPeso(item.cash_received)} • Change:{' '}
-                {formatPeso(item.change_amount)}
-              </Text>
-              <View style={styles.itemsList}>
-                {item.items.map((line) => (
-                  <Text key={line.id} style={styles.lineText}>
-                    • {line.quantity}x {line.product_name} @{' '}
-                    {formatPeso(line.price_at_sale)}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          )}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
-                No sales recorded yet. Complete a sale on the POS tab.
-              </Text>
-            </View>
-          }
-        />
-      ) : null}
-
-      {section === 'movements' ? (
-        <FlatList
-          data={movements}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => {
-            const positive = item.delta_quantity > 0;
-            return (
+      <FadeSlideIn key={section} style={styles.flexOne} offsetY={6} duration={160}>
+        {section === 'sales' ? (
+          <FlatList
+            data={sales}
+            keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
               <View style={styles.card}>
                 <View style={styles.cardRow}>
-                  <Text style={styles.cardTitle} numberOfLines={1}>
-                    {item.product_name}
+                  <Text style={styles.cardTitle}>
+                    {formatPeso(item.total_amount)}
                   </Text>
-                  <View
-                    style={[
-                      styles.deltaBadge,
-                      positive
-                        ? styles.deltaBadgePositive
-                        : styles.deltaBadgeNegative,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.deltaText,
-                        positive
-                          ? styles.deltaTextPositive
-                          : styles.deltaTextNegative,
-                      ]}
-                    >
-                      {positive
-                        ? `+${item.delta_quantity}`
-                        : `${item.delta_quantity}`}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.cardRow}>
-                  <Text style={styles.reasonTag}>{item.reason}</Text>
                   <Text style={styles.timestamp}>
                     {formatShortTime(item.created_at)}
                   </Text>
                 </View>
-              </View>
-            );
-          }}
-        />
-      ) : null}
-
-      {section === 'outbox' ? (
-        <FlatList
-          data={outbox}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.cardRow}>
-                <Text style={styles.cardTitle}>
-                  {item.entity_table} • {item.action}
+                <Text style={styles.subText}>
+                  Cash {formatPeso(item.cash_received)} · Change{' '}
+                  {formatPeso(item.change_amount)}
                 </Text>
-                <Text style={styles.timestamp}>
-                  {formatShortTime(item.queued_at)}
-                </Text>
+                <View style={styles.itemsList}>
+                  {item.items.map((line) => (
+                    <Text key={line.id} style={styles.lineText}>
+                      {line.quantity}× {line.product_name} ·{' '}
+                      {formatPeso(line.price_at_sale)}
+                    </Text>
+                  ))}
+                </View>
               </View>
-              <Text style={styles.subText}>Entity ID: {item.entity_id}</Text>
-              <Text style={styles.payloadText} numberOfLines={3}>
-                {item.payload}
-              </Text>
-            </View>
-          )}
-        />
-      ) : null}
+            )}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>No sales yet.</Text>
+              </View>
+            }
+          />
+        ) : (
+          <FlatList
+            data={movements}
+            keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => {
+              const positive = item.delta_quantity > 0;
+              return (
+                <View style={styles.card}>
+                  <View style={styles.cardRow}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.product_name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.deltaBadge,
+                        positive
+                          ? styles.deltaBadgePositive
+                          : styles.deltaBadgeNegative,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.deltaText,
+                          positive
+                            ? styles.deltaTextPositive
+                            : styles.deltaTextNegative,
+                        ]}
+                      >
+                        {positive
+                          ? `+${item.delta_quantity}`
+                          : `${item.delta_quantity}`}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.cardRow}>
+                    <Text style={styles.reasonTag}>
+                      {REASON_LABELS[item.reason]}
+                    </Text>
+                    <Text style={styles.timestamp}>
+                      {formatShortTime(item.created_at)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }}
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>No stock changes yet.</Text>
+              </View>
+            }
+          />
+        )}
+      </FadeSlideIn>
     </View>
   );
 }
@@ -231,6 +229,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: DARK_THEME.background,
   },
+  flexOne: {
+    flex: 1,
+  },
   summaryRow: {
     flexDirection: 'row',
     padding: 12,
@@ -239,21 +240,21 @@ const styles = StyleSheet.create({
   metricCard: {
     flex: 1,
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    gap: 4,
+    gap: 3,
   },
   metricLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 10,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
-    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   metricValue: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 19,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
   },
   profitValue: {
@@ -261,23 +262,23 @@ const styles = StyleSheet.create({
   },
   metricSub: {
     fontSize: 11,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textMuted,
-    fontWeight: '600',
   },
   segmentRow: {
     flexDirection: 'row',
     paddingHorizontal: 12,
     paddingBottom: 8,
-    gap: 6,
+    gap: 8,
   },
   segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 8,
+    minHeight: 40,
+    borderRadius: 10,
     backgroundColor: DARK_THEME.surface,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   segmentBtnActive: {
     backgroundColor: DARK_THEME.accentDeep,
@@ -285,21 +286,22 @@ const styles = StyleSheet.create({
   },
   segmentText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   segmentTextActive: {
-    color: DARK_THEME.textPrimary,
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
   },
   listContent: {
     padding: 12,
-    gap: 8,
+    gap: 9,
     paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   card: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
     gap: 6,
@@ -313,32 +315,34 @@ const styles = StyleSheet.create({
   cardTitle: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   timestamp: {
     fontSize: 11,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textMuted,
   },
   subText: {
     fontSize: 12,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
-    fontWeight: '600',
   },
   itemsList: {
-    gap: 2,
-    paddingTop: 6,
+    gap: 3,
+    paddingTop: 7,
     borderTopWidth: 1,
     borderTopColor: DARK_THEME.border,
   },
   lineText: {
     fontSize: 12,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
   },
   deltaBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 7,
     borderWidth: 1,
   },
   deltaBadgePositive: {
@@ -350,8 +354,8 @@ const styles = StyleSheet.create({
     borderColor: DARK_THEME.dangerBorder,
   },
   deltaText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 12,
+    fontFamily: FONTS.extraBold,
   },
   deltaTextPositive: {
     color: DARK_THEME.okText,
@@ -361,7 +365,7 @@ const styles = StyleSheet.create({
   },
   reasonTag: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.accentBright,
     backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
@@ -371,16 +375,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
   },
-  payloadText: {
-    fontSize: 11,
-    color: DARK_THEME.textSecondary,
-    fontFamily: 'monospace',
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    padding: 8,
-    borderRadius: 6,
-  },
   emptyBox: {
     paddingVertical: 48,
     alignItems: 'center',
@@ -388,6 +382,7 @@ const styles = StyleSheet.create({
   emptyText: {
     color: DARK_THEME.textSecondary,
     fontSize: 14,
+    fontFamily: FONTS.medium,
     textAlign: 'center',
   },
 });

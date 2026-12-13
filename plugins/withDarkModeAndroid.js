@@ -15,19 +15,19 @@ module.exports = function withDarkModeAndroid(config) {
     let xml = cfg.modResults;
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'splashscreen_background',
-      value: '#0A1210',
+      value: '#0E0B09',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'iconBackground',
-      value: '#0A1210',
+      value: '#FF6316',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimary',
-      value: '#14B8A6',
+      value: '#FF6316',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimaryDark',
-      value: '#0A0F0E',
+      value: '#0E0B09',
     });
     cfg.modResults = xml;
     return cfg;
@@ -44,13 +44,13 @@ module.exports = function withDarkModeAndroid(config) {
 
     const parent = AndroidConfig.Styles.getAppThemeGroup();
     const entries = [
-      { name: 'android:windowBackground', value: '#0A0F0E' },
-      { name: 'android:statusBarColor', value: '#0A0F0E' },
-      { name: 'android:navigationBarColor', value: '#0A0F0E' },
+      { name: 'android:windowBackground', value: '#0E0B09' },
+      { name: 'android:statusBarColor', value: '#0E0B09' },
+      { name: 'android:navigationBarColor', value: '#0E0B09' },
       { name: 'android:windowLightStatusBar', value: 'false' },
       { name: 'android:windowLightNavigationBar', value: 'false', targetApi: '27' },
-      { name: 'colorPrimary', value: '#14B8A6' },
-      { name: 'colorAccent', value: '#14B8A6' },
+      { name: 'colorPrimary', value: '#FF6316' },
+      { name: 'colorAccent', value: '#FF6316' },
     ];
     for (const entry of entries) {
       xml = AndroidConfig.Styles.assignStylesValue(xml, {

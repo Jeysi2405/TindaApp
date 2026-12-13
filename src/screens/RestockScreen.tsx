@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AnimatedPop, FadeSlideIn, ScalePressable } from '../components';
 import {
   DAY_OF_WEEK_LABELS,
   formatPeso,
@@ -16,14 +17,15 @@ import {
   markSuggestionAsRestocked,
   refreshDemandForecasts,
   roundCurrency,
-  seedDemoSalesHistory,
 } from '../services';
 import {
   androidLiteRtBackend,
   triggerImmediateBackgroundForecastAsync,
 } from '../services/nativeLiteRtBridge';
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { RestockSuggestion, RestockUrgency } from '../types/models';
+import { hapticError, hapticSuccess } from '../utils/haptics';
 
 export interface RestockScreenProps {
   refreshSignal: number;
@@ -31,10 +33,10 @@ export interface RestockScreenProps {
 }
 
 const URGENCY_LABELS: Record<RestockUrgency, string> = {
-  CRITICAL: 'URGENT',
-  HIGH: 'HIGH PRIORITY',
-  MEDIUM: 'RESTOCK SOON',
-  OK: 'WELL STOCKED',
+  CRITICAL: 'BUY NOW',
+  HIGH: 'LOW',
+  MEDIUM: 'SOON',
+  OK: 'OK',
 };
 
 export function RestockScreen({
@@ -45,7 +47,6 @@ export function RestockScreen({
   const [suggestions, setSuggestions] = useState<RestockSuggestion[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
-  const [seedingDemo, setSeedingDemo] = useState(false);
   const [restockingId, setRestockingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
@@ -73,8 +74,6 @@ export function RestockScreen({
   const stats = useMemo(() => {
     let itemsNeedingRestock = 0;
     let totalRestockCost = 0;
-    let litertCount = 0;
-    let wmaCount = 0;
 
     for (const s of suggestions) {
       if (s.recommended_restock_qty > 0) {
@@ -83,14 +82,9 @@ export function RestockScreen({
           totalRestockCost + s.estimated_restock_cost
         );
       }
-      if (s.model_source === 'LITERT') {
-        litertCount += 1;
-      } else {
-        wmaCount += 1;
-      }
     }
 
-    return { itemsNeedingRestock, totalRestockCost, litertCount, wmaCount };
+    return { itemsNeedingRestock, totalRestockCost };
   }, [suggestions]);
 
   const visibleSuggestions = useMemo(() => {
@@ -98,51 +92,26 @@ export function RestockScreen({
     return suggestions.filter((s) => s.recommended_restock_qty > 0);
   }, [suggestions, showAll]);
 
-  const handleRecalculate = useCallback(async () => {
+  const handleRefresh = useCallback(async () => {
     setRecalculating(true);
     try {
       const fresh = await refreshDemandForecasts(db, {
         backend: androidLiteRtBackend,
       });
       setSuggestions(fresh.suggestions);
-      // Also enqueue WorkManager background verification without blocking UI
       triggerImmediateBackgroundForecastAsync().catch(() => {});
-      setBanner(
-        `Forecasts refreshed offline (${fresh.litertCount} LiteRT, ${fresh.wmaFallbackCount} WMA fallback).`
-      );
+      hapticSuccess();
+      setBanner('Restock list updated.');
     } catch (err) {
+      hapticError();
       Alert.alert(
-        'Forecast Error',
-        err instanceof Error ? err.message : 'Unable to refresh forecasts.'
+        'Could Not Update',
+        err instanceof Error ? err.message : 'Try again.'
       );
     } finally {
       setRecalculating(false);
     }
   }, [db]);
-
-  const handleLoadDemoHistory = useCallback(async () => {
-    setSeedingDemo(true);
-    try {
-      const seeded = await seedDemoSalesHistory(db);
-      const fresh = await refreshDemandForecasts(db, {
-        backend: androidLiteRtBackend,
-      });
-      setSuggestions(fresh.suggestions);
-      onDataMutated();
-      setBanner(
-        seeded.salesCreated > 0
-          ? `Loaded 21 days of local demo sales (${seeded.unitsSold} pcs). ${fresh.litertCount} items using LiteRT, ${fresh.wmaFallbackCount} using WMA.`
-          : 'Demo sales history already loaded.'
-      );
-    } catch (err) {
-      Alert.alert(
-        'Demo Seed Failed',
-        err instanceof Error ? err.message : 'Could not seed demo history.'
-      );
-    } finally {
-      setSeedingDemo(false);
-    }
-  }, [db, onDataMutated]);
 
   const handleMarkAsRestocked = useCallback(
     async (item: RestockSuggestion) => {
@@ -157,13 +126,15 @@ export function RestockScreen({
         const updatedList = await listCachedRestockSuggestions(db);
         setSuggestions(updatedList);
         onDataMutated();
+        hapticSuccess();
         setBanner(
-          `Restocked +${item.recommended_restock_qty} • ${item.product_name} (Stock now: ${res.updatedStock})`
+          `Added +${item.recommended_restock_qty} ${item.product_name} · Now ${res.updatedStock} left`
         );
       } catch (err) {
+        hapticError();
         Alert.alert(
-          'Restock Failed',
-          err instanceof Error ? err.message : 'Failed to log restock delta.'
+          'Could Not Save',
+          err instanceof Error ? err.message : 'Try again.'
         );
       } finally {
         setRestockingId(null);
@@ -177,42 +148,33 @@ export function RestockScreen({
       <View style={styles.summaryPanel}>
         <View style={styles.kpiRow}>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>TO RESTOCK</Text>
-            <Text style={styles.kpiValue}>{stats.itemsNeedingRestock} items</Text>
+            <Text style={styles.kpiLabel}>NEED STOCK</Text>
+            <AnimatedPop triggerKey={stats.itemsNeedingRestock} peakScale={1.12}>
+              <Text style={styles.kpiValue}>
+                {stats.itemsNeedingRestock}{' '}
+                {stats.itemsNeedingRestock === 1 ? 'item' : 'items'}
+              </Text>
+            </AnimatedPop>
           </View>
           <View style={[styles.kpiCard, styles.kpiCostCard]}>
-            <Text style={styles.kpiLabel}>EST. RESTOCK COST</Text>
-            <Text style={styles.kpiCostValue}>
-              {formatPeso(stats.totalRestockCost)}
-            </Text>
+            <Text style={styles.kpiLabel}>BUY COST</Text>
+            <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.08}>
+              <Text style={styles.kpiCostValue}>
+                {formatPeso(stats.totalRestockCost)}
+              </Text>
+            </AnimatedPop>
           </View>
-        </View>
-
-        <View style={styles.engineRow}>
-          <Text style={styles.engineInfo}>
-            On-Device AI: {stats.litertCount} LiteRT • {stats.wmaCount} WMA
-          </Text>
-          <Pressable
-            style={({ pressed }) => [
-              styles.refreshBtn,
-              pressed && styles.pressed,
-            ]}
-            disabled={recalculating}
-            onPress={() => {
-              handleRecalculate().catch(() => {});
-            }}
-          >
-            {recalculating ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.refreshBtnText}>Recalculate</Text>
-            )}
-          </Pressable>
         </View>
 
         <View style={styles.filterRow}>
-          <Pressable
-            style={[styles.filterChip, !showAll && styles.filterChipActive]}
+          <ScalePressable
+            scaleTo={0.96}
+            haptic="select"
+            style={styles.flexOne}
+            contentStyle={[
+              styles.filterChip,
+              !showAll && styles.filterChipActive,
+            ]}
             onPress={() => setShowAll(false)}
           >
             <Text
@@ -221,11 +183,17 @@ export function RestockScreen({
                 !showAll && styles.filterChipTextActive,
               ]}
             >
-              Restock List ({stats.itemsNeedingRestock})
+              To Buy ({stats.itemsNeedingRestock})
             </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.filterChip, showAll && styles.filterChipActive]}
+          </ScalePressable>
+          <ScalePressable
+            scaleTo={0.96}
+            haptic="select"
+            style={styles.flexOne}
+            contentStyle={[
+              styles.filterChip,
+              showAll && styles.filterChipActive,
+            ]}
             onPress={() => setShowAll(true)}
           >
             <Text
@@ -234,57 +202,47 @@ export function RestockScreen({
                 showAll && styles.filterChipTextActive,
               ]}
             >
-              All Products ({suggestions.length})
+              All Items ({suggestions.length})
             </Text>
-          </Pressable>
+          </ScalePressable>
+          <ScalePressable
+            scaleTo={0.94}
+            haptic="tap"
+            contentStyle={styles.refreshBtn}
+            disabled={recalculating}
+            onPress={() => {
+              handleRefresh().catch(() => {});
+            }}
+          >
+            {recalculating ? (
+              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+            ) : (
+              <Text style={styles.refreshBtnText}>Refresh</Text>
+            )}
+          </ScalePressable>
         </View>
 
-        {stats.litertCount === 0 ? (
-          <View style={styles.demoCard}>
-            <Text style={styles.demoText}>
-              Items with 14+ days of sales automatically switch from WMA to the
-              on-device LiteRT model.
-            </Text>
-            <Pressable
-              style={({ pressed }) => [
-                styles.demoBtn,
-                pressed && styles.pressed,
-              ]}
-              disabled={seedingDemo}
-              onPress={() => {
-                handleLoadDemoHistory().catch(() => {});
-              }}
-            >
-              <Text style={styles.demoBtnText}>
-                {seedingDemo
-                  ? 'Generating Local Sales…'
-                  : 'Load 21-Day Demo Sales'}
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-
         {banner ? (
-          <Pressable
-            style={styles.banner}
-            onPress={() => setBanner(null)}
-          >
-            <Text style={styles.bannerText}>{banner}</Text>
-            <Text style={styles.bannerOk}>OK</Text>
-          </Pressable>
+          <FadeSlideIn offsetY={-6} duration={160}>
+            <Pressable style={styles.banner} onPress={() => setBanner(null)}>
+              <Text style={styles.bannerText}>{banner}</Text>
+              <Text style={styles.bannerOk}>OK</Text>
+            </Pressable>
+          </FadeSlideIn>
         ) : null}
       </View>
 
       <FlatList
         data={visibleSuggestions}
         keyExtractor={(item) => item.product_id}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => {
           const isRestocking = restockingId === item.product_id;
           const peakLabel =
             item.peak_day_of_week !== null
               ? DAY_OF_WEEK_LABELS[item.peak_day_of_week]
-              : '—';
+              : null;
 
           return (
             <View
@@ -323,50 +281,29 @@ export function RestockScreen({
                   </Text>
                 </View>
 
-                <View
-                  style={[
-                    styles.modelPill,
-                    item.model_source === 'LITERT'
-                      ? styles.modelLiteRt
-                      : styles.modelWma,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.modelText,
-                      item.model_source === 'LITERT'
-                        ? styles.modelTextLiteRt
-                        : styles.modelTextWma,
-                    ]}
-                  >
-                    {item.model_source === 'LITERT'
-                      ? `LiteRT (${item.history_days}d)`
-                      : `WMA (${item.history_days}d)`}
-                  </Text>
-                </View>
+                <Text style={styles.velocityMeta}>
+                  ~{item.avg_daily_7d}/day
+                  {peakLabel ? ` · Busy ${peakLabel}` : ''}
+                </Text>
               </View>
 
               <Text style={styles.productName}>{item.product_name}</Text>
-              <Text style={styles.velocityMeta}>
-                7d: {item.avg_daily_7d}/day • 14d: {item.avg_daily_14d}/day •
-                30d: {item.avg_daily_30d}/day • Peak: {peakLabel}
-              </Text>
 
               <View style={styles.metricsGrid}>
                 <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Current Stock</Text>
+                  <Text style={styles.metricLabel}>Left</Text>
                   <Text style={styles.metricValue}>
                     {item.current_stock} pcs
                   </Text>
                   <Text style={styles.metricHint}>
                     {item.days_of_stock_left !== null
-                      ? `~${item.days_of_stock_left}d cover`
-                      : `Alert ≤ ${item.low_stock_threshold}`}
+                      ? `~${item.days_of_stock_left} days left`
+                      : `Low at ${item.low_stock_threshold}`}
                   </Text>
                 </View>
 
                 <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>7-Day Demand</Text>
+                  <Text style={styles.metricLabel}>7-Day Need</Text>
                   <Text style={styles.metricValue}>
                     {item.predicted_7d_demand.toFixed(1)} pcs
                   </Text>
@@ -374,30 +311,31 @@ export function RestockScreen({
                 </View>
 
                 <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Rec. Restock</Text>
+                  <Text style={styles.metricLabel}>Buy</Text>
                   <Text style={[styles.metricValue, styles.recQtyValue]}>
                     +{item.recommended_restock_qty} pcs
                   </Text>
-                  <Text style={styles.metricHint}>+20% buffer</Text>
+                  <Text style={styles.metricHint}>Extra included</Text>
                 </View>
 
                 <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Est. Cost</Text>
+                  <Text style={styles.metricLabel}>Cost</Text>
                   <Text style={[styles.metricValue, styles.costValue]}>
                     {formatPeso(item.estimated_restock_cost)}
                   </Text>
                   <Text style={styles.metricHint}>
-                    @ {formatPeso(item.cost_price)}
+                    {formatPeso(item.cost_price)} each
                   </Text>
                 </View>
               </View>
 
               {item.recommended_restock_qty > 0 ? (
-                <Pressable
-                  style={({ pressed }) => [
+                <ScalePressable
+                  scaleTo={0.97}
+                  haptic="medium"
+                  contentStyle={[
                     styles.restockBtn,
                     isRestocking && styles.restockBtnDisabled,
-                    pressed && !isRestocking && styles.pressed,
                   ]}
                   disabled={isRestocking}
                   onPress={() => {
@@ -406,14 +344,14 @@ export function RestockScreen({
                 >
                   <Text style={styles.restockBtnText}>
                     {isRestocking
-                      ? 'Logging Stock Delta…'
-                      : `Mark as Restocked (+${item.recommended_restock_qty} pcs • ${formatPeso(item.estimated_restock_cost)})`}
+                      ? 'Saving...'
+                      : `Add +${item.recommended_restock_qty} Stock · ${formatPeso(item.estimated_restock_cost)}`}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               ) : (
                 <View style={styles.stockedNote}>
                   <Text style={styles.stockedNoteText}>
-                    Stock covers predicted 7-day demand.
+                    Enough stock for 7 days.
                   </Text>
                 </View>
               )}
@@ -422,10 +360,9 @@ export function RestockScreen({
         }}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>All caught up!</Text>
+            <Text style={styles.emptyTitle}>All good!</Text>
             <Text style={styles.emptyText}>
-              Every product currently covers its predicted 7-day demand. Switch
-              to &quot;All Products&quot; to view full forecast metrics.
+              Nothing needs restock right now.
             </Text>
           </View>
         }
@@ -444,7 +381,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: DARK_THEME.border,
-    gap: 8,
+    gap: 10,
   },
   kpiRow: {
     flexDirection: 'row',
@@ -453,8 +390,8 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     backgroundColor: DARK_THEME.surfaceSubtle,
-    borderRadius: 10,
-    padding: 10,
+    borderRadius: 12,
+    padding: 11,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
   },
@@ -464,59 +401,39 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   kpiValue: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
     marginTop: 2,
   },
   kpiCostValue: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
     marginTop: 2,
-  },
-  engineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  engineInfo: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: DARK_THEME.textSecondary,
-  },
-  refreshBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
-    paddingHorizontal: 14,
-    minHeight: 36,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  refreshBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
   },
   filterRow: {
     flexDirection: 'row',
     gap: 8,
+    alignItems: 'center',
+  },
+  flexOne: {
+    flex: 1,
   },
   filterChip: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
+    minHeight: 38,
+    borderRadius: 10,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
   filterChipActive: {
     backgroundColor: DARK_THEME.accentDeep,
@@ -524,37 +441,27 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   filterChipTextActive: {
-    color: DARK_THEME.textPrimary,
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
   },
-  demoCard: {
-    backgroundColor: DARK_THEME.infoBg,
+  refreshBtn: {
+    backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
-    borderColor: DARK_THEME.infoBorder,
-    borderRadius: 10,
-    padding: 10,
-    gap: 8,
-  },
-  demoText: {
-    fontSize: 12,
-    color: DARK_THEME.textPrimary,
-    fontWeight: '600',
-    lineHeight: 17,
-  },
-  demoBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
-    borderRadius: 8,
+    borderColor: DARK_THEME.accentBorder,
+    paddingHorizontal: 13,
     minHeight: 38,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  demoBtnText: {
-    color: '#FFFFFF',
+  refreshBtnText: {
+    color: DARK_THEME.accentBright,
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   banner: {
     flexDirection: 'row',
@@ -563,20 +470,20 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.okBg,
     borderWidth: 1,
     borderColor: DARK_THEME.okBorder,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    borderRadius: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
   },
   bannerText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.okText,
   },
   bannerOk: {
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 11,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.okText,
   },
   listContent: {
@@ -586,11 +493,11 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 14,
-    padding: 13,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    gap: 8,
+    gap: 9,
   },
   cardCritical: {
     borderColor: DARK_THEME.dangerBorder,
@@ -628,7 +535,7 @@ const styles = StyleSheet.create({
   },
   urgencyText: {
     fontSize: 10,
-    fontWeight: '900',
+    fontFamily: FONTS.extraBold,
   },
   urgencyTextCritical: {
     color: DARK_THEME.dangerText,
@@ -642,63 +549,38 @@ const styles = StyleSheet.create({
   urgencyTextOk: {
     color: DARK_THEME.okText,
   },
-  modelPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  modelLiteRt: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderColor: DARK_THEME.accentBorder,
-  },
-  modelWma: {
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderColor: DARK_THEME.border,
-  },
-  modelText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  modelTextLiteRt: {
-    color: DARK_THEME.accentBright,
-  },
-  modelTextWma: {
-    color: DARK_THEME.textSecondary,
-  },
   productName: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   velocityMeta: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 2,
   },
   metricCell: {
     width: '48%',
     backgroundColor: DARK_THEME.surfaceSubtle,
-    borderRadius: 9,
-    padding: 9,
+    borderRadius: 10,
+    padding: 10,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
   },
   metricLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   metricValue: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 14,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
     marginTop: 2,
   },
@@ -710,13 +592,14 @@ const styles = StyleSheet.create({
   },
   metricHint: {
     fontSize: 10,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textMuted,
     marginTop: 1,
   },
   restockBtn: {
     backgroundColor: DARK_THEME.accentDeep,
     minHeight: 46,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -728,23 +611,20 @@ const styles = StyleSheet.create({
   restockBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
+    fontFamily: FONTS.bold,
   },
   stockedNote: {
     backgroundColor: DARK_THEME.okBg,
     borderWidth: 1,
     borderColor: DARK_THEME.okBorder,
-    borderRadius: 8,
-    paddingVertical: 8,
+    borderRadius: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
   stockedNoteText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.okText,
-  },
-  pressed: {
-    opacity: 0.85,
   },
   emptyBox: {
     paddingVertical: 48,
@@ -754,13 +634,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   emptyText: {
     fontSize: 13,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
   },
 });

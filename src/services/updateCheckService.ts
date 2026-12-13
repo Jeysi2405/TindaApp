@@ -5,7 +5,7 @@ import {
 } from '../db/client';
 import type { UpdateCheckResult } from '../types/models';
 
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 
 /**
  * GitHub owner/repo derived from `git remote get-url origin`.
@@ -264,8 +264,7 @@ export async function checkForAppUpdatesManual(
             latestVersion: null,
             updateAvailable: false,
             checkedAt,
-            message:
-              'No published releases are available yet. Your store data remains safely offline.',
+            message: 'No updates yet.',
           };
           await saveUpdateCheckResult(db, result);
           return result;
@@ -277,8 +276,7 @@ export async function checkForAppUpdatesManual(
           latestVersion: null,
           updateAvailable: false,
           checkedAt,
-          message:
-            'No published release found (the repository may be private or has no releases yet). Your data remains offline.',
+          message: 'No updates found yet.',
         };
         await saveUpdateCheckResult(db, result);
         return result;
@@ -289,7 +287,7 @@ export async function checkForAppUpdatesManual(
           latestVersion: null,
           updateAvailable: false,
           checkedAt,
-          message: "Couldn't reach update server. Your data remains offline.",
+          message: 'No internet right now. Try again later.',
         };
         await saveUpdateCheckResult(db, result);
         return result;
@@ -301,7 +299,7 @@ export async function checkForAppUpdatesManual(
         latestVersion: null,
         updateAvailable: false,
         checkedAt,
-        message: "Couldn't reach update server. Your data remains offline.",
+        message: 'No internet right now. Try again later.',
       };
       await saveUpdateCheckResult(db, result);
       return result;
@@ -326,7 +324,7 @@ export async function checkForAppUpdatesManual(
           latestVersion,
           updateAvailable: true,
           checkedAt,
-          message: `${releaseTitle} is available (installed: v${currentVersion}).`,
+          message: `New update ready: ${releaseTitle}.`,
           releaseTitle,
           releaseNotes: selectedRelease.body?.trim() || null,
           releaseUrl: selectedRelease.html_url ?? null,
@@ -340,7 +338,7 @@ export async function checkForAppUpdatesManual(
           latestVersion,
           updateAvailable: false,
           checkedAt,
-          message: `You are running the latest version (v${currentVersion}).`,
+          message: `You have the latest version (v${currentVersion}).`,
           releaseTitle,
           releaseNotes: selectedRelease.body?.trim() || null,
           releaseUrl: selectedRelease.html_url ?? null,
@@ -355,8 +353,7 @@ export async function checkForAppUpdatesManual(
       latestVersion: null,
       updateAvailable: false,
       checkedAt,
-      message:
-        "Couldn't reach update server. Your data remains offline.",
+      message: 'No internet right now. Try again later.',
     };
   }
 

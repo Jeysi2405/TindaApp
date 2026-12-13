@@ -17,3 +17,6 @@ Every version update and release in TindaApp MUST strictly follow these rules:
 3. **Version Bump Workflow**:
    - Always use `npm run bump-version` (`node scripts/bump-version.mjs`) to bump the version across `package.json`, `app.json` (`expo.version` and `expo.android.versionCode`), `src/services/updateCheckService.ts` (`APP_VERSION`), `modules/tinda-litert/android/build.gradle`, and `android/app/build.gradle`.
    - Never manually set multi-digit version segments (e.g., `1.0.10`).
+
+4. **Always Bump & Release After App Changes**:
+   - Whenever any change is made to the app, always bump the version with `npm run bump-version`, build the signed release APK as `Tinda App vX.Y.Z.apk`, commit and push to GitHub, and publish the GitHub Release titled `Tinda App vX.Y.Z` with `Tinda App vX.Y.Z.apk` attached.

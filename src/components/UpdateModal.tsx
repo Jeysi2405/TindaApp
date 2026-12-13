@@ -17,7 +17,10 @@ import {
   type ApkDownloadProgressEvent,
 } from '../services/nativeLiteRtBridge';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { UpdateCheckResult } from '../types/models';
+import { hapticError, hapticSuccess } from '../utils/haptics';
+import { ScalePressable } from './Motion';
 
 export interface UpdateModalProps {
   visible: boolean;
@@ -159,22 +162,18 @@ function UpdateModalSheet({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [trackWidth, setTrackWidth] = useState(280);
 
-  // Spring entrance animations (60fps native driver)
   const [backdropOpacity] = useState(() => new Animated.Value(0));
   const [sheetSlide] = useState(() => new Animated.Value(120));
   const [sheetScale] = useState(() => new Animated.Value(0.96));
   const [badgePop] = useState(() => new Animated.Value(0.85));
 
-  // Progress & shimmer animations (60fps native driver)
   const [progressAnim] = useState(() => new Animated.Value(0));
   const [shimmerAnim] = useState(() => new Animated.Value(0));
 
-  // Checkmark completion animations (60fps native driver)
   const [checkScale] = useState(() => new Animated.Value(0));
   const [checkRingScale] = useState(() => new Animated.Value(0.6));
   const [checkRingOpacity] = useState(() => new Animated.Value(0));
 
-  // Play spring entrance animation on mount
   useEffect(() => {
     Animated.parallel([
       Animated.timing(backdropOpacity, {
@@ -205,7 +204,6 @@ function UpdateModalSheet({
     ]).start();
   }, [backdropOpacity, badgePop, sheetScale, sheetSlide]);
 
-  // Shimmer loop during downloading
   useEffect(() => {
     if (phase !== 'downloading') return;
     shimmerAnim.setValue(0);
@@ -221,9 +219,9 @@ function UpdateModalSheet({
     return () => loop.stop();
   }, [phase, shimmerAnim]);
 
-  // Animate progress bar smoothly when progress updates
   useEffect(() => {
-    const clamped = progress.progress >= 0 ? Math.min(1, progress.progress) : 0.35;
+    const clamped =
+      progress.progress >= 0 ? Math.min(1, progress.progress) : 0.35;
     Animated.timing(progressAnim, {
       toValue: clamped,
       duration: 120,
@@ -232,9 +230,9 @@ function UpdateModalSheet({
     }).start();
   }, [progress.progress, progressAnim]);
 
-  // Checkmark pop animation when ready
   useEffect(() => {
     if (phase !== 'ready') return;
+    hapticSuccess();
     checkScale.setValue(0);
     checkRingScale.setValue(0.7);
     checkRingOpacity.setValue(0.8);
@@ -301,14 +299,14 @@ function UpdateModalSheet({
       setDownloadedName(downloaded.fileName);
       setPhase('ready');
 
-      // Immediately launch the Android package installer via FileProvider
       await triggerInstall(downloaded.filePath);
     } catch (err) {
+      hapticError();
       setPhase('error');
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'Unable to download the update right now.'
+          : 'Could not download update. Try again.'
       );
     } finally {
       subscription.remove();
@@ -353,10 +351,7 @@ function UpdateModalSheet({
           style={[
             styles.sheet,
             {
-              transform: [
-                { translateY: sheetSlide },
-                { scale: sheetScale },
-              ],
+              transform: [{ translateY: sheetSlide }, { scale: sheetScale }],
             },
           ]}
         >
@@ -369,14 +364,19 @@ function UpdateModalSheet({
                 { transform: [{ scale: badgePop }] },
               ]}
             >
-              <Text style={styles.versionBadgeTag}>UPDATE AVAILABLE</Text>
+              <Text style={styles.versionBadgeTag}>NEW UPDATE</Text>
               <Text style={styles.versionBadgeTitle}>{releaseTitle}</Text>
             </Animated.View>
 
             {phase !== 'downloading' ? (
-              <Pressable onPress={onClose} style={styles.closeBtn}>
+              <ScalePressable
+                scaleTo={0.94}
+                haptic="tap"
+                contentStyle={styles.closeBtn}
+                onPress={onClose}
+              >
                 <Text style={styles.closeText}>Later</Text>
-              </Pressable>
+              </ScalePressable>
             ) : null}
           </View>
 
@@ -396,26 +396,22 @@ function UpdateModalSheet({
               <ScrollView style={styles.changelogBox} bounces={false}>
                 <Text style={styles.changelogLabel}>What&apos;s New</Text>
                 <Text style={styles.changelogText}>
-                  {updateInfo.releaseNotes ||
-                    'Includes performance improvements, offline reliability upgrades, and bug fixes.'}
+                  {updateInfo.releaseNotes || 'Bug fixes and smoother speed.'}
                 </Text>
               </ScrollView>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && styles.btnPressed,
-                ]}
+              <ScalePressable
+                scaleTo={0.97}
+                haptic="medium"
+                contentStyle={styles.primaryBtn}
                 onPress={() => {
                   handleDownloadAndInstall().catch(() => {});
                 }}
               >
                 <Text style={styles.primaryBtnText}>
-                  {updateInfo.apkDownloadUrl
-                    ? 'Download & Install Update'
-                    : 'View Release on GitHub'}
+                  {updateInfo.apkDownloadUrl ? 'Update Now' : 'View Release'}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </>
           ) : null}
 
@@ -423,7 +419,7 @@ function UpdateModalSheet({
             <View style={styles.progressSection}>
               <View style={styles.progressStatsRow}>
                 <Text style={styles.progressPercent}>
-                  {pct !== null ? `${pct}%` : 'Downloading…'}
+                  {pct !== null ? `${pct}%` : 'Downloading...'}
                 </Text>
                 <Text style={styles.progressSpeed}>
                   {formatSpeed(progress.bytesPerSecond)}
@@ -479,33 +475,33 @@ function UpdateModalSheet({
                 </Animated.View>
               </View>
 
-              <Text style={styles.readyTitle}>APK Ready to Install</Text>
+              <Text style={styles.readyTitle}>Ready to Install</Text>
               <Text style={styles.readySubtitle}>
                 {needsInstallPerm
-                  ? 'Allow "Install unknown apps" for TindaApp in Settings, then tap Install below.'
+                  ? 'Allow installs for TindaApp in phone settings, then tap Install.'
                   : downloadedName ?? releaseTitle}
               </Text>
 
               {downloadedPath ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    styles.fullWidthBtn,
-                    pressed && styles.btnPressed,
-                  ]}
+                <ScalePressable
+                  scaleTo={0.97}
+                  haptic="medium"
+                  style={styles.fullWidthWrap}
+                  contentStyle={styles.primaryBtn}
                   onPress={() => {
                     triggerInstall(downloadedPath).catch((err) => {
+                      hapticError();
                       setErrorMsg(
                         err instanceof Error
                           ? err.message
-                          : 'Unable to open Android installer.'
+                          : 'Could not open installer.'
                       );
                       setPhase('error');
                     });
                   }}
                 >
-                  <Text style={styles.primaryBtnText}>Install Update Now</Text>
-                </Pressable>
+                  <Text style={styles.primaryBtnText}>Install Now</Text>
+                </ScalePressable>
               ) : null}
             </View>
           ) : null}
@@ -513,19 +509,18 @@ function UpdateModalSheet({
           {phase === 'error' ? (
             <View style={styles.errorSection}>
               <Text style={styles.errorText}>
-                {errorMsg ?? 'Download could not complete.'}
+                {errorMsg ?? 'Download failed. Try again.'}
               </Text>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && styles.btnPressed,
-                ]}
+              <ScalePressable
+                scaleTo={0.97}
+                haptic="tap"
+                contentStyle={styles.primaryBtn}
                 onPress={() => {
                   handleDownloadAndInstall().catch(() => {});
                 }}
               >
-                <Text style={styles.primaryBtnText}>Retry Download</Text>
-              </Pressable>
+                <Text style={styles.primaryBtnText}>Try Again</Text>
+              </ScalePressable>
             </View>
           ) : null}
         </Animated.View>
@@ -591,26 +586,26 @@ const styles = StyleSheet.create({
   },
   versionBadgeTag: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
     letterSpacing: 0.9,
     color: DARK_THEME.accentBright,
   },
   versionBadgeTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 17,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
   },
   closeText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   metaRow: {
@@ -619,13 +614,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   metaText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   metaSize: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   changelogBox: {
@@ -637,37 +632,35 @@ const styles = StyleSheet.create({
     borderColor: DARK_THEME.border,
   },
   changelogLabel: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 10,
+    fontFamily: FONTS.bold,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: DARK_THEME.textSecondary,
     marginBottom: 6,
   },
   changelogText: {
-    fontSize: 14,
+    fontSize: 13,
+    fontFamily: FONTS.regular,
     lineHeight: 20,
     color: DARK_THEME.textPrimary,
+  },
+  fullWidthWrap: {
+    alignSelf: 'stretch',
+    marginTop: 6,
   },
   primaryBtn: {
     backgroundColor: DARK_THEME.accentDeep,
     minHeight: 50,
-    borderRadius: 12,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  fullWidthBtn: {
-    alignSelf: 'stretch',
-    marginTop: 6,
-  },
-  btnPressed: {
-    opacity: 0.88,
-  },
   primaryBtnText: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   progressSection: {
     paddingVertical: 8,
@@ -680,12 +673,12 @@ const styles = StyleSheet.create({
   },
   progressPercent: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
   },
   progressSpeed: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   progressTrack: {
@@ -716,7 +709,7 @@ const styles = StyleSheet.create({
   },
   progressBytes: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
     textAlign: 'right',
   },
@@ -750,16 +743,17 @@ const styles = StyleSheet.create({
   checkMark: {
     color: '#FFFFFF',
     fontSize: 28,
-    fontWeight: '900',
+    fontFamily: FONTS.extraBold,
     lineHeight: 32,
   },
   readyTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   readySubtitle: {
-    fontSize: 13,
+    fontSize: 12,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
@@ -769,8 +763,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   errorText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.dangerText,
     lineHeight: 20,
   },

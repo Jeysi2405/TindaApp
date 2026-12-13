@@ -1,8 +1,10 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
 import { DARK_THEME } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { Product } from '../types/models';
+import { AnimatedPop, FadeSlideIn, ScalePressable } from './Motion';
 
 export interface ProductCardProps {
   product: Product;
@@ -24,17 +26,19 @@ export function ProductCard({
   const lineSubtotal = roundCurrency(product.unit_price * cartQuantity);
 
   return (
-    <Pressable
+    <ScalePressable
       onPress={() => onPress(product)}
       disabled={isOutOfStock}
-      style={({ pressed }) => [
+      scaleTo={0.96}
+      haptic="tap"
+      style={styles.wrapper}
+      contentStyle={[
         styles.card,
         cartQuantity > 0 && styles.cardSelected,
         isOutOfStock && styles.cardDisabled,
-        pressed && !isOutOfStock && styles.cardPressed,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, ${formatPeso(product.unit_price)}, stock ${product.current_stock}`}
+      accessibilityLabel={`${product.name}, ${formatPeso(product.unit_price)}, ${product.current_stock} left`}
     >
       <View style={styles.topRow}>
         <Text style={styles.category} numberOfLines={1}>
@@ -72,51 +76,64 @@ export function ProductCard({
       <View style={styles.priceRow}>
         <Text style={styles.price}>{formatPeso(product.unit_price)}</Text>
         {cartQuantity > 0 ? (
-          <Text style={styles.lineSubtotal}>{formatPeso(lineSubtotal)}</Text>
+          <AnimatedPop triggerKey={lineSubtotal} peakScale={1.1}>
+            <Text style={styles.lineSubtotal}>{formatPeso(lineSubtotal)}</Text>
+          </AnimatedPop>
         ) : null}
       </View>
 
       {cartQuantity > 0 && onDecrement ? (
-        <View style={styles.stepperRow}>
-          <Pressable
-            style={styles.stepperBtn}
-            onPress={() => onDecrement(product)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`Decrease ${product.name} quantity`}
-          >
-            <Text style={styles.stepperBtnText}>−</Text>
-          </Pressable>
-          <Text style={styles.stepperCount}>{cartQuantity}</Text>
-          <Pressable
-            style={[
-              styles.stepperBtn,
-              styles.stepperBtnAdd,
-              atMaxStock && styles.stepperBtnDisabled,
-            ]}
-            disabled={atMaxStock}
-            onPress={() => onPress(product)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={`Increase ${product.name} quantity`}
-          >
-            <Text style={styles.stepperBtnAddText}>+</Text>
-          </Pressable>
-        </View>
+        <FadeSlideIn offsetY={6} duration={150}>
+          <View style={styles.stepperRow}>
+            <ScalePressable
+              scaleTo={0.9}
+              haptic="tap"
+              contentStyle={styles.stepperBtn}
+              onPress={() => onDecrement(product)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove one ${product.name}`}
+            >
+              <Text style={styles.stepperBtnText}>−</Text>
+            </ScalePressable>
+            <AnimatedPop triggerKey={cartQuantity} peakScale={1.22}>
+              <Text style={styles.stepperCount}>{cartQuantity}</Text>
+            </AnimatedPop>
+            <ScalePressable
+              scaleTo={0.9}
+              haptic="tap"
+              contentStyle={[
+                styles.stepperBtn,
+                styles.stepperBtnAdd,
+                atMaxStock && styles.stepperBtnDisabled,
+              ]}
+              disabled={atMaxStock}
+              onPress={() => onPress(product)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Add one ${product.name}`}
+            >
+              <Text style={styles.stepperBtnAddText}>+</Text>
+            </ScalePressable>
+          </View>
+        </FadeSlideIn>
       ) : null}
-    </Pressable>
+    </ScalePressable>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    flex: 1,
+  },
   card: {
     flex: 1,
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    minHeight: 124,
+    minHeight: 126,
     justifyContent: 'space-between',
   },
   cardSelected: {
@@ -124,11 +141,8 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceElevated,
   },
   cardDisabled: {
-    opacity: 0.5,
+    opacity: 0.48,
     backgroundColor: DARK_THEME.surfaceSubtle,
-  },
-  cardPressed: {
-    transform: [{ scale: 0.98 }],
   },
   topRow: {
     flexDirection: 'row',
@@ -139,16 +153,16 @@ const styles = StyleSheet.create({
   category: {
     flex: 1,
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   name: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
-    marginVertical: 6,
-    lineHeight: 19,
+    marginVertical: 7,
+    lineHeight: 18,
   },
   priceRow: {
     flexDirection: 'row',
@@ -157,13 +171,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   price: {
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 15,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
   },
   lineSubtotal: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 11,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.okText,
   },
   stockPill: {
@@ -186,7 +200,7 @@ const styles = StyleSheet.create({
   },
   stockText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   stockTextOk: {
     color: DARK_THEME.okText,
@@ -209,8 +223,8 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   stepperBtn: {
-    width: 36,
-    height: 34,
+    width: 34,
+    height: 32,
     borderRadius: 8,
     backgroundColor: DARK_THEME.surfaceElevated,
     alignItems: 'center',
@@ -223,18 +237,18 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   stepperBtnText: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   stepperBtnAddText: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 17,
+    fontFamily: FONTS.bold,
     color: '#FFFFFF',
   },
   stepperCount: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 14,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
     minWidth: 24,
     textAlign: 'center',

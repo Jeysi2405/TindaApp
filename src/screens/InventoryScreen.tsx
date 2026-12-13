@@ -9,7 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { AddProductModal, StockDeltaModal } from '../components';
+import {
+  AddProductModal,
+  AnimatedPop,
+  FadeSlideIn,
+  ScalePressable,
+  StockDeltaModal,
+} from '../components';
 import {
   applyStockDelta,
   createProduct,
@@ -17,11 +23,12 @@ import {
   listCategories,
   listProducts,
   restockProduct,
-  verifyStockIntegrity,
   type CreateProductInput,
 } from '../services';
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FONTS } from '../theme/typography';
 import type { Product, StockMovementReason } from '../types/models';
+import { hapticError, hapticSuccess } from '../utils/haptics';
 
 export interface InventoryScreenProps {
   refreshSignal: number;
@@ -39,7 +46,6 @@ export function InventoryScreen({
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(initialLowStockOnly);
-  const [driftCount, setDriftCount] = useState(0);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [modalReason, setModalReason] =
     useState<Exclude<StockMovementReason, 'SALE'>>('RESTOCK');
@@ -51,13 +57,11 @@ export function InventoryScreen({
     Promise.all([
       listProducts(db, { search, lowStockOnly }),
       listCategories(db),
-      verifyStockIntegrity(db),
     ])
-      .then(([rows, cats, integrity]) => {
+      .then(([rows, cats]) => {
         if (!cancelled) {
           setProducts(rows);
           setCategories(cats);
-          setDriftCount(integrity.filter((r) => r.drift !== 0).length);
         }
       })
       .catch((err) => {
@@ -81,13 +85,15 @@ export function InventoryScreen({
       try {
         const res = await restockProduct(db, product.id, quantity);
         onDataMutated();
+        hapticSuccess();
         setStatusMessage(
-          `Restocked +${quantity} • ${product.name} (Stock now: ${res.updatedStock})`
+          `Added +${quantity} ${product.name} · Now ${res.updatedStock} left`
         );
       } catch (err) {
+        hapticError();
         Alert.alert(
-          'Restock Failed',
-          err instanceof Error ? err.message : 'Unable to update stock.'
+          'Could Not Add Stock',
+          err instanceof Error ? err.message : 'Try again.'
         );
       }
     },
@@ -106,9 +112,9 @@ export function InventoryScreen({
         reason,
       });
       onDataMutated();
-      setStatusMessage(
-        `Applied ${deltaQuantity > 0 ? `+${deltaQuantity}` : deltaQuantity} (${reason}) • Stock now: ${res.updatedStock}`
-      );
+      hapticSuccess();
+      const label = deltaQuantity > 0 ? `Added +${deltaQuantity}` : `Updated ${deltaQuantity}`;
+      setStatusMessage(`${label} · Now ${res.updatedStock} left`);
     },
     [db, onDataMutated]
   );
@@ -117,8 +123,9 @@ export function InventoryScreen({
     async (input: CreateProductInput) => {
       const created = await createProduct(db, input);
       onDataMutated();
+      hapticSuccess();
       setStatusMessage(
-        `Added "${created.name}" (${formatPeso(created.unit_price)}, Stock: ${created.current_stock})`
+        `Added ${created.name} · ${formatPeso(created.unit_price)}`
       );
     },
     [db, onDataMutated]
@@ -128,53 +135,36 @@ export function InventoryScreen({
     <View style={styles.container}>
       <View style={styles.topPanel}>
         <View style={styles.headerRow}>
-          <View style={styles.headerMeta}>
-            <Text style={styles.summaryText}>{products.length} items</Text>
-            <View
-              style={[
-                styles.integrityBadge,
-                driftCount === 0
-                  ? styles.integrityBadgeOk
-                  : styles.integrityBadgeWarn,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.integrityText,
-                  driftCount === 0
-                    ? styles.integrityTextOk
-                    : styles.integrityTextWarn,
-                ]}
-              >
-                {driftCount === 0
-                  ? 'Ledger: 0 Drift'
-                  : `Ledger Drift: ${driftCount}`}
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.summaryText}>
+            {products.length} {products.length === 1 ? 'item' : 'items'}
+          </Text>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.addProductBtn,
-              pressed && styles.btnPressed,
-            ]}
+          <ScalePressable
+            scaleTo={0.95}
+            haptic="tap"
+            contentStyle={styles.addProductBtn}
             onPress={() => setAddModalOpen(true)}
             accessibilityRole="button"
           >
-            <Text style={styles.addProductText}>+ Add Product</Text>
-          </Pressable>
+            <Text style={styles.addProductText}>+ Add Item</Text>
+          </ScalePressable>
         </View>
 
         <View style={styles.filterRow}>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search product or barcode..."
+            placeholder="Search items..."
             placeholderTextColor={DARK_THEME.textMuted}
             value={search}
             onChangeText={setSearch}
           />
-          <Pressable
-            style={[styles.toggleBtn, lowStockOnly && styles.toggleBtnActive]}
+          <ScalePressable
+            scaleTo={0.94}
+            haptic="select"
+            contentStyle={[
+              styles.toggleBtn,
+              lowStockOnly && styles.toggleBtnActive,
+            ]}
             onPress={() => setLowStockOnly((v) => !v)}
           >
             <Text
@@ -183,27 +173,30 @@ export function InventoryScreen({
                 lowStockOnly && styles.toggleTextActive,
               ]}
             >
-              {lowStockOnly ? 'Low Stock ✓' : 'Low Stock'}
+              {lowStockOnly ? 'Low Only ✓' : 'Low Only'}
             </Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {statusMessage ? (
-          <Pressable
-            style={styles.statusBanner}
-            onPress={() => setStatusMessage(null)}
-          >
-            <Text style={styles.statusBannerText} numberOfLines={2}>
-              {statusMessage}
-            </Text>
-            <Text style={styles.statusDismiss}>OK</Text>
-          </Pressable>
+          <FadeSlideIn offsetY={-6} duration={160}>
+            <Pressable
+              style={styles.statusBanner}
+              onPress={() => setStatusMessage(null)}
+            >
+              <Text style={styles.statusBannerText} numberOfLines={2}>
+                {statusMessage}
+              </Text>
+              <Text style={styles.statusDismiss}>OK</Text>
+            </Pressable>
+          </FadeSlideIn>
         ) : null}
       </View>
 
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => {
           const isOut = item.current_stock <= 0;
@@ -240,11 +233,7 @@ export function InventoryScreen({
                               : styles.statusPillTextOk,
                         ]}
                       >
-                        {isOut
-                          ? 'OUT OF STOCK'
-                          : isLow
-                            ? 'LOW STOCK'
-                            : 'IN STOCK'}
+                        {isOut ? 'OUT' : isLow ? 'LOW' : 'OK'}
                       </Text>
                     </View>
                     <Text style={styles.categoryLabel} numberOfLines={1}>
@@ -254,16 +243,20 @@ export function InventoryScreen({
 
                   <Text style={styles.itemName}>{item.name}</Text>
                   <Text style={styles.priceText}>
-                    Price: <Text style={styles.priceStrong}>{formatPeso(item.unit_price)}</Text>{' '}
-                    • Cost: {formatPeso(item.cost_price)}
+                    <Text style={styles.priceStrong}>
+                      {formatPeso(item.unit_price)}
+                    </Text>{' '}
+                    · Cost {formatPeso(item.cost_price)}
                   </Text>
                   <Text style={styles.metaText}>
-                    Alert ≤ {item.low_stock_threshold} • Barcode:{' '}
-                    {item.barcode ?? 'None'}
+                    Low at {item.low_stock_threshold}
+                    {item.barcode ? ` · ${item.barcode}` : ''}
                   </Text>
                 </View>
 
-                <View
+                <AnimatedPop
+                  triggerKey={item.current_stock}
+                  peakScale={1.14}
                   style={[
                     styles.stockBox,
                     isOut
@@ -282,16 +275,15 @@ export function InventoryScreen({
                   >
                     {item.current_stock}
                   </Text>
-                  <Text style={styles.stockCaption}>in stock</Text>
-                </View>
+                  <Text style={styles.stockCaption}>left</Text>
+                </AnimatedPop>
               </View>
 
               <View style={styles.actionRow}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.quickRestockBtn,
-                    pressed && styles.btnPressed,
-                  ]}
+                <ScalePressable
+                  scaleTo={0.93}
+                  haptic="tap"
+                  contentStyle={styles.quickRestockBtn}
                   onPress={() => {
                     handleQuickRestock(item, 1).catch((err) => {
                       console.error('Quick restock +1 error:', err);
@@ -299,12 +291,11 @@ export function InventoryScreen({
                   }}
                 >
                   <Text style={styles.quickRestockText}>+1</Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.quickRestockBtn,
-                    pressed && styles.btnPressed,
-                  ]}
+                </ScalePressable>
+                <ScalePressable
+                  scaleTo={0.93}
+                  haptic="tap"
+                  contentStyle={styles.quickRestockBtn}
                   onPress={() => {
                     handleQuickRestock(item, 10).catch((err) => {
                       console.error('Quick restock +10 error:', err);
@@ -312,25 +303,24 @@ export function InventoryScreen({
                   }}
                 >
                   <Text style={styles.quickRestockText}>+10</Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.restockCustomBtn,
-                    pressed && styles.btnPressed,
-                  ]}
+                </ScalePressable>
+                <ScalePressable
+                  scaleTo={0.96}
+                  haptic="tap"
+                  style={styles.restockCustomWrap}
+                  contentStyle={styles.restockCustomBtn}
                   onPress={() => handleOpenDeltaModal(item, 'RESTOCK')}
                 >
-                  <Text style={styles.restockCustomText}>Quick Restock (+)</Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.adjustBtn,
-                    pressed && styles.btnPressed,
-                  ]}
+                  <Text style={styles.restockCustomText}>Restock</Text>
+                </ScalePressable>
+                <ScalePressable
+                  scaleTo={0.93}
+                  haptic="tap"
+                  contentStyle={styles.adjustBtn}
                   onPress={() => handleOpenDeltaModal(item, 'ADJUSTMENT')}
                 >
                   <Text style={styles.adjustBtnText}>±</Text>
-                </Pressable>
+                </ScalePressable>
               </View>
             </View>
           );
@@ -338,9 +328,7 @@ export function InventoryScreen({
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyText}>
-              {lowStockOnly
-                ? 'All items are stocked above their low-stock threshold.'
-                : 'No products match this filter.'}
+              {lowStockOnly ? 'No low stock items.' : 'No items found.'}
             </Text>
           </View>
         }
@@ -383,45 +371,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  headerMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-  },
   summaryText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
-  },
-  integrityBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  integrityBadgeOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
-  },
-  integrityBadgeWarn: {
-    backgroundColor: DARK_THEME.dangerBg,
-    borderColor: DARK_THEME.dangerBorder,
-  },
-  integrityText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  integrityTextOk: {
-    color: DARK_THEME.okText,
-  },
-  integrityTextWarn: {
-    color: DARK_THEME.dangerText,
   },
   addProductBtn: {
     backgroundColor: DARK_THEME.accentDeep,
     paddingHorizontal: 14,
-    minHeight: 42,
+    minHeight: 40,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -429,10 +387,7 @@ const styles = StyleSheet.create({
   addProductText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
-  },
-  btnPressed: {
-    opacity: 0.85,
+    fontFamily: FONTS.bold,
   },
   filterRow: {
     flexDirection: 'row',
@@ -443,17 +398,17 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceSubtle,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
     minHeight: 44,
   },
   toggleBtn: {
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    paddingHorizontal: 13,
+    borderRadius: 12,
     backgroundColor: DARK_THEME.surfaceElevated,
     justifyContent: 'center',
     borderWidth: 1,
@@ -466,7 +421,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
   },
   toggleTextActive: {
@@ -479,20 +434,20 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.okBg,
     borderWidth: 1,
     borderColor: DARK_THEME.okBorder,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    borderRadius: 10,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
   },
   statusBannerText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.okText,
   },
   statusDismiss: {
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: 11,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.okText,
   },
   listContent: {
@@ -502,11 +457,11 @@ const styles = StyleSheet.create({
   },
   rowCard: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    gap: 10,
+    gap: 11,
   },
   rowCardLow: {
     borderColor: DARK_THEME.warnBorder,
@@ -530,7 +485,7 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
   },
@@ -548,8 +503,8 @@ const styles = StyleSheet.create({
   },
   statusPillText: {
     fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontFamily: FONTS.extraBold,
+    letterSpacing: 0.4,
   },
   statusPillTextOk: {
     color: DARK_THEME.okText,
@@ -563,30 +518,31 @@ const styles = StyleSheet.create({
   categoryLabel: {
     flex: 1,
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   itemName: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
   priceText: {
-    fontSize: 13,
+    fontSize: 12,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
-    fontWeight: '600',
   },
   priceStrong: {
-    fontWeight: '900',
+    fontFamily: FONTS.bold,
     color: DARK_THEME.accentBright,
   },
   metaText: {
     fontSize: 11,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textMuted,
   },
   stockBox: {
-    minWidth: 72,
-    borderRadius: 10,
+    minWidth: 70,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
@@ -606,8 +562,8 @@ const styles = StyleSheet.create({
     borderColor: DARK_THEME.dangerBorder,
   },
   stockNumber: {
-    fontSize: 22,
-    fontWeight: '900',
+    fontSize: 21,
+    fontFamily: FONTS.extraBold,
     color: DARK_THEME.okText,
   },
   stockNumberLow: {
@@ -618,18 +574,18 @@ const styles = StyleSheet.create({
   },
   stockCaption: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 7,
   },
   quickRestockBtn: {
     minWidth: 48,
     minHeight: 42,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
     borderColor: DARK_THEME.accentBorder,
@@ -639,13 +595,15 @@ const styles = StyleSheet.create({
   },
   quickRestockText: {
     color: DARK_THEME.accentBright,
-    fontSize: 14,
-    fontWeight: '900',
+    fontSize: 13,
+    fontFamily: FONTS.extraBold,
+  },
+  restockCustomWrap: {
+    flex: 1,
   },
   restockCustomBtn: {
-    flex: 1,
     minHeight: 42,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
@@ -654,12 +612,12 @@ const styles = StyleSheet.create({
   restockCustomText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: FONTS.bold,
   },
   adjustBtn: {
     minWidth: 44,
     minHeight: 42,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
     borderColor: DARK_THEME.borderStrong,
@@ -669,7 +627,7 @@ const styles = StyleSheet.create({
   adjustBtnText: {
     color: DARK_THEME.textPrimary,
     fontSize: 17,
-    fontWeight: '900',
+    fontFamily: FONTS.bold,
   },
   emptyBox: {
     paddingVertical: 48,
@@ -679,7 +637,7 @@ const styles = StyleSheet.create({
   emptyText: {
     color: DARK_THEME.textSecondary,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FONTS.medium,
     textAlign: 'center',
   },
 });
