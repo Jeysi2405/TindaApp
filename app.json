@@ -2,14 +2,15 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0F0E",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0F766E"
+      "backgroundColor": "#0A1210"
     },
     "ios": {
       "supportsTablet": true,
@@ -17,9 +18,11 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 2,
+      "versionCode": 3,
+      "userInterfaceStyle": "dark",
+      "backgroundColor": "#0A0F0E",
       "adaptiveIcon": {
-        "backgroundColor": "#0F766E",
+        "backgroundColor": "#0A1210",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,6 +34,8 @@
     },
     "plugins": [
       "expo-sqlite",
+      "expo-system-ui",
+      "./plugins/withDarkModeAndroid",
       [
         "expo-camera",
         {

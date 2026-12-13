@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
+import { DARK_THEME } from '../theme/colors';
 import type { Product } from '../types/models';
 
 export interface ProductCardProps {
@@ -110,21 +111,21 @@ export function ProductCard({
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 12,
     padding: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     minHeight: 124,
     justifyContent: 'space-between',
   },
   cardSelected: {
-    borderColor: '#0F766E',
-    backgroundColor: '#F0FDFA',
+    borderColor: DARK_THEME.accent,
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
   cardDisabled: {
-    opacity: 0.55,
-    backgroundColor: '#F8FAFC',
+    opacity: 0.5,
+    backgroundColor: DARK_THEME.surfaceSubtle,
   },
   cardPressed: {
     transform: [{ scale: 0.98 }],
@@ -139,13 +140,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   name: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     marginVertical: 6,
     lineHeight: 19,
   },
@@ -158,61 +159,65 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   lineSubtotal: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#059669',
+    color: DARK_THEME.okText,
   },
   stockPill: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 1,
   },
   stockPillOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   stockPillLow: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: DARK_THEME.warnBg,
+    borderColor: DARK_THEME.warnBorder,
   },
   stockPillOut: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderColor: DARK_THEME.dangerBorder,
   },
   stockText: {
     fontSize: 10,
     fontWeight: '800',
   },
   stockTextOk: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   stockTextLow: {
-    color: '#B45309',
+    color: DARK_THEME.warnText,
   },
   stockTextOut: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
   },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surfaceSubtle,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: DARK_THEME.accentBorder,
     padding: 3,
   },
   stepperBtn: {
     width: 36,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepperBtnAdd: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
   },
   stepperBtnDisabled: {
     opacity: 0.4,
@@ -220,7 +225,7 @@ const styles = StyleSheet.create({
   stepperBtnText: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   stepperBtnAddText: {
     fontSize: 18,
@@ -230,7 +235,7 @@ const styles = StyleSheet.create({
   stepperCount: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     minWidth: 24,
     textAlign: 'center',
   },

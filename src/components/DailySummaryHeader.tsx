@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
+import { DARK_THEME } from '../theme/colors';
 
 export interface DailySummaryHeaderProps {
   todayRevenue: number;
@@ -85,15 +86,17 @@ export function DailySummaryHeader({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.background,
     paddingHorizontal: 12,
-    paddingBottom: 12,
-    paddingTop: 2,
+    paddingBottom: 10,
+    paddingTop: 10,
     gap: 8,
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 9,
@@ -102,14 +105,17 @@ const styles = StyleSheet.create({
   },
   kpiRevenue: {
     flex: 1.35,
+    borderColor: DARK_THEME.accentBorder,
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
   kpiLowStockAlert: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: DARK_THEME.warnBg,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: DARK_THEME.warnBorder,
   },
   kpiLowStockOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   kpiPressed: {
     opacity: 0.88,
@@ -118,28 +124,28 @@ const styles = StyleSheet.create({
   kpiLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     letterSpacing: 0.4,
   },
   kpiLabelAlert: {
-    color: '#92400E',
+    color: DARK_THEME.warnText,
   },
   kpiValueRevenue: {
     fontSize: 17,
     fontWeight: '900',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
     marginTop: 2,
   },
   kpiValue: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     marginTop: 2,
   },
   kpiValueAlert: {
-    color: '#B45309',
+    color: DARK_THEME.warnText,
   },
   kpiValueOk: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
 });

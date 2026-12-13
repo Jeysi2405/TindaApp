@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 
 export interface OwnerLockGateProps {
   screenLabel: string;
@@ -151,22 +152,25 @@ export function OwnerLockGate({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
     justifyContent: 'center',
     padding: 16,
+    paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.borderStrong,
     alignItems: 'center',
     gap: 12,
   },
   badge: {
-    backgroundColor: '#FEF3C7',
-    color: '#92400E',
+    backgroundColor: DARK_THEME.warnBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.warnBorder,
+    color: DARK_THEME.warnText,
     fontSize: 11,
     fontWeight: '900',
     paddingHorizontal: 10,
@@ -177,12 +181,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -196,15 +200,15 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: DARK_THEME.borderStrong,
     backgroundColor: 'transparent',
   },
   dotFilled: {
-    borderColor: '#0F766E',
-    backgroundColor: '#0F766E',
+    borderColor: DARK_THEME.accentBright,
+    backgroundColor: DARK_THEME.accentBright,
   },
   errorText: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
     fontSize: 13,
     fontWeight: '700',
     textAlign: 'center',
@@ -223,14 +227,14 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 56,
     borderRadius: 14,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyBtnUtility: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceSubtle,
   },
   keyBtnPressed: {
     opacity: 0.75,
@@ -239,19 +243,19 @@ const styles = StyleSheet.create({
   keyText: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   keyUtilityText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   bioBtn: {
     width: '100%',
     maxWidth: 280,
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,

@@ -1,5 +1,14 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useEffect, useState } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { DARK_THEME } from '../theme/colors';
 
 export type AppTab = 'pos' | 'inventory' | 'restock' | 'ledger' | 'settings';
 
@@ -10,13 +19,125 @@ export interface TabBarProps {
   restockAlertCount: number;
 }
 
-const TABS: readonly { key: AppTab; label: string }[] = [
-  { key: 'pos', label: 'POS' },
-  { key: 'inventory', label: 'Stock' },
-  { key: 'restock', label: 'Restock' },
-  { key: 'ledger', label: 'Ledger' },
-  { key: 'settings', label: 'Settings' },
+const TABS: readonly {
+  key: AppTab;
+  label: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+}[] = [
+  { key: 'pos', label: 'POS', icon: 'storefront-outline' },
+  { key: 'inventory', label: 'Stock', icon: 'cube-outline' },
+  { key: 'restock', label: 'Restock', icon: 'package-up' },
+  { key: 'ledger', label: 'Ledger', icon: 'receipt-text-outline' },
+  { key: 'settings', label: 'Settings', icon: 'cog-outline' },
 ];
+
+function FloatingTabItem({
+  tab,
+  isActive,
+  badgeCount,
+  onPress,
+}: {
+  tab: (typeof TABS)[number];
+  isActive: boolean;
+  badgeCount: number;
+  onPress: () => void;
+}) {
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [pillAnim] = useState(() => new Animated.Value(isActive ? 1 : 0));
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(pillAnim, {
+        toValue: isActive ? 1 : 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: isActive ? 1.04 : 1,
+        damping: 14,
+        stiffness: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [isActive, pillAnim, scaleAnim]);
+
+  const tintColor = isActive ? DARK_THEME.accentBright : DARK_THEME.tabInactive;
+
+  return (
+    <Pressable
+      style={styles.tabButton}
+      onPress={onPress}
+      onPressIn={() => {
+        Animated.spring(scaleAnim, {
+          toValue: 0.93,
+          damping: 16,
+          stiffness: 300,
+          useNativeDriver: true,
+        }).start();
+      }}
+      onPressOut={() => {
+        Animated.spring(scaleAnim, {
+          toValue: isActive ? 1.04 : 1,
+          damping: 14,
+          stiffness: 220,
+          useNativeDriver: true,
+        }).start();
+      }}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isActive }}
+      accessibilityLabel={tab.label}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.activePillBg,
+          {
+            opacity: pillAnim,
+            transform: [
+              {
+                scale: pillAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.85, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+      <Animated.View
+        style={[styles.itemContent, { transform: [{ scale: scaleAnim }] }]}
+      >
+        <View style={styles.iconWrap}>
+          <MaterialCommunityIcons
+            name={tab.icon}
+            size={21}
+            color={tintColor}
+          />
+          {badgeCount > 0 ? (
+            <View
+              style={[
+                styles.badge,
+                tab.key === 'restock'
+                  ? styles.badgeRestock
+                  : styles.badgeLowStock,
+              ]}
+            >
+              <Text style={styles.badgeText}>
+                {badgeCount > 99 ? '99+' : badgeCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Text
+          style={[styles.label, isActive && styles.labelActive]}
+          numberOfLines={1}
+        >
+          {tab.label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 export function TabBar({
   activeTab,
@@ -25,101 +146,114 @@ export function TabBar({
   restockAlertCount,
 }: TabBarProps) {
   return (
-    <View style={styles.container}>
-      {TABS.map((tab) => {
-        const isActive = tab.key === activeTab;
-        const badgeCount =
-          tab.key === 'inventory'
-            ? lowStockCount
-            : tab.key === 'restock'
-              ? restockAlertCount
-              : 0;
+    <View style={styles.wrapper} pointerEvents="box-none">
+      <View style={styles.floatingBar}>
+        {TABS.map((tab) => {
+          const isActive = tab.key === activeTab;
+          const badgeCount =
+            tab.key === 'inventory'
+              ? lowStockCount
+              : tab.key === 'restock'
+                ? restockAlertCount
+                : 0;
 
-        return (
-          <Pressable
-            key={tab.key}
-            style={[styles.tabButton, isActive && styles.tabButtonActive]}
-            onPress={() => onSelectTab(tab.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-          >
-            <View style={styles.labelRow}>
-              <Text
-                style={[styles.label, isActive && styles.labelActive]}
-                numberOfLines={1}
-              >
-                {tab.label}
-              </Text>
-              {badgeCount > 0 ? (
-                <View
-                  style={[
-                    styles.badge,
-                    tab.key === 'restock' && styles.badgeRestock,
-                  ]}
-                >
-                  <Text style={styles.badgeText}>{badgeCount}</Text>
-                </View>
-              ) : null}
-            </View>
-          </Pressable>
-        );
-      })}
+          return (
+            <FloatingTabItem
+              key={tab.key}
+              tab={tab}
+              isActive={isActive}
+              badgeCount={badgeCount}
+              onPress={() => onSelectTab(tab.key)}
+            />
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: Platform.OS === 'ios' ? 20 : 14,
+  },
+  floatingBar: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    paddingHorizontal: 4,
+    backgroundColor: DARK_THEME.surface,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
+    paddingHorizontal: 6,
     paddingVertical: 6,
-    gap: 4,
+    gap: 2,
+    elevation: 14,
+    shadowColor: '#000000',
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
   },
   tabButton: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 10,
+    minHeight: 54,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
-    backgroundColor: 'transparent',
+    position: 'relative',
+    overflow: 'hidden',
   },
-  tabButtonActive: {
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
+  activePillBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: DARK_THEME.accentTranslucent,
+    borderRadius: 24,
   },
-  labelRow: {
-    flexDirection: 'row',
+  itemContent: {
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 3,
+  },
+  iconWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: DARK_THEME.tabInactive,
+    letterSpacing: 0.15,
   },
   labelActive: {
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
+    fontWeight: '800',
   },
   badge: {
-    backgroundColor: '#D97706',
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
+    position: 'absolute',
+    top: -4,
+    right: -11,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: DARK_THEME.surface,
+  },
+  badgeLowStock: {
+    backgroundColor: '#D97706',
   },
   badgeRestock: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '900',
   },
 });

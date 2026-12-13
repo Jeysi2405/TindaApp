@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { DARK_THEME } from '../theme/colors';
 import type { Product, StockMovementReason } from '../types/models';
 
 export interface StockDeltaModalProps {
@@ -143,6 +144,7 @@ export function StockDeltaModal({
               setErrorMessage(null);
             }}
             placeholder={reason === 'RESTOCK' ? '10' : '-1'}
+            placeholderTextColor={DARK_THEME.textMuted}
           />
 
           <View style={styles.presetsRow}>
@@ -212,25 +214,27 @@ export function StockDeltaModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: DARK_THEME.backdrop,
     justifyContent: 'center',
     padding: 20,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     padding: 18,
     gap: 12,
   },
   title: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   productName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   modeRow: {
     flexDirection: 'row',
@@ -241,36 +245,37 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
   },
   modeBtnActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentTranslucent,
+    borderColor: DARK_THEME.accent,
   },
   modeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   modeTextActive: {
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   label: {
     fontSize: 12,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     fontWeight: '600',
   },
   input: {
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
+    backgroundColor: DARK_THEME.surfaceSubtle,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   presetsRow: {
     flexDirection: 'row',
@@ -280,42 +285,44 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
   },
   presetText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   previewBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     padding: 12,
     borderRadius: 10,
   },
   previewText: {
     fontSize: 14,
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   previewArrow: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   bold: {
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   negativePreview: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
   },
   errorText: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -328,24 +335,27 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 46,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelText: {
     fontWeight: '700',
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
   },
   submitBtn: {
     flex: 1,
     minHeight: 46,
     borderRadius: 10,
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnDisabled: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    opacity: 0.6,
   },
   submitText: {
     fontWeight: '800',

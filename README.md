@@ -36,7 +36,7 @@ TindaApp treats the embedded SQLite database on the owner's phone as the single 
 
 ## Download & Install the Android APK (No Play Store Needed)
 
-1. Open the **[GitHub Releases](../../releases)** page of this repository and download the latest `Tinda App v1.0.1.apk` onto your Android phone.
+1. Open the **[GitHub Releases](../../releases)** page of this repository and download the latest `Tinda App v1.0.2.apk` onto your Android phone.
 2. Open your phone's **Files** / **Downloads** app and tap the downloaded `.apk` file.
 3. If prompted, tap **Settings** and allow **Install unknown apps** for your browser or file manager, then tap **Install**.
 4. Open **TindaApp** — the local SQLite database initializes and seeds 15 sample sari-sari items automatically with zero internet required.

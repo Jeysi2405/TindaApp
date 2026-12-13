@@ -25,6 +25,7 @@ import {
   roundCurrency,
   type DailySalesSummary,
 } from '../services';
+import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 import type { CartItem, Product } from '../types/models';
 
 export interface PosScreenProps {
@@ -260,7 +261,7 @@ export function PosScreen({
           <TextInput
             style={styles.searchInput}
             placeholder="Search item name or barcode..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor={DARK_THEME.textMuted}
             value={search}
             onChangeText={(text) => {
               setSearch(text);
@@ -425,15 +426,15 @@ export function PosScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
   },
   controls: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: DARK_THEME.border,
     gap: 8,
   },
   searchRow: {
@@ -443,17 +444,21 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     minHeight: 46,
   },
   scanBtn: {
-    backgroundColor: '#0F172A',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.accentBorder,
     borderRadius: 10,
     paddingHorizontal: 16,
     minHeight: 46,
@@ -464,7 +469,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   scanBtnText: {
-    color: '#FFFFFF',
+    color: DARK_THEME.accentBright,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -476,18 +481,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
   },
   chipActive: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
+    borderColor: DARK_THEME.accent,
   },
   chipText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   chipTextActive: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
   },
   banner: {
     flexDirection: 'row',
@@ -499,14 +507,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bannerOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: DARK_THEME.okBorder,
   },
   bannerWarn: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: DARK_THEME.warnBg,
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: DARK_THEME.warnBorder,
   },
   bannerText: {
     flex: 1,
@@ -514,23 +522,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   bannerTextOk: {
-    color: '#065F46',
+    color: DARK_THEME.okText,
   },
   bannerTextWarn: {
-    color: '#92400E',
+    color: DARK_THEME.warnText,
   },
   bannerDismiss: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   gridContent: {
     padding: 12,
-    paddingBottom: 24,
+    paddingBottom: FLOATING_TAB_CLEARANCE,
     gap: 10,
   },
   gridContentWithCart: {
-    paddingBottom: 124,
+    paddingBottom: 196,
   },
   gridRow: {
     gap: 10,
@@ -543,28 +551,28 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   cartDock: {
     position: 'absolute',
-    left: 10,
-    right: 10,
-    bottom: 10,
-    backgroundColor: '#FFFFFF',
+    left: 12,
+    right: 12,
+    bottom: 92,
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 16,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: DARK_THEME.borderStrong,
     gap: 6,
-    elevation: 6,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
   },
   cartDockTop: {
     flexDirection: 'row',
@@ -576,24 +584,26 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '800',
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
   },
   clearMiniBtn: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.dangerBorder,
   },
   clearMiniText: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
     fontSize: 11,
     fontWeight: '800',
   },
   cartBar: {
-    backgroundColor: '#059669',
+    backgroundColor: DARK_THEME.accentDeep,
     borderRadius: 12,
     paddingHorizontal: 16,
-    minHeight: 52,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -607,7 +617,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   countPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.2)',
     minWidth: 28,
     height: 28,
     borderRadius: 14,

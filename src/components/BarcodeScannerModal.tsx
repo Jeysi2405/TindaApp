@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { DARK_THEME } from '../theme/colors';
 
 export interface BarcodeScannerModalProps {
   visible: boolean;
@@ -193,7 +194,7 @@ export function BarcodeScannerModal({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: DARK_THEME.background,
   },
   topBar: {
     flexDirection: 'row',
@@ -202,24 +203,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 44,
     paddingBottom: 14,
-    backgroundColor: '#0F172A',
+    backgroundColor: DARK_THEME.background,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK_THEME.border,
   },
   topBarText: {
     flex: 1,
     paddingRight: 10,
   },
   title: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontSize: 19,
     fontWeight: '800',
   },
   subtitle: {
-    color: '#CBD5E1',
+    color: DARK_THEME.textSecondary,
     fontSize: 13,
     marginTop: 2,
   },
   closeBtn: {
-    backgroundColor: '#334155',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
@@ -227,7 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeBtnText: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontWeight: '800',
     fontSize: 14,
   },
@@ -259,12 +264,12 @@ const styles = StyleSheet.create({
     height: 150,
     borderRadius: 16,
     borderWidth: 3,
-    borderColor: '#4ADE80',
-    backgroundColor: 'rgba(15, 118, 110, 0.08)',
+    borderColor: DARK_THEME.accentBright,
+    backgroundColor: 'rgba(20, 184, 166, 0.08)',
   },
   reticleHint: {
-    color: '#FFFFFF',
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    color: DARK_THEME.textPrimary,
+    backgroundColor: 'rgba(10, 15, 14, 0.78)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
@@ -273,9 +278,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   torchBtn: {
-    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    backgroundColor: 'rgba(19, 28, 26, 0.88)',
     borderWidth: 1,
-    borderColor: '#64748B',
+    borderColor: DARK_THEME.borderStrong,
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 999,
@@ -284,10 +289,10 @@ const styles = StyleSheet.create({
   },
   torchBtnActive: {
     backgroundColor: '#D97706',
-    borderColor: '#FDE68A',
+    borderColor: '#FBBF24',
   },
   torchBtnText: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontWeight: '800',
     fontSize: 14,
   },
@@ -297,18 +302,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   permissionTitle: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontSize: 18,
     fontWeight: '800',
   },
   permissionText: {
-    color: '#CBD5E1',
+    color: DARK_THEME.textSecondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
   },
   grantBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
     paddingHorizontal: 22,
     paddingVertical: 13,
     borderRadius: 12,
@@ -320,13 +325,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   manualBox: {
-    backgroundColor: '#1E293B',
+    backgroundColor: DARK_THEME.surface,
+    borderTopWidth: 1,
+    borderTopColor: DARK_THEME.border,
     padding: 16,
     paddingBottom: 24,
     gap: 8,
   },
   manualLabel: {
-    color: '#CBD5E1',
+    color: DARK_THEME.textSecondary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -336,10 +343,10 @@ const styles = StyleSheet.create({
   },
   manualInput: {
     flex: 1,
-    backgroundColor: '#0F172A',
-    color: '#FFFFFF',
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    color: DARK_THEME.textPrimary,
     borderWidth: 1,
-    borderColor: '#475569',
+    borderColor: DARK_THEME.borderStrong,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -347,14 +354,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   manualSubmitBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: DARK_THEME.accentDeep,
     borderRadius: 10,
     paddingHorizontal: 18,
     justifyContent: 'center',
     minHeight: 46,
   },
   manualSubmitDisabled: {
-    backgroundColor: '#475569',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    opacity: 0.6,
   },
   manualSubmitText: {
     color: '#FFFFFF',

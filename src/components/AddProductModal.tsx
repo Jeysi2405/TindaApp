@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { CreateProductInput } from '../services';
+import { DARK_THEME } from '../theme/colors';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 export interface AddProductModalProps {
@@ -307,13 +308,15 @@ export function AddProductModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+    backgroundColor: DARK_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     maxHeight: '90%',
   },
   header: {
@@ -323,22 +326,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: DARK_THEME.border,
   },
   title: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
   },
   closeText: {
     fontWeight: '700',
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
     fontSize: 13,
   },
   formBody: {
@@ -360,19 +365,19 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   input: {
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
+    color: DARK_THEME.textPrimary,
+    backgroundColor: DARK_THEME.surfaceSubtle,
   },
   barcodeRow: {
     flexDirection: 'row',
@@ -382,7 +387,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scanBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
     borderRadius: 10,
     paddingHorizontal: 16,
     justifyContent: 'center',
@@ -401,29 +406,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
   },
   chipActive: {
-    backgroundColor: '#0F766E',
-    borderColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
+    borderColor: DARK_THEME.accent,
   },
   chipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   chipTextActive: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
   },
   errorText: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
     fontSize: 13,
     fontWeight: '700',
   },
   saveBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: DARK_THEME.accentDeep,
     minHeight: 52,
     borderRadius: 12,
     alignItems: 'center',
@@ -431,7 +436,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveBtnDisabled: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    opacity: 0.6,
   },
   saveBtnText: {
     color: '#FFFFFF',

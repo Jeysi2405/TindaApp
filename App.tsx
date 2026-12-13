@@ -1,9 +1,11 @@
+import { NavigationBar } from 'expo-navigation-bar';
 import {
   SQLiteProvider,
   useSQLiteContext,
   type SQLiteDatabase,
 } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +22,7 @@ import {
   TabBar,
   type AppTab,
 } from './src/components';
+import { DARK_THEME } from './src/theme/colors';
 import { DATABASE_NAME, initializeDatabase } from './src/db';
 import {
   InventoryScreen,
@@ -104,6 +107,14 @@ function TindaAppShell() {
     label: 'Biometrics',
   });
   const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
+
+  // Enforce dark system chrome (root window & light Android navigation bar icons)
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(DARK_THEME.background).catch(() => {});
+    if (Platform.OS === 'android') {
+      NavigationBar.setStyle('dark');
+    }
+  }, []);
 
   // Schedule offline periodic Android WorkManager forecast refresh once on launch
   useEffect(() => {
@@ -223,6 +234,7 @@ function TindaAppShell() {
   return (
     <View style={styles.safeArea}>
       <StatusBar style="light" />
+      <NavigationBar style="dark" />
       <HeaderBar
         pendingOutboxCount={pendingOutboxCount}
         showBadges={activeTab !== 'settings'}
@@ -287,7 +299,7 @@ function TindaAppShell() {
 function LoadingFallback() {
   return (
     <View style={styles.loadingContainer}>
-      <ActivityIndicator size="large" color="#0F766E" />
+      <ActivityIndicator size="large" color={DARK_THEME.accent} />
       <Text style={styles.loadingText}>Opening local TindaApp SQLite DB…</Text>
     </View>
   );
@@ -310,16 +322,16 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.background,
     paddingTop: TOP_INSET,
   },
   body: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
@@ -327,6 +339,6 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
 });

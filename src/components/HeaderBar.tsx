@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { DARK_THEME } from '../theme/colors';
 
 export interface HeaderBarProps {
   pendingOutboxCount: number;
@@ -38,27 +39,30 @@ export function HeaderBar({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.surface,
     minHeight: 66,
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: DARK_THEME.border,
   },
   titleBlock: {
     flex: 1,
     paddingRight: 8,
   },
   title: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontSize: 20,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
   subtitle: {
-    color: '#CCFBF1',
+    color: DARK_THEME.accentBright,
     fontSize: 12,
+    fontWeight: '600',
     marginTop: 2,
   },
   badges: {
@@ -68,7 +72,9 @@ const styles = StyleSheet.create({
   offlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: DARK_THEME.okBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.okBorder,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -78,21 +84,23 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#4ADE80',
+    backgroundColor: DARK_THEME.okText,
   },
   offlineText: {
-    color: '#FFFFFF',
+    color: DARK_THEME.okText,
     fontSize: 11,
     fontWeight: '700',
   },
   outboxPill: {
-    backgroundColor: 'rgba(15, 23, 42, 0.28)',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
   outboxText: {
-    color: '#E2E8F0',
+    color: DARK_THEME.textSecondary,
     fontSize: 11,
     fontWeight: '600',
   },

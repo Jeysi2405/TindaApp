@@ -44,6 +44,7 @@ import {
   triggerImmediateBackgroundForecastAsync,
   type BackgroundForecastStatus,
 } from '../services/nativeLiteRtBridge';
+import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 import type { UpdateCheckResult } from '../types/models';
 
 export interface SettingsScreenProps {
@@ -382,9 +383,16 @@ export function SettingsScreen({
               onValueChange={() =>
                 setPinModalMode(lockStatus.enabled ? 'disable' : 'enable')
               }
-              trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
-              thumbColor={lockStatus.enabled ? '#0F766E' : '#F8FAFC'}
-              ios_backgroundColor="#CBD5E1"
+              trackColor={{
+                false: DARK_THEME.borderStrong,
+                true: DARK_THEME.accentDeep,
+              }}
+              thumbColor={
+                lockStatus.enabled
+                  ? DARK_THEME.accentBright
+                  : DARK_THEME.textSecondary
+              }
+              ios_backgroundColor={DARK_THEME.borderStrong}
               accessibilityLabel="Owner Lock"
             />
           </View>
@@ -413,11 +421,16 @@ export function SettingsScreen({
                   onValueChange={() => {
                     handleToggleBiometrics().catch(() => {});
                   }}
-                  trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
+                  trackColor={{
+                    false: DARK_THEME.borderStrong,
+                    true: DARK_THEME.accentDeep,
+                  }}
                   thumbColor={
-                    lockStatus.biometricEnabled ? '#0F766E' : '#F8FAFC'
+                    lockStatus.biometricEnabled
+                      ? DARK_THEME.accentBright
+                      : DARK_THEME.textSecondary
                   }
-                  ios_backgroundColor="#CBD5E1"
+                  ios_backgroundColor={DARK_THEME.borderStrong}
                   accessibilityLabel="Biometric Unlock"
                 />
               </View>
@@ -462,7 +475,7 @@ export function SettingsScreen({
               </Text>
             </View>
             {runningWorker ? (
-              <ActivityIndicator size="small" color="#0F766E" />
+              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
             ) : null}
           </Pressable>
         </View>
@@ -618,7 +631,7 @@ export function SettingsScreen({
                   </Text>
                 </View>
                 {exportingType === 'db' ? (
-                  <ActivityIndicator size="small" color="#0F766E" />
+                  <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
                 ) : (
                   <Text style={styles.chevron}>›</Text>
                 )}
@@ -645,7 +658,7 @@ export function SettingsScreen({
                   </Text>
                 </View>
                 {exportingType === 'csv' ? (
-                  <ActivityIndicator size="small" color="#0F766E" />
+                  <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
                 ) : (
                   <Text style={styles.chevron}>›</Text>
                 )}
@@ -751,7 +764,7 @@ export function SettingsScreen({
                       : 'Load 21-Day Demo Sales History'}
                   </Text>
                   {seedingDemo ? (
-                    <ActivityIndicator size="small" color="#0F766E" />
+                    <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
                   ) : null}
                 </Pressable>
               </View>
@@ -766,11 +779,11 @@ export function SettingsScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
   },
   content: {
     paddingTop: 20,
-    paddingBottom: 40,
+    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
     gap: 24,
   },
   section: {
@@ -781,14 +794,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.8,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   sectionGroup: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
   },
   row: {
     minHeight: 56,
@@ -800,7 +813,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rowPressed: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
   rowTextBlock: {
     flex: 1,
@@ -816,26 +829,26 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   rowSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   rightValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   chevron: {
     fontSize: 22,
     lineHeight: 24,
-    color: '#94A3B8',
+    color: DARK_THEME.textMuted,
     fontWeight: '400',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: DARK_THEME.border,
     marginLeft: 16,
   },
   inlineStatusBar: {
@@ -849,33 +862,35 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   statusTeal: {
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   statusOk: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   statusMuted: {
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: DARK_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   sheetScrim: {
     flex: 1,
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     paddingBottom: 28,
   },
   sheetHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: DARK_THEME.handle,
     alignSelf: 'center',
     marginTop: 10,
     marginBottom: 6,
@@ -887,43 +902,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: DARK_THEME.border,
   },
   sheetTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   sheetSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     marginTop: 2,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
   },
   closeText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
   },
   lastBackupRow: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: DARK_THEME.accentTranslucent,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#CCFBF1',
+    borderBottomColor: DARK_THEME.accentBorder,
   },
   lastBackupText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   sheetGroup: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
   },
   diagScroll: {
     maxHeight: 420,
@@ -940,7 +957,7 @@ const styles = StyleSheet.create({
   sheetRowTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   diagRow: {
     minHeight: 48,
@@ -954,33 +971,33 @@ const styles = StyleSheet.create({
   diagLabel: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   diagValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     flexShrink: 1,
     textAlign: 'right',
   },
   diagValueOk: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   diagValueWarn: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#B45309',
+    color: DARK_THEME.warnText,
   },
   diagValueMuted: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   tealActionText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
 });

@@ -20,6 +20,7 @@ import {
   verifyStockIntegrity,
   type CreateProductInput,
 } from '../services';
+import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 import type { Product, StockMovementReason } from '../types/models';
 
 export interface InventoryScreenProps {
@@ -168,7 +169,7 @@ export function InventoryScreen({
           <TextInput
             style={styles.searchInput}
             placeholder="Search product or barcode..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor={DARK_THEME.textMuted}
             value={search}
             onChangeText={setSearch}
           />
@@ -367,13 +368,13 @@ export function InventoryScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
   },
   topPanel: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: DARK_THEME.border,
     gap: 10,
   },
   headerRow: {
@@ -391,31 +392,34 @@ const styles = StyleSheet.create({
   summaryText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
   },
   integrityBadge: {
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: 1,
   },
   integrityBadgeOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   integrityBadgeWarn: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderColor: DARK_THEME.dangerBorder,
   },
   integrityText: {
     fontSize: 11,
     fontWeight: '800',
   },
   integrityTextOk: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   integrityTextWarn: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
   },
   addProductBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: DARK_THEME.accentDeep,
     paddingHorizontal: 14,
     minHeight: 42,
     borderRadius: 10,
@@ -436,43 +440,45 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
     minHeight: 44,
   },
   toggleBtn: {
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
     minHeight: 44,
   },
   toggleBtnActive: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#D97706',
+    backgroundColor: DARK_THEME.warnBg,
+    borderColor: DARK_THEME.warnBorder,
   },
   toggleText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   toggleTextActive: {
-    color: '#92400E',
+    color: DARK_THEME.warnText,
   },
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: DARK_THEME.okBorder,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -482,31 +488,31 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: DARK_THEME.okText,
   },
   statusDismiss: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   listContent: {
     padding: 12,
     gap: 10,
-    paddingBottom: 24,
+    paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   rowCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 12,
     padding: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     gap: 10,
   },
   rowCardLow: {
-    borderColor: '#FCD34D',
+    borderColor: DARK_THEME.warnBorder,
   },
   rowCardOut: {
-    borderColor: '#FCA5A5',
+    borderColor: DARK_THEME.dangerBorder,
   },
   rowHeader: {
     flexDirection: 'row',
@@ -526,15 +532,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
+    borderWidth: 1,
   },
   statusPillOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   statusPillLow: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: DARK_THEME.warnBg,
+    borderColor: DARK_THEME.warnBorder,
   },
   statusPillOut: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderColor: DARK_THEME.dangerBorder,
   },
   statusPillText: {
     fontSize: 10,
@@ -542,37 +552,37 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   statusPillTextOk: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   statusPillTextLow: {
-    color: '#B45309',
+    color: DARK_THEME.warnText,
   },
   statusPillTextOut: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
   },
   categoryLabel: {
     flex: 1,
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
   },
   itemName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   priceText: {
     fontSize: 13,
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
     fontWeight: '600',
   },
   priceStrong: {
     fontWeight: '900',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   metaText: {
     fontSize: 11,
-    color: '#64748B',
+    color: DARK_THEME.textMuted,
   },
   stockBox: {
     minWidth: 72,
@@ -581,31 +591,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 8,
     paddingVertical: 6,
+    borderWidth: 1,
   },
   stockBoxOk: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   stockBoxLow: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: DARK_THEME.warnBg,
+    borderColor: DARK_THEME.warnBorder,
   },
   stockBoxOut: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderColor: DARK_THEME.dangerBorder,
   },
   stockNumber: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   stockNumberLow: {
-    color: '#B45309',
+    color: DARK_THEME.warnText,
   },
   stockNumberOut: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
   },
   stockCaption: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   actionRow: {
@@ -616,15 +630,15 @@ const styles = StyleSheet.create({
     minWidth: 48,
     minHeight: 42,
     borderRadius: 9,
-    backgroundColor: '#CCFBF1',
+    backgroundColor: DARK_THEME.accentTranslucent,
     borderWidth: 1,
-    borderColor: '#5EEAD4',
+    borderColor: DARK_THEME.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
   },
   quickRestockText: {
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
     fontSize: 14,
     fontWeight: '900',
   },
@@ -632,7 +646,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 42,
     borderRadius: 9,
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
@@ -646,14 +660,14 @@ const styles = StyleSheet.create({
     minWidth: 44,
     minHeight: 42,
     borderRadius: 9,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: DARK_THEME.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   adjustBtnText: {
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
     fontSize: 17,
     fontWeight: '900',
   },
@@ -663,7 +677,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',

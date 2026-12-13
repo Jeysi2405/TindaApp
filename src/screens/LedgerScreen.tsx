@@ -9,6 +9,7 @@ import {
   listStockMovements,
   type DailySalesSummary,
 } from '../services';
+import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 import type {
   OutboxMutation,
   SaleWithItems,
@@ -228,7 +229,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: DARK_THEME.background,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -237,30 +238,30 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
     gap: 4,
   },
   metricLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   metricValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   profitValue: {
-    color: '#059669',
+    color: DARK_THEME.okText,
   },
   metricSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: DARK_THEME.textMuted,
     fontWeight: '600',
   },
   segmentRow: {
@@ -273,30 +274,34 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     borderRadius: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
   },
   segmentBtnActive: {
-    backgroundColor: '#0F766E',
+    backgroundColor: DARK_THEME.accentDeep,
+    borderColor: DARK_THEME.accent,
   },
   segmentText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
   },
   segmentTextActive: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
   },
   listContent: {
     padding: 12,
     gap: 8,
+    paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
     gap: 6,
   },
   cardRow: {
@@ -309,53 +314,58 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   timestamp: {
     fontSize: 11,
-    color: '#64748B',
+    color: DARK_THEME.textMuted,
   },
   subText: {
     fontSize: 12,
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
     fontWeight: '600',
   },
   itemsList: {
     gap: 2,
-    paddingTop: 4,
+    paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: DARK_THEME.border,
   },
   lineText: {
     fontSize: 12,
-    color: '#334155',
+    color: DARK_THEME.textSecondary,
   },
   deltaBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
+    borderWidth: 1,
   },
   deltaBadgePositive: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: DARK_THEME.okBg,
+    borderColor: DARK_THEME.okBorder,
   },
   deltaBadgeNegative: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderColor: DARK_THEME.dangerBorder,
   },
   deltaText: {
     fontSize: 13,
     fontWeight: '800',
   },
   deltaTextPositive: {
-    color: '#047857',
+    color: DARK_THEME.okText,
   },
   deltaTextNegative: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
   },
   reasonTag: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#0F766E',
-    backgroundColor: '#F0FDFA',
+    color: DARK_THEME.accentBright,
+    backgroundColor: DARK_THEME.accentTranslucent,
+    borderWidth: 1,
+    borderColor: DARK_THEME.accentBorder,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -363,10 +373,12 @@ const styles = StyleSheet.create({
   },
   payloadText: {
     fontSize: 11,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     fontFamily: 'monospace',
-    backgroundColor: '#F8FAFC',
-    padding: 6,
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
+    padding: 8,
     borderRadius: 6,
   },
   emptyBox: {
@@ -374,7 +386,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     fontSize: 14,
     textAlign: 'center',
   },

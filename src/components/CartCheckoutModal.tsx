@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
+import { DARK_THEME } from '../theme/colors';
 import type { CartItem } from '../types/models';
 
 export interface CartCheckoutModalProps {
@@ -156,6 +157,7 @@ export function CartCheckoutModal({
               style={styles.cashInput}
               keyboardType="decimal-pad"
               placeholder={totalAmount.toFixed(2)}
+              placeholderTextColor={DARK_THEME.textMuted}
               value={cashText}
               onChangeText={(text) => {
                 setCashText(text);
@@ -229,13 +231,15 @@ export function CartCheckoutModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    backgroundColor: DARK_THEME.backdrop,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK_THEME.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     maxHeight: '88%',
     paddingBottom: 20,
   },
@@ -246,12 +250,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: DARK_THEME.border,
   },
   title: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   headerActions: {
     flexDirection: 'row',
@@ -261,10 +265,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK_THEME.dangerBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.dangerBorder,
   },
   clearText: {
-    color: '#B91C1C',
+    color: DARK_THEME.dangerText,
     fontWeight: '700',
     fontSize: 13,
   },
@@ -272,10 +278,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
   },
   closeText: {
-    color: '#334155',
+    color: DARK_THEME.textPrimary,
     fontWeight: '700',
     fontSize: 13,
   },
@@ -288,7 +296,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: DARK_THEME.border,
     gap: 8,
   },
   cartRowInfo: {
@@ -297,11 +305,11 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   itemMeta: {
     fontSize: 12,
-    color: '#64748B',
+    color: DARK_THEME.textSecondary,
     marginTop: 2,
   },
   qtyControls: {
@@ -313,7 +321,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -323,21 +333,21 @@ const styles = StyleSheet.create({
   qtyBtnText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   qtyValue: {
     minWidth: 22,
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   lineTotal: {
     minWidth: 68,
     textAlign: 'right',
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F766E',
+    color: DARK_THEME.accentBright,
   },
   summaryBox: {
     paddingHorizontal: 16,
@@ -352,29 +362,29 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   totalValue: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
     textTransform: 'uppercase',
   },
   cashInput: {
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderWidth: 1,
+    borderColor: DARK_THEME.borderStrong,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
+    color: DARK_THEME.textPrimary,
+    backgroundColor: DARK_THEME.surfaceSubtle,
   },
   quickRow: {
     flexDirection: 'row',
@@ -385,20 +395,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: DARK_THEME.border,
   },
   quickChipText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: DARK_THEME.textPrimary,
   },
   changeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: DARK_THEME.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
@@ -406,23 +418,23 @@ const styles = StyleSheet.create({
   changeLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: DARK_THEME.textSecondary,
   },
   changeValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#059669',
+    color: DARK_THEME.okText,
   },
   changeShort: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
   },
   errorText: {
-    color: '#DC2626',
+    color: DARK_THEME.dangerText,
     fontSize: 13,
     fontWeight: '600',
   },
   confirmBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: DARK_THEME.accentDeep,
     minHeight: 50,
     borderRadius: 12,
     alignItems: 'center',
@@ -430,7 +442,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   confirmBtnDisabled: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: DARK_THEME.surfaceElevated,
+    opacity: 0.6,
   },
   confirmBtnText: {
     color: '#FFFFFF',
