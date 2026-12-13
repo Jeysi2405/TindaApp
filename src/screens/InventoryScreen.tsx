@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -113,7 +114,8 @@ export function InventoryScreen({
       });
       onDataMutated();
       hapticSuccess();
-      const label = deltaQuantity > 0 ? `Added +${deltaQuantity}` : `Updated ${deltaQuantity}`;
+      const label =
+        deltaQuantity > 0 ? `Added +${deltaQuantity}` : `Updated ${deltaQuantity}`;
       setStatusMessage(`${label} · Now ${res.updatedStock} left`);
     },
     [db, onDataMutated]
@@ -151,13 +153,21 @@ export function InventoryScreen({
         </View>
 
         <View style={styles.filterRow}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search items..."
-            placeholderTextColor={DARK_THEME.textMuted}
-            value={search}
-            onChangeText={setSearch}
-          />
+          <View style={styles.searchInputWrap}>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={20}
+              color={DARK_THEME.textMuted}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search items..."
+              placeholderTextColor={DARK_THEME.textMuted}
+              value={search}
+              onChangeText={setSearch}
+              clearButtonMode="while-editing"
+            />
+          </View>
           <ScalePressable
             scaleTo={0.94}
             haptic="select"
@@ -173,7 +183,7 @@ export function InventoryScreen({
                 lowStockOnly && styles.toggleTextActive,
               ]}
             >
-              {lowStockOnly ? 'Low Only ✓' : 'Low Only'}
+              Low Only
             </Text>
           </ScalePressable>
         </View>
@@ -203,123 +213,96 @@ export function InventoryScreen({
           const isLow =
             !isOut && item.current_stock <= item.low_stock_threshold;
           return (
-            <View
-              style={[
-                styles.rowCard,
-                isOut && styles.rowCardOut,
-                isLow && styles.rowCardLow,
-              ]}
-            >
-              <View style={styles.rowHeader}>
+            <View style={styles.rowCard}>
+              <Pressable
+                style={styles.rowHeader}
+                onPress={() => handleOpenDeltaModal(item, 'RESTOCK')}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.current_stock} left. Tap to adjust.`}
+              >
                 <View style={styles.infoBlock}>
-                  <View style={styles.badgeRow}>
-                    <View
-                      style={[
-                        styles.statusPill,
-                        isOut
-                          ? styles.statusPillOut
-                          : isLow
-                            ? styles.statusPillLow
-                            : styles.statusPillOk,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusPillText,
-                          isOut
-                            ? styles.statusPillTextOut
-                            : isLow
-                              ? styles.statusPillTextLow
-                              : styles.statusPillTextOk,
-                        ]}
-                      >
-                        {isOut ? 'OUT' : isLow ? 'LOW' : 'OK'}
-                      </Text>
-                    </View>
-                    <Text style={styles.categoryLabel} numberOfLines={1}>
-                      {item.category}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.itemName}>{item.name}</Text>
+                  <Text style={styles.itemName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.categoryLabel} numberOfLines={1}>
+                    {item.category}
+                  </Text>
                   <Text style={styles.priceText}>
                     <Text style={styles.priceStrong}>
                       {formatPeso(item.unit_price)}
                     </Text>{' '}
                     · Cost {formatPeso(item.cost_price)}
                   </Text>
-                  <Text style={styles.metaText}>
-                    Low at {item.low_stock_threshold}
-                    {item.barcode ? ` · ${item.barcode}` : ''}
-                  </Text>
                 </View>
 
-                <AnimatedPop
-                  triggerKey={item.current_stock}
-                  peakScale={1.14}
-                  style={[
-                    styles.stockBox,
-                    isOut
-                      ? styles.stockBoxOut
-                      : isLow
-                        ? styles.stockBoxLow
-                        : styles.stockBoxOk,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.stockNumber,
-                      isOut && styles.stockNumberOut,
-                      isLow && styles.stockNumberLow,
-                    ]}
-                  >
-                    {item.current_stock}
+                <View style={styles.stockColumn}>
+                  <View style={styles.stockValueRow}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        isOut
+                          ? styles.dotOut
+                          : isLow
+                            ? styles.dotLow
+                            : styles.dotOk,
+                      ]}
+                    />
+                    <AnimatedPop
+                      triggerKey={item.current_stock}
+                      peakScale={1.14}
+                    >
+                      <Text
+                        style={[
+                          styles.stockNumber,
+                          isOut && styles.stockNumberOut,
+                          isLow && styles.stockNumberLow,
+                        ]}
+                      >
+                        {item.current_stock}
+                      </Text>
+                    </AnimatedPop>
+                  </View>
+                  <Text style={styles.stockCaption}>
+                    {isOut ? 'out' : 'left'}
                   </Text>
-                  <Text style={styles.stockCaption}>left</Text>
-                </AnimatedPop>
-              </View>
+                </View>
+              </Pressable>
 
               <View style={styles.actionRow}>
                 <ScalePressable
-                  scaleTo={0.93}
+                  scaleTo={0.95}
                   haptic="tap"
-                  contentStyle={styles.quickRestockBtn}
+                  contentStyle={styles.secondaryBtn}
                   onPress={() => {
                     handleQuickRestock(item, 1).catch((err) => {
                       console.error('Quick restock +1 error:', err);
                     });
                   }}
                 >
-                  <Text style={styles.quickRestockText}>+1</Text>
+                  <Text style={styles.secondaryBtnText}>+1</Text>
                 </ScalePressable>
+
                 <ScalePressable
-                  scaleTo={0.93}
+                  scaleTo={0.95}
                   haptic="tap"
-                  contentStyle={styles.quickRestockBtn}
+                  contentStyle={styles.secondaryBtn}
                   onPress={() => {
                     handleQuickRestock(item, 10).catch((err) => {
                       console.error('Quick restock +10 error:', err);
                     });
                   }}
                 >
-                  <Text style={styles.quickRestockText}>+10</Text>
+                  <Text style={styles.secondaryBtnText}>+10</Text>
                 </ScalePressable>
+
                 <ScalePressable
-                  scaleTo={0.96}
+                  scaleTo={0.97}
                   haptic="tap"
-                  style={styles.restockCustomWrap}
-                  contentStyle={styles.restockCustomBtn}
+                  style={styles.adjustWrap}
+                  contentStyle={styles.adjustBtn}
                   onPress={() => handleOpenDeltaModal(item, 'RESTOCK')}
                 >
-                  <Text style={styles.restockCustomText}>Restock</Text>
-                </ScalePressable>
-                <ScalePressable
-                  scaleTo={0.93}
-                  haptic="tap"
-                  contentStyle={styles.adjustBtn}
-                  onPress={() => handleOpenDeltaModal(item, 'ADJUSTMENT')}
-                >
-                  <Text style={styles.adjustBtnText}>±</Text>
+                  <Text style={styles.adjustBtnText}>Adjust</Text>
                 </ScalePressable>
               </View>
             </View>
@@ -359,10 +342,10 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.background,
   },
   topPanel: {
-    backgroundColor: DARK_THEME.surface,
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK_THEME.border,
+    backgroundColor: DARK_THEME.background,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 10,
   },
   headerRow: {
@@ -373,14 +356,15 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     fontSize: 13,
-    fontFamily: FONTS.bold,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
+    paddingLeft: 2,
   },
   addProductBtn: {
     backgroundColor: DARK_THEME.accentDeep,
-    paddingHorizontal: 14,
-    minHeight: 40,
-    borderRadius: 10,
+    paddingHorizontal: 16,
+    minHeight: 44,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -392,47 +376,52 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: 'row',
     gap: 8,
+    alignItems: 'center',
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DARK_THEME.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    minHeight: 48,
   },
   searchInput: {
     flex: 1,
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    borderRadius: 12,
-    paddingHorizontal: 13,
     paddingVertical: 10,
     fontSize: 14,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
-    minHeight: 44,
   },
   toggleBtn: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: DARK_THEME.surface,
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    minHeight: 44,
+    minHeight: 48,
   },
   toggleBtnActive: {
     backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
   },
   toggleText: {
     fontSize: 12,
-    fontFamily: FONTS.bold,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textSecondary,
   },
   toggleTextActive: {
     color: DARK_THEME.warnText,
+    fontFamily: FONTS.bold,
   },
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: DARK_THEME.okBg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.okBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -451,7 +440,8 @@ const styles = StyleSheet.create({
     color: DARK_THEME.okText,
   },
   listContent: {
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingTop: 4,
     gap: 10,
     paddingBottom: FLOATING_TAB_CLEARANCE,
   },
@@ -459,112 +449,68 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surface,
     borderRadius: 14,
     padding: 13,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    gap: 11,
-  },
-  rowCardLow: {
-    borderColor: DARK_THEME.warnBorder,
-  },
-  rowCardOut: {
-    borderColor: DARK_THEME.dangerBorder,
+    gap: 12,
   },
   rowHeader: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   infoBlock: {
     flex: 1,
     gap: 3,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  statusPillOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
-  },
-  statusPillLow: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
-  },
-  statusPillOut: {
-    backgroundColor: DARK_THEME.dangerBg,
-    borderColor: DARK_THEME.dangerBorder,
-  },
-  statusPillText: {
-    fontSize: 10,
-    fontFamily: FONTS.extraBold,
-    letterSpacing: 0.4,
-  },
-  statusPillTextOk: {
-    color: DARK_THEME.okText,
-  },
-  statusPillTextLow: {
-    color: DARK_THEME.warnText,
-  },
-  statusPillTextOut: {
-    color: DARK_THEME.dangerText,
+  itemName: {
+    fontSize: 14.5,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textPrimary,
+    lineHeight: 20,
   },
   categoryLabel: {
-    flex: 1,
-    fontSize: 11,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
-  },
-  itemName: {
-    fontSize: 14,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
-  },
-  priceText: {
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
-  },
-  priceStrong: {
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
-  },
-  metaText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontFamily: FONTS.regular,
     color: DARK_THEME.textMuted,
   },
-  stockBox: {
-    minWidth: 70,
-    borderRadius: 12,
-    alignItems: 'center',
+  priceText: {
+    fontSize: 12.5,
+    fontFamily: FONTS.regular,
+    color: DARK_THEME.textSecondary,
+    marginTop: 2,
+  },
+  priceStrong: {
+    fontFamily: FONTS.bold,
+    color: DARK_THEME.textPrimary,
+  },
+  stockColumn: {
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderWidth: 1,
+    minWidth: 52,
+    paddingTop: 2,
   },
-  stockBoxOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
+  stockValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  stockBoxLow: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
-  stockBoxOut: {
-    backgroundColor: DARK_THEME.dangerBg,
-    borderColor: DARK_THEME.dangerBorder,
+  dotOk: {
+    backgroundColor: DARK_THEME.okText,
+  },
+  dotLow: {
+    backgroundColor: DARK_THEME.warnText,
+  },
+  dotOut: {
+    backgroundColor: DARK_THEME.dangerText,
   },
   stockNumber: {
-    fontSize: 21,
+    fontSize: 20,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.okText,
+    color: DARK_THEME.textPrimary,
   },
   stockNumberLow: {
     color: DARK_THEME.warnText,
@@ -573,61 +519,44 @@ const styles = StyleSheet.create({
     color: DARK_THEME.dangerText,
   },
   stockCaption: {
-    fontSize: 10,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-    textTransform: 'uppercase',
+    fontSize: 11,
+    fontFamily: FONTS.medium,
+    color: DARK_THEME.textMuted,
+    marginTop: 1,
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 7,
+    gap: 8,
   },
-  quickRestockBtn: {
-    minWidth: 48,
-    minHeight: 42,
-    borderRadius: 10,
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  quickRestockText: {
-    color: DARK_THEME.accentBright,
-    fontSize: 13,
-    fontFamily: FONTS.extraBold,
-  },
-  restockCustomWrap: {
-    flex: 1,
-  },
-  restockCustomBtn: {
-    minHeight: 42,
-    borderRadius: 10,
-    backgroundColor: DARK_THEME.accentDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  restockCustomText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: FONTS.bold,
-  },
-  adjustBtn: {
-    minWidth: 44,
-    minHeight: 42,
+  secondaryBtn: {
+    minWidth: 58,
+    minHeight: 48,
     borderRadius: 10,
     backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  secondaryBtnText: {
+    color: DARK_THEME.textPrimary,
+    fontSize: 13,
+    fontFamily: FONTS.bold,
+  },
+  adjustWrap: {
+    flex: 1,
+  },
+  adjustBtn: {
+    minHeight: 48,
+    borderRadius: 10,
+    backgroundColor: DARK_THEME.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
   },
   adjustBtnText: {
-    color: DARK_THEME.textPrimary,
-    fontSize: 17,
-    fontFamily: FONTS.bold,
+    color: DARK_THEME.textSecondary,
+    fontSize: 13,
+    fontFamily: FONTS.semiBold,
   },
   emptyBox: {
     paddingVertical: 48,

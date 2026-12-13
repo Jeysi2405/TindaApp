@@ -1,8 +1,10 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,9 +14,9 @@ import {
 import type { CreateProductInput } from '../services';
 import { DARK_THEME } from '../theme/colors';
 import { FONTS } from '../theme/typography';
-import { hapticError } from '../utils/haptics';
+import { hapticError, hapticSelect } from '../utils/haptics';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
-import { ScalePressable, ShakeView } from './Motion';
+import { FadeSlideIn, ScalePressable, ShakeView } from './Motion';
 
 export interface AddProductModalProps {
   visible: boolean;
@@ -41,6 +43,8 @@ export function AddProductModal({
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [category, setCategory] = useState('Beverages');
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [customCategoryText, setCustomCategoryText] = useState('');
   const [unitPriceText, setUnitPriceText] = useState('');
   const [costPriceText, setCostPriceText] = useState('');
   const [initialStockText, setInitialStockText] = useState('12');
@@ -58,6 +62,8 @@ export function AddProductModal({
     setName('');
     setBarcode('');
     setCategory('Beverages');
+    setCustomCategoryMode(false);
+    setCustomCategoryText('');
     setUnitPriceText('');
     setCostPriceText('');
     setInitialStockText('12');
@@ -78,7 +84,9 @@ export function AddProductModal({
 
   const handleSubmit = async () => {
     const trimmedName = name.trim();
-    const trimmedCategory = category.trim() || 'General';
+    const resolvedCategory = customCategoryMode
+      ? customCategoryText.trim() || 'General'
+      : category.trim() || 'General';
     const unitPrice = Number.parseFloat(unitPriceText);
     const costPrice =
       costPriceText.trim().length > 0
@@ -89,6 +97,10 @@ export function AddProductModal({
 
     if (!trimmedName) {
       fail('Enter an item name.');
+      return;
+    }
+    if (customCategoryMode && !customCategoryText.trim()) {
+      fail('Enter a custom category name.');
       return;
     }
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
@@ -114,7 +126,7 @@ export function AddProductModal({
       await onCreateProduct({
         name: trimmedName,
         barcode: barcode.trim() || null,
-        category: trimmedCategory,
+        category: resolvedCategory,
         unitPrice,
         costPrice,
         initialStock,
@@ -149,14 +161,24 @@ export function AddProductModal({
           <View style={styles.handle} />
           <View style={styles.header}>
             <Text style={styles.title}>Add Item</Text>
-            <ScalePressable
-              scaleTo={0.94}
-              haptic="tap"
-              contentStyle={styles.closeBtn}
-              onPress={handleClose}
+            <Pressable
+              style={({ pressed }) => [
+                styles.closeIconBtn,
+                pressed && styles.closeIconBtnPressed,
+              ]}
+              onPress={() => {
+                hapticSelect();
+                handleClose();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
             >
-              <Text style={styles.closeText}>Close</Text>
-            </ScalePressable>
+              <MaterialCommunityIcons
+                name="close"
+                size={24}
+                color={DARK_THEME.textPrimary}
+              />
+            </Pressable>
           </View>
 
           <ScrollView
@@ -165,7 +187,7 @@ export function AddProductModal({
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.field}>
-              <Text style={styles.label}>Name *</Text>
+              <Text style={styles.label}>Name</Text>
               <TextInput
                 style={styles.input}
                 placeholder="e.g. Bear Brand 33g"
@@ -179,12 +201,13 @@ export function AddProductModal({
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Barcode (Optional)</Text>
+              <Text style={styles.label}>Barcode (optional)</Text>
               <View style={styles.barcodeRow}>
                 <TextInput
                   style={[styles.input, styles.barcodeInput]}
-                  placeholder="Scan or type code"
+                  placeholder="Scan or enter code"
                   placeholderTextColor={DARK_THEME.textMuted}
+                  keyboardType="number-pad"
                   value={barcode}
                   onChangeText={(v) => {
                     setBarcode(v);
@@ -196,28 +219,38 @@ export function AddProductModal({
                   haptic="tap"
                   contentStyle={styles.scanBtn}
                   onPress={() => setScannerOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan barcode"
                 >
-                  <Text style={styles.scanBtnText}>Scan</Text>
+                  <MaterialCommunityIcons
+                    name="barcode-scan"
+                    size={22}
+                    color={DARK_THEME.textPrimary}
+                  />
                 </ScalePressable>
               </View>
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Category *</Text>
+              <Text style={styles.label}>Category</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.chipRow}
               >
                 {categoryChoices.map((cat) => {
-                  const active = category === cat;
+                  const active = !customCategoryMode && category === cat;
                   return (
                     <ScalePressable
                       key={cat}
-                      scaleTo={0.94}
+                      scaleTo={0.95}
                       haptic="select"
                       contentStyle={[styles.chip, active && styles.chipActive]}
-                      onPress={() => setCategory(cat)}
+                      onPress={() => {
+                        setCustomCategoryMode(false);
+                        setCategory(cat);
+                        setErrorMessage(null);
+                      }}
                     >
                       <Text
                         style={[
@@ -230,19 +263,49 @@ export function AddProductModal({
                     </ScalePressable>
                   );
                 })}
+                <ScalePressable
+                  scaleTo={0.95}
+                  haptic="select"
+                  contentStyle={[
+                    styles.chip,
+                    customCategoryMode && styles.chipActive,
+                  ]}
+                  onPress={() => {
+                    setCustomCategoryMode(true);
+                    setErrorMessage(null);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      customCategoryMode && styles.chipTextActive,
+                    ]}
+                  >
+                    + Custom
+                  </Text>
+                </ScalePressable>
               </ScrollView>
-              <TextInput
-                style={styles.input}
-                placeholder="Or type a category"
-                placeholderTextColor={DARK_THEME.textMuted}
-                value={category}
-                onChangeText={setCategory}
-              />
+
+              {customCategoryMode ? (
+                <FadeSlideIn offsetY={-4} duration={150}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter custom category"
+                    placeholderTextColor={DARK_THEME.textMuted}
+                    value={customCategoryText}
+                    onChangeText={(v) => {
+                      setCustomCategoryText(v);
+                      setErrorMessage(null);
+                    }}
+                    autoFocus
+                  />
+                </FadeSlideIn>
+              ) : null}
             </View>
 
             <View style={styles.twoCol}>
               <View style={styles.colField}>
-                <Text style={styles.label}>Sell Price (₱) *</Text>
+                <Text style={styles.label}>Sell price (₱)</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="decimal-pad"
@@ -256,7 +319,7 @@ export function AddProductModal({
                 />
               </View>
               <View style={styles.colField}>
-                <Text style={styles.label}>Buy Cost (₱)</Text>
+                <Text style={styles.label}>Buy cost (₱)</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="decimal-pad"
@@ -270,7 +333,7 @@ export function AddProductModal({
 
             <View style={styles.twoCol}>
               <View style={styles.colField}>
-                <Text style={styles.label}>Start Stock</Text>
+                <Text style={styles.label}>Start stock</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="number-pad"
@@ -281,7 +344,7 @@ export function AddProductModal({
                 />
               </View>
               <View style={styles.colField}>
-                <Text style={styles.label}>Low Alert At</Text>
+                <Text style={styles.label}>Low alert at</Text>
                 <TextInput
                   style={styles.input}
                   keyboardType="number-pad"
@@ -338,14 +401,14 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: DARK_THEME.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.borderStrong,
     maxHeight: '90%',
   },
   handle: {
-    width: 38,
+    width: 36,
     height: 4,
     borderRadius: 2,
     backgroundColor: DARK_THEME.handle,
@@ -356,9 +419,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    paddingLeft: 18,
+    paddingRight: 8,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: DARK_THEME.border,
   },
   title: {
@@ -366,18 +430,15 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
-  closeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
+  closeIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  closeText: {
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
-    fontSize: 12,
+  closeIconBtnPressed: {
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
   formBody: {
     padding: 18,
@@ -396,19 +457,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
+    fontSize: 12,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
   },
   input: {
-    borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
-    fontSize: 14,
+    minHeight: 48,
+    fontSize: 15,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
     backgroundColor: DARK_THEME.surfaceSubtle,
@@ -416,46 +474,42 @@ const styles = StyleSheet.create({
   barcodeRow: {
     flexDirection: 'row',
     gap: 8,
+    alignItems: 'center',
   },
   barcodeInput: {
     flex: 1,
   },
   scanBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderRadius: 12,
-    paddingHorizontal: 16,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 46,
-  },
-  scanBtnText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-    fontSize: 13,
   },
   chipRow: {
-    gap: 6,
-    paddingBottom: 4,
+    gap: 7,
+    paddingVertical: 2,
   },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     borderRadius: 999,
     backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
   },
   chipActive: {
-    backgroundColor: DARK_THEME.accentDeep,
-    borderColor: DARK_THEME.accent,
+    backgroundColor: DARK_THEME.accentTranslucent,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DARK_THEME.accentBorder,
   },
   chipText: {
     fontSize: 12,
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   chipTextActive: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
+    color: DARK_THEME.accentBright,
+    fontFamily: FONTS.semiBold,
   },
   errorText: {
     color: DARK_THEME.dangerText,
@@ -478,6 +532,6 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontFamily: FONTS.extraBold,
+    fontFamily: FONTS.bold,
   },
 });

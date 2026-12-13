@@ -88,7 +88,13 @@ export function StockDeltaModal({
       <View style={styles.backdrop}>
         <ShakeView shakeKey={shakeKey} style={styles.card}>
           <Text style={styles.title}>Update Stock</Text>
-          <Text style={styles.productName}>{product.name}</Text>
+          <View style={styles.metaBlock}>
+            <Text style={styles.productName}>{product.name}</Text>
+            <Text style={styles.productMeta}>
+              Low alert at {product.low_stock_threshold}
+              {product.barcode ? ` · Barcode ${product.barcode}` : ''}
+            </Text>
+          </View>
 
           <View style={styles.modeRow}>
             <ScalePressable
@@ -253,10 +259,18 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
+  metaBlock: {
+    gap: 2,
+  },
   productName: {
-    fontSize: 13,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textPrimary,
+  },
+  productMeta: {
+    fontSize: 11.5,
+    fontFamily: FONTS.regular,
+    color: DARK_THEME.textMuted,
   },
   modeRow: {
     flexDirection: 'row',
