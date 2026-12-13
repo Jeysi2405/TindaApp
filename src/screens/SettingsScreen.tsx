@@ -96,19 +96,16 @@ function formatUpdateMessage(result: UpdateCheckResult): string {
   return result.message;
 }
 
-function RowIcon({ name, tone = 'accent' }: { name: IconName; tone?: 'accent' | 'muted' }) {
+function BareRowIcon({
+  name,
+  color = DARK_THEME.textSecondary,
+}: {
+  name: IconName;
+  color?: string;
+}) {
   return (
-    <View
-      style={[
-        styles.iconBadge,
-        tone === 'muted' && styles.iconBadgeMuted,
-      ]}
-    >
-      <MaterialCommunityIcons
-        name={name}
-        size={18}
-        color={tone === 'muted' ? DARK_THEME.textSecondary : DARK_THEME.accentBright}
-      />
+    <View style={styles.iconSlot}>
+      <MaterialCommunityIcons name={name} size={22} color={color} />
     </View>
   );
 }
@@ -461,24 +458,21 @@ export function SettingsScreen({
       {/* LOCK */}
       <View style={styles.section}>
         <Text style={styles.sectionHeader}>LOCK</Text>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <RowIcon name="lock-outline" />
-            <Pressable
-              style={styles.rowTextBlock}
-              onPress={() => {
-                hapticSelect();
-                setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
-              }}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: lockStatus.enabled }}
-              accessibilityLabel="Owner PIN"
-            >
+        <View style={styles.group}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => {
+              hapticSelect();
+              setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: lockStatus.enabled }}
+            accessibilityLabel="Owner PIN"
+          >
+            <BareRowIcon name="lock-outline" />
+            <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Owner PIN</Text>
-              <Text style={styles.rowSubtitle}>
-                {lockStatus.enabled ? 'On for owner tabs' : 'Off'}
-              </Text>
-            </Pressable>
+            </View>
             <Switch
               value={lockStatus.enabled}
               onValueChange={() => {
@@ -497,25 +491,27 @@ export function SettingsScreen({
               ios_backgroundColor={DARK_THEME.borderStrong}
               accessibilityLabel="Owner PIN"
             />
-          </View>
+          </Pressable>
 
           {showBiometricRow ? (
             <>
               <View style={styles.divider} />
-              <View style={styles.row}>
-                <RowIcon name="fingerprint" />
-                <Pressable
-                  style={styles.rowTextBlock}
-                  onPress={() => {
-                    handleToggleBiometrics().catch(() => {});
-                  }}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: lockStatus.biometricEnabled }}
-                  accessibilityLabel={biometrics.label}
-                >
+              <Pressable
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && styles.rowPressed,
+                ]}
+                onPress={() => {
+                  handleToggleBiometrics().catch(() => {});
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: lockStatus.biometricEnabled }}
+                accessibilityLabel={biometrics.label}
+              >
+                <BareRowIcon name="fingerprint" />
+                <View style={styles.rowTextBlock}>
                   <Text style={styles.rowTitle}>{biometrics.label}</Text>
-                  <Text style={styles.rowSubtitle}>Quick unlock</Text>
-                </Pressable>
+                </View>
                 <Switch
                   value={lockStatus.biometricEnabled}
                   onValueChange={() => {
@@ -533,34 +529,37 @@ export function SettingsScreen({
                   ios_backgroundColor={DARK_THEME.borderStrong}
                   accessibilityLabel={biometrics.label}
                 />
-              </View>
+              </Pressable>
             </>
           ) : null}
 
           {lockStatus.enabled && onLockNow ? (
             <>
               <View style={styles.divider} />
-              <ScalePressable
-                scaleTo={0.98}
-                haptic="medium"
-                contentStyle={styles.row}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && styles.rowPressed,
+                ]}
                 onPress={() => {
                   hapticMedium();
                   onLockNow();
                 }}
                 accessibilityRole="button"
               >
-                <RowIcon name="shield-lock-outline" />
+                <BareRowIcon
+                  name="shield-lock-outline"
+                  color={DARK_THEME.accentBright}
+                />
                 <View style={styles.rowTextBlock}>
                   <Text style={styles.accentRowTitle}>Lock Now</Text>
-                  <Text style={styles.rowSubtitle}>Ask for PIN right away</Text>
                 </View>
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}
                   color={DARK_THEME.accentBright}
                 />
-              </ScalePressable>
+              </Pressable>
             </>
           ) : null}
         </View>
@@ -569,20 +568,22 @@ export function SettingsScreen({
       {/* STORE DATA */}
       <View style={styles.section}>
         <Text style={styles.sectionHeader}>STORE DATA</Text>
-        <View style={styles.card}>
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.row}
-            onPress={() => setBackupSheetVisible(true)}
+        <View style={styles.group}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => {
+              hapticSelect();
+              setBackupSheetVisible(true);
+            }}
             accessibilityRole="button"
           >
-            <RowIcon name="content-save-outline" />
+            <BareRowIcon name="content-save-outline" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Save Backup</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
                 {lastBackup
-                  ? `Last: ${formatShortDate(lastBackup.exportedAt)}`
-                  : 'Save a copy to phone'}
+                  ? `Last saved ${formatShortDate(lastBackup.exportedAt)}`
+                  : 'Downloads/TindaApp'}
               </Text>
             </View>
             <MaterialCommunityIcons
@@ -590,24 +591,29 @@ export function SettingsScreen({
               size={20}
               color={DARK_THEME.textMuted}
             />
-          </ScalePressable>
+          </Pressable>
 
           <View style={styles.divider} />
 
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.row}
+          <Pressable
+            style={({ pressed }) => [
+              styles.row,
+              pressed && !refreshingTips && styles.rowPressed,
+            ]}
             disabled={refreshingTips}
             onPress={() => {
+              hapticSelect();
               handleRefreshRestockTips().catch(() => {});
             }}
             accessibilityRole="button"
           >
-            <RowIcon name="refresh" />
+            <BareRowIcon name="refresh" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Update Restock Tips</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
-                Updated: {formatShortDate(workerStatus?.lastCompletedAt)}
+                {workerStatus?.lastCompletedAt
+                  ? `Updated ${formatShortDate(workerStatus.lastCompletedAt)}`
+                  : 'Not updated yet'}
               </Text>
             </View>
             {refreshingTips ? (
@@ -619,33 +625,43 @@ export function SettingsScreen({
                 color={DARK_THEME.textMuted}
               />
             )}
-          </ScalePressable>
+          </Pressable>
         </View>
       </View>
 
       {/* APP */}
       <View style={styles.section}>
         <Text style={styles.sectionHeader}>APP</Text>
-        <View style={styles.card}>
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.row}
+        <View style={styles.group}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.row,
+              pressed && !checkingUpdates && styles.rowPressed,
+            ]}
             disabled={checkingUpdates}
             onPress={() => {
+              hapticSelect();
               handleManualUpdateCheck().catch(() => {});
             }}
             accessibilityRole="button"
           >
-            <RowIcon name="download-circle-outline" />
+            <BareRowIcon name="download-circle-outline" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Check for Updates</Text>
             </View>
             {checkingUpdates ? (
-              <PulsingRadarIcon size={22} />
+              <PulsingRadarIcon size={20} />
             ) : (
-              <Text style={styles.rightValue}>v{APP_VERSION}</Text>
+              <View style={styles.rightAccessory}>
+                <Text style={styles.rightValue}>v{APP_VERSION}</Text>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={20}
+                  color={DARK_THEME.textMuted}
+                />
+              </View>
             )}
-          </ScalePressable>
+          </Pressable>
 
           {showUpdateStatus && lastUpdateCheck ? (
             <FadeSlideIn offsetY={-4} duration={160}>
@@ -675,23 +691,24 @@ export function SettingsScreen({
 
           <View style={styles.divider} />
 
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.row}
-            onPress={() => setAboutVisible(true)}
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => {
+              hapticSelect();
+              setAboutVisible(true);
+            }}
             accessibilityRole="button"
           >
-            <RowIcon name="information-outline" tone="muted" />
+            <BareRowIcon name="information-outline" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>App Info</Text>
-              <Text style={styles.rowSubtitle}>Version and store health</Text>
             </View>
             <MaterialCommunityIcons
               name="chevron-right"
               size={20}
               color={DARK_THEME.textMuted}
             />
-          </ScalePressable>
+          </Pressable>
         </View>
       </View>
 
@@ -722,7 +739,7 @@ export function SettingsScreen({
         <View style={styles.sheetHeader}>
           <View>
             <Text style={styles.sheetTitle}>Save Backup</Text>
-            <Text style={styles.sheetSubtitle}>Saved to Downloads/TindaApp</Text>
+            <Text style={styles.sheetSubtitle}>Downloads/TindaApp</Text>
           </View>
           <ScalePressable
             contentStyle={styles.closeBtn}
@@ -744,18 +761,21 @@ export function SettingsScreen({
         ) : null}
 
         <View style={styles.sheetBody}>
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.sheetRow}
+          <Pressable
+            style={({ pressed }) => [
+              styles.sheetRow,
+              pressed && exportingType === null && styles.rowPressed,
+            ]}
             disabled={exportingType !== null}
             onPress={() => {
+              hapticSelect();
               handleExportFullBackup().catch(() => {});
             }}
           >
-            <RowIcon name="database-export-outline" />
+            <BareRowIcon name="database-export-outline" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.sheetRowTitle}>Full Backup (.db)</Text>
-              <Text style={styles.rowSubtitle}>Saves everything in your store</Text>
+              <Text style={styles.rowSubtitle}>Complete store copy</Text>
             </View>
             {exportingType === 'db' ? (
               <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
@@ -766,22 +786,25 @@ export function SettingsScreen({
                 color={DARK_THEME.textMuted}
               />
             )}
-          </ScalePressable>
+          </Pressable>
 
           <View style={styles.divider} />
 
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.sheetRow}
+          <Pressable
+            style={({ pressed }) => [
+              styles.sheetRow,
+              pressed && exportingType === null && styles.rowPressed,
+            ]}
             disabled={exportingType !== null}
             onPress={() => {
+              hapticSelect();
               handleExportCsvBackup().catch(() => {});
             }}
           >
-            <RowIcon name="file-delimited-outline" />
+            <BareRowIcon name="file-delimited-outline" />
             <View style={styles.rowTextBlock}>
               <Text style={styles.sheetRowTitle}>Spreadsheet (.csv)</Text>
-              <Text style={styles.rowSubtitle}>Open in Excel or Sheets</Text>
+              <Text style={styles.rowSubtitle}>For Excel or Sheets</Text>
             </View>
             {exportingType === 'csv' ? (
               <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
@@ -792,7 +815,7 @@ export function SettingsScreen({
                 color={DARK_THEME.textMuted}
               />
             )}
-          </ScalePressable>
+          </Pressable>
         </View>
       </SpringSheet>
 
@@ -839,11 +862,16 @@ export function SettingsScreen({
           </View>
           <View style={styles.dividerPlain} />
 
-          <ScalePressable
-            scaleTo={0.98}
-            contentStyle={styles.sheetRow}
+          <Pressable
+            style={({ pressed }) => [
+              styles.sheetRow,
+              pressed && !loadingSample && styles.rowPressed,
+            ]}
             disabled={loadingSample}
-            onPress={confirmLoadSampleSales}
+            onPress={() => {
+              hapticSelect();
+              confirmLoadSampleSales();
+            }}
             accessibilityRole="button"
           >
             <Text style={styles.accentActionText}>
@@ -858,7 +886,7 @@ export function SettingsScreen({
                 color={DARK_THEME.accentBright}
               />
             )}
-          </ScalePressable>
+          </Pressable>
         </View>
       </SpringSheet>
     </ScrollView>
@@ -871,49 +899,43 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.background,
   },
   content: {
-    paddingTop: 18,
+    paddingTop: 10,
     paddingHorizontal: 16,
-    paddingBottom: FLOATING_TAB_CLEARANCE + 16,
-    gap: 22,
+    paddingBottom: FLOATING_TAB_CLEARANCE + 20,
+    gap: 20,
   },
   section: {
-    gap: 8,
+    gap: 6,
   },
   sectionHeader: {
-    paddingHorizontal: 4,
+    paddingHorizontal: 14,
     fontSize: 11,
-    fontFamily: FONTS.bold,
-    letterSpacing: 0.9,
+    fontFamily: FONTS.semiBold,
+    letterSpacing: 0.8,
     color: DARK_THEME.textMuted,
   },
-  card: {
+  group: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.border,
     overflow: 'hidden',
   },
   row: {
-    minHeight: 60,
+    minHeight: 56,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  iconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
+  rowPressed: {
+    backgroundColor: DARK_THEME.surfaceElevated,
+  },
+  iconSlot: {
+    width: 24,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconBadgeMuted: {
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderColor: DARK_THEME.borderStrong,
   },
   rowTextBlock: {
     flex: 1,
@@ -922,7 +944,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 15,
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
   },
   accentRowTitle: {
@@ -933,17 +955,22 @@ const styles = StyleSheet.create({
   rowSubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: DARK_THEME.textMuted,
+  },
+  rightAccessory: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   rightValue: {
     fontSize: 13,
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: DARK_THEME.border,
-    marginLeft: 60,
+    marginLeft: 52,
   },
   dividerPlain: {
     height: StyleSheet.hairlineWidth,
@@ -951,9 +978,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   inlineStatusBar: {
-    paddingHorizontal: 16,
+    paddingLeft: 52,
+    paddingRight: 16,
     paddingBottom: 12,
-    paddingTop: 2,
+    paddingTop: 0,
   },
   inlineStatusText: {
     fontSize: 12,
@@ -979,14 +1007,14 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: DARK_THEME.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.borderStrong,
     paddingBottom: 28,
   },
   sheetHandle: {
-    width: 38,
+    width: 36,
     height: 4,
     borderRadius: 2,
     backgroundColor: DARK_THEME.handle,
@@ -1011,16 +1039,16 @@ const styles = StyleSheet.create({
   sheetSubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: DARK_THEME.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 9,
     backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DARK_THEME.borderStrong,
   },
   closeText: {
     fontSize: 12,
@@ -1029,7 +1057,7 @@ const styles = StyleSheet.create({
   },
   lastBackupRow: {
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 9,
     backgroundColor: DARK_THEME.accentTranslucent,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: DARK_THEME.accentBorder,
@@ -1043,21 +1071,21 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   sheetRow: {
-    minHeight: 60,
+    minHeight: 56,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 14,
   },
   sheetRowTitle: {
-    fontSize: 14,
-    fontFamily: FONTS.semiBold,
+    fontSize: 15,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
   },
   infoRow: {
-    minHeight: 50,
+    minHeight: 52,
     paddingHorizontal: 18,
     paddingVertical: 10,
     flexDirection: 'row',
@@ -1066,27 +1094,27 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   infoLabel: {
-    fontSize: 13,
-    fontFamily: FONTS.medium,
+    fontSize: 14,
+    fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
   },
   infoValue: {
-    fontSize: 13,
-    fontFamily: FONTS.bold,
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.textPrimary,
   },
   infoValueOk: {
-    fontSize: 13,
-    fontFamily: FONTS.bold,
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.okText,
   },
   infoValueWarn: {
-    fontSize: 13,
-    fontFamily: FONTS.bold,
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
     color: DARK_THEME.warnText,
   },
   accentActionText: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: FONTS.semiBold,
     color: DARK_THEME.accentBright,
   },

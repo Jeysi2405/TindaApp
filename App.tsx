@@ -243,7 +243,10 @@ function TindaAppShell() {
     <View style={styles.safeArea}>
       <StatusBar style="light" />
       <NavigationBar style="dark" />
-      <HeaderBar sectionTitle={TAB_TITLES[activeTab]} />
+      <HeaderBar
+        sectionTitle={TAB_TITLES[activeTab]}
+        nativeTitleOnly={activeTab === 'settings'}
+      />
 
       <FadeSlideIn key={`${activeTab}-${isLocked ? 'locked' : 'open'}`} style={styles.body} offsetY={6} duration={160}>
         {isLocked ? (

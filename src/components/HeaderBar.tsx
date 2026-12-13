@@ -7,9 +7,22 @@ const LOGO_MARK = require('../../assets/logo-mark.png');
 
 export interface HeaderBarProps {
   sectionTitle?: string;
+  /** When true, renders a clean native left-aligned screen title without brand chrome or pills. */
+  nativeTitleOnly?: boolean;
 }
 
-export function HeaderBar({ sectionTitle }: HeaderBarProps) {
+export function HeaderBar({
+  sectionTitle,
+  nativeTitleOnly = false,
+}: HeaderBarProps) {
+  if (nativeTitleOnly && sectionTitle) {
+    return (
+      <View style={styles.nativeContainer}>
+        <Text style={styles.nativeTitle}>{sectionTitle}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.brandRow}>
@@ -23,24 +36,36 @@ export function HeaderBar({ sectionTitle }: HeaderBarProps) {
       </View>
 
       {sectionTitle ? (
-        <View style={styles.sectionPill}>
-          <Text style={styles.sectionText}>{sectionTitle}</Text>
-        </View>
+        <Text style={styles.sectionLabel}>{sectionTitle}</Text>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  nativeContainer: {
+    backgroundColor: DARK_THEME.background,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    justifyContent: 'center',
+  },
+  nativeTitle: {
+    color: DARK_THEME.textPrimary,
+    fontSize: 24,
+    fontFamily: FONTS.bold,
+    letterSpacing: -0.3,
+  },
   container: {
     backgroundColor: DARK_THEME.surface,
-    minHeight: 58,
+    minHeight: 56,
     paddingHorizontal: 16,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: DARK_THEME.border,
   },
   brandRow: {
@@ -49,9 +74,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logo: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
   },
   title: {
     color: DARK_THEME.textPrimary,
@@ -59,18 +84,9 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extraBold,
     letterSpacing: -0.2,
   },
-  sectionPill: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  sectionText: {
-    color: DARK_THEME.accentBright,
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    letterSpacing: 0.2,
+  sectionLabel: {
+    color: DARK_THEME.textSecondary,
+    fontSize: 13,
+    fontFamily: FONTS.semiBold,
   },
 });
