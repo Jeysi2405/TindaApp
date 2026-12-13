@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { FadeSlideIn, ScalePressable } from '../components';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FadeSlideIn } from '../components';
 import {
   formatPeso,
   getTodaySalesSummary,
@@ -16,6 +16,7 @@ import type {
   StockMovementReason,
   StockMovementWithProduct,
 } from '../types/models';
+import { hapticSelect } from '../utils/haptics';
 
 export interface LedgerScreenProps {
   refreshSignal: number;
@@ -40,6 +41,14 @@ function formatShortTime(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function RowDivider() {
+  return (
+    <View style={styles.dividerWrap}>
+      <View style={styles.divider} />
+    </View>
+  );
 }
 
 export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
@@ -78,87 +87,124 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.summaryRow}>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>TODAY</Text>
-          <Text style={styles.metricValue}>
-            {formatPeso(summary.totalRevenue)}
-          </Text>
-          <Text style={styles.metricSub}>
-            {summary.salesCount} {summary.salesCount === 1 ? 'sale' : 'sales'} ·{' '}
-            {summary.totalUnitsSold} items
-          </Text>
-        </View>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>PROFIT</Text>
-          <Text style={[styles.metricValue, styles.profitValue]}>
-            {formatPeso(summary.estimatedProfit)}
-          </Text>
-          <Text style={styles.metricSub}>Today&apos;s estimate</Text>
-        </View>
-      </View>
-
-      <View style={styles.segmentRow}>
-        {(
-          [
-            { key: 'sales', label: `Sales (${sales.length})` },
-            { key: 'movements', label: `Stock Log (${movements.length})` },
-          ] as const
-        ).map((tab) => {
-          const active = section === tab.key;
-          return (
-            <ScalePressable
-              key={tab.key}
-              scaleTo={0.96}
-              haptic="select"
-              style={styles.flexOne}
-              contentStyle={[
-                styles.segmentBtn,
-                active && styles.segmentBtnActive,
-              ]}
-              onPress={() => setSection(tab.key)}
+      <View style={styles.topSection}>
+        {/* Unified horizontal summary bar (Gestalt) */}
+        <View style={styles.summaryStrip}>
+          <View style={[styles.summarySegment, styles.summarySegmentWide]}>
+            <Text style={styles.summaryLabel}>TODAY</Text>
+            <Text
+              style={styles.summaryValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
-              <Text
-                style={[styles.segmentText, active && styles.segmentTextActive]}
+              {formatPeso(summary.totalRevenue)}
+            </Text>
+            <Text style={styles.summarySub} numberOfLines={1}>
+              {summary.salesCount} {summary.salesCount === 1 ? 'sale' : 'sales'}{' '}
+              · {summary.totalUnitsSold} items
+            </Text>
+          </View>
+
+          <View style={styles.summaryDivider} />
+
+          <View style={styles.summarySegment}>
+            <Text style={styles.summaryLabel}>PROFIT</Text>
+            <Text
+              style={[styles.summaryValue, styles.profitValue]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatPeso(summary.estimatedProfit)}
+            </Text>
+            <Text style={styles.summarySub} numberOfLines={1}>
+              Today&apos;s est.
+            </Text>
+          </View>
+        </View>
+
+        {/* Unified 2-option segmented tab bar (Jakob's Law) */}
+        <View style={styles.segmentedTrack}>
+          {(
+            [
+              { key: 'sales', label: `Sales (${sales.length})` },
+              { key: 'movements', label: `Stock Log (${movements.length})` },
+            ] as const
+          ).map((tab) => {
+            const active = section === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                onPress={() => {
+                  if (!active) {
+                    hapticSelect();
+                    setSection(tab.key);
+                  }
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                {tab.label}
-              </Text>
-            </ScalePressable>
-          );
-        })}
+                <Text
+                  style={[
+                    styles.segmentText,
+                    active && styles.segmentTextActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      <FadeSlideIn key={section} style={styles.flexOne} offsetY={6} duration={160}>
+      <FadeSlideIn
+        key={section}
+        style={styles.flexOne}
+        offsetY={5}
+        duration={150}
+      >
         {section === 'sales' ? (
           <FlatList
             data={sales}
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <View style={styles.card}>
-                <View style={styles.cardRow}>
-                  <Text style={styles.cardTitle}>
-                    {formatPeso(item.total_amount)}
-                  </Text>
-                  <Text style={styles.timestamp}>
-                    {formatShortTime(item.created_at)}
-                  </Text>
-                </View>
-                <Text style={styles.subText}>
-                  Cash {formatPeso(item.cash_received)} · Change{' '}
-                  {formatPeso(item.change_amount)}
-                </Text>
-                <View style={styles.itemsList}>
-                  {item.items.map((line) => (
-                    <Text key={line.id} style={styles.lineText}>
-                      {line.quantity}× {line.product_name} ·{' '}
-                      {formatPeso(line.price_at_sale)}
+            ItemSeparatorComponent={RowDivider}
+            renderItem={({ item, index }) => {
+              const isFirst = index === 0;
+              const isLast = index === sales.length - 1;
+              return (
+                <View
+                  style={[
+                    styles.groupRow,
+                    isFirst && styles.groupRowFirst,
+                    isLast && styles.groupRowLast,
+                  ]}
+                >
+                  <View style={styles.saleHeaderRow}>
+                    <Text style={styles.saleTotal}>
+                      {formatPeso(item.total_amount)}
                     </Text>
-                  ))}
+                    <Text style={styles.metaText}>
+                      {formatShortTime(item.created_at)}
+                    </Text>
+                  </View>
+                  <Text style={styles.metaText}>
+                    Cash {formatPeso(item.cash_received)} · Change{' '}
+                    {formatPeso(item.change_amount)}
+                  </Text>
+                  <View style={styles.itemsList}>
+                    {item.items.map((line) => (
+                      <Text key={line.id} style={styles.lineText}>
+                        {line.quantity}× {line.product_name} ·{' '}
+                        {formatPeso(line.price_at_sale)}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            )}
+              );
+            }}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyText}>No sales yet.</Text>
@@ -171,44 +217,42 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => {
+            ItemSeparatorComponent={RowDivider}
+            renderItem={({ item, index }) => {
               const positive = item.delta_quantity > 0;
+              const isFirst = index === 0;
+              const isLast = index === movements.length - 1;
               return (
-                <View style={styles.card}>
-                  <View style={styles.cardRow}>
-                    <Text style={styles.cardTitle} numberOfLines={1}>
+                <View
+                  style={[
+                    styles.groupRow,
+                    styles.movementRow,
+                    isFirst && styles.groupRowFirst,
+                    isLast && styles.groupRowLast,
+                  ]}
+                >
+                  <View style={styles.movementInfo}>
+                    <Text style={styles.movementName}>
                       {item.product_name}
                     </Text>
-                    <View
-                      style={[
-                        styles.deltaBadge,
-                        positive
-                          ? styles.deltaBadgePositive
-                          : styles.deltaBadgeNegative,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.deltaText,
-                          positive
-                            ? styles.deltaTextPositive
-                            : styles.deltaTextNegative,
-                        ]}
-                      >
-                        {positive
-                          ? `+${item.delta_quantity}`
-                          : `${item.delta_quantity}`}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.cardRow}>
-                    <Text style={styles.reasonTag}>
-                      {REASON_LABELS[item.reason]}
-                    </Text>
-                    <Text style={styles.timestamp}>
+                    <Text style={styles.metaText}>
+                      {REASON_LABELS[item.reason]} ·{' '}
                       {formatShortTime(item.created_at)}
                     </Text>
                   </View>
+
+                  <Text
+                    style={[
+                      styles.deltaText,
+                      positive
+                        ? styles.deltaTextPositive
+                        : styles.deltaTextNegative,
+                    ]}
+                  >
+                    {positive
+                      ? `+${item.delta_quantity}`
+                      : `${item.delta_quantity}`}
+                  </Text>
                 </View>
               );
             }}
@@ -232,148 +276,165 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
   },
-  summaryRow: {
-    flexDirection: 'row',
-    padding: 12,
+  topSection: {
+    backgroundColor: DARK_THEME.background,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 10,
   },
-  metricCard: {
-    flex: 1,
+  summaryStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 14,
-    padding: 13,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.border,
-    gap: 3,
+    overflow: 'hidden',
   },
-  metricLabel: {
+  summarySegment: {
+    flex: 1,
+    minHeight: 68,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  summarySegmentWide: {
+    flex: 1.2,
+  },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 36,
+    backgroundColor: DARK_THEME.borderStrong,
+  },
+  summaryLabel: {
     fontSize: 10,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textMuted,
     letterSpacing: 0.6,
   },
-  metricValue: {
-    fontSize: 19,
+  summaryValue: {
+    fontSize: 18,
     fontFamily: FONTS.extraBold,
     color: DARK_THEME.textPrimary,
   },
   profitValue: {
     color: DARK_THEME.okText,
   },
-  metricSub: {
+  summarySub: {
     fontSize: 11,
+    fontFamily: FONTS.regular,
+    color: DARK_THEME.textMuted,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    backgroundColor: DARK_THEME.surface,
+    borderRadius: 10,
+    padding: 3,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: DARK_THEME.surfaceElevated,
+  },
+  segmentText: {
+    fontSize: 12.5,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textMuted,
   },
-  segmentRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  segmentBtn: {
-    minHeight: 40,
-    borderRadius: 10,
-    backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: DARK_THEME.accentDeep,
-    borderColor: DARK_THEME.accent,
-  },
-  segmentText: {
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-  },
   segmentTextActive: {
-    color: '#FFFFFF',
+    color: DARK_THEME.textPrimary,
     fontFamily: FONTS.bold,
   },
   listContent: {
-    padding: 12,
-    gap: 9,
-    paddingBottom: FLOATING_TAB_CLEARANCE,
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
-  card: {
+  groupRow: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 14,
-    padding: 13,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 4,
   },
-  cardRow: {
+  groupRowFirst: {
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+  },
+  groupRowLast: {
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+  },
+  dividerWrap: {
+    backgroundColor: DARK_THEME.surface,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: DARK_THEME.border,
+    marginLeft: 14,
+  },
+  saleHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 8,
   },
-  cardTitle: {
-    flex: 1,
-    fontSize: 14,
+  saleTotal: {
+    fontSize: 15,
     fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
   },
-  timestamp: {
-    fontSize: 11,
+  metaText: {
+    fontSize: 11.5,
     fontFamily: FONTS.regular,
     color: DARK_THEME.textMuted,
   },
-  subText: {
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
-  },
   itemsList: {
-    gap: 3,
-    paddingTop: 7,
-    borderTopWidth: 1,
-    borderTopColor: DARK_THEME.border,
+    gap: 2,
+    marginTop: 4,
   },
   lineText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
+    lineHeight: 18,
   },
-  deltaBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-    borderWidth: 1,
+  movementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 58,
   },
-  deltaBadgePositive: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
+  movementInfo: {
+    flex: 1,
+    gap: 3,
   },
-  deltaBadgeNegative: {
-    backgroundColor: DARK_THEME.dangerBg,
-    borderColor: DARK_THEME.dangerBorder,
+  movementName: {
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textPrimary,
+    lineHeight: 19,
   },
   deltaText: {
-    fontSize: 12,
+    fontSize: 16,
     fontFamily: FONTS.extraBold,
+    textAlign: 'right',
+    minWidth: 42,
   },
   deltaTextPositive: {
     color: DARK_THEME.okText,
   },
   deltaTextNegative: {
     color: DARK_THEME.dangerText,
-  },
-  reasonTag: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
   },
   emptyBox: {
     paddingVertical: 48,

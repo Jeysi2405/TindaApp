@@ -248,13 +248,7 @@ function TindaAppShell() {
       <StatusBar style="light" />
       <NavigationBar style="dark" />
       <HeaderBar
-        sectionTitle={
-          activeTab === 'pos' ||
-          activeTab === 'inventory' ||
-          activeTab === 'restock'
-            ? undefined
-            : TAB_TITLES[activeTab]
-        }
+        sectionTitle={activeTab === 'settings' ? TAB_TITLES.settings : undefined}
         nativeTitleOnly={activeTab === 'settings'}
         rightAction={
           activeTab === 'restock' && !isLocked ? (
