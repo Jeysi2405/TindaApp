@@ -1,20 +1,329 @@
+import {
+  SQLiteProvider,
+  useSQLiteContext,
+  type SQLiteDatabase,
+} from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  HeaderBar,
+  OwnerLockGate,
+  TabBar,
+  type AppTab,
+} from './src/components';
+import { DATABASE_NAME, initializeDatabase } from './src/db';
+import {
+  InventoryScreen,
+  LedgerScreen,
+  PosScreen,
+  RestockScreen,
+  SettingsScreen,
+} from './src/screens';
+import {
+  getOwnerLockStatus,
+  getPendingOutboxCount,
+  getTodaySalesSummary,
+  listCachedRestockSuggestions,
+  listProducts,
+  refreshDemandForecasts,
+  verifyOwnerPin,
+  type DailySalesSummary,
+  type OwnerLockStatus,
+} from './src/services';
+import {
+  getBiometricCapabilityAsync,
+  promptBiometricUnlockAsync,
+  type BiometricCapability,
+} from './src/services/biometricsBridge';
+import {
+  androidLiteRtBackend,
+  scheduleBackgroundForecastAsync,
+  triggerImmediateBackgroundForecastAsync,
+} from './src/services/nativeLiteRtBridge';
 
-export default function App() {
+async function handleInitDatabase(db: SQLiteDatabase): Promise<void> {
+  await initializeDatabase(db);
+}
+
+const TOP_INSET =
+  Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 44;
+
+const EMPTY_SUMMARY: DailySalesSummary = {
+  salesCount: 0,
+  totalRevenue: 0,
+  estimatedProfit: 0,
+  totalUnitsSold: 0,
+};
+
+const PROTECTED_TABS: ReadonlySet<AppTab> = new Set([
+  'restock',
+  'ledger',
+  'settings',
+]);
+
+const TAB_TITLES: Record<AppTab, string> = {
+  pos: 'POS',
+  inventory: 'Inventory',
+  restock: 'Restock Analytics',
+  ledger: 'Sales & Ledger Analytics',
+  settings: 'Owner Settings',
+};
+
+function TindaAppShell() {
+  const db = useSQLiteContext();
+  const [activeTab, setActiveTab] = useState<AppTab>('pos');
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const [lockRefreshSignal, setLockRefreshSignal] = useState(0);
+  const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
+  const [lowStockCount, setLowStockCount] = useState(0);
+  const [restockAlertCount, setRestockAlertCount] = useState(0);
+  const [todaySummary, setTodaySummary] =
+    useState<DailySalesSummary>(EMPTY_SUMMARY);
+  const [inventoryFilterKey, setInventoryFilterKey] = useState(0);
+  const [openInventoryLowStock, setOpenInventoryLowStock] = useState(false);
+
+  const [ownerLock, setOwnerLock] = useState<OwnerLockStatus>({
+    enabled: false,
+    biometricEnabled: false,
+    pinLength: 4,
+    updatedAt: null,
+  });
+  const [biometrics, setBiometrics] = useState<BiometricCapability>({
+    hasHardware: false,
+    isEnrolled: false,
+    available: false,
+    label: 'Biometrics',
+  });
+  const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
+
+  // Schedule offline periodic Android WorkManager forecast refresh once on launch
+  useEffect(() => {
+    scheduleBackgroundForecastAsync(6).catch(() => {});
+  }, []);
+
+  // Re-lock Owner Analytics & Settings automatically when app goes to background
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        setOwnerSessionUnlocked(false);
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getOwnerLockStatus(db), getBiometricCapabilityAsync()])
+      .then(([status, bio]) => {
+        if (!cancelled) {
+          setOwnerLock(status);
+          setBiometrics(bio);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load owner lock status:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, lockRefreshSignal]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [outboxCount, lowStockItems, summary, cachedForecasts] =
+        await Promise.all([
+          getPendingOutboxCount(db),
+          listProducts(db, { lowStockOnly: true }),
+          getTodaySalesSummary(db),
+          listCachedRestockSuggestions(db),
+        ]);
+
+      let forecasts = cachedForecasts;
+      if (forecasts.length === 0) {
+        const fresh = await refreshDemandForecasts(db, {
+          backend: androidLiteRtBackend,
+        });
+        forecasts = fresh.suggestions;
+      }
+
+      if (!cancelled) {
+        setPendingOutboxCount(outboxCount);
+        setLowStockCount(lowStockItems.length);
+        setTodaySummary(summary);
+        setRestockAlertCount(
+          forecasts.filter((f) => f.recommended_restock_qty > 0).length
+        );
+      }
+    })().catch((err) => {
+      console.error('Failed to refresh dashboard metrics:', err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, refreshSignal]);
+
+  const handleDataMutated = useCallback(() => {
+    setRefreshSignal((prev) => prev + 1);
+    triggerImmediateBackgroundForecastAsync().catch(() => {});
+  }, []);
+
+  const handleLockConfigChanged = useCallback(() => {
+    setLockRefreshSignal((prev) => prev + 1);
+    setOwnerSessionUnlocked(true);
+  }, []);
+
+  const handleLockNow = useCallback(() => {
+    setOwnerSessionUnlocked(false);
+  }, []);
+
+  const handleVerifyPin = useCallback(
+    (pin: string) => verifyOwnerPin(db, pin),
+    [db]
+  );
+
+  const handleBiometricUnlock = useCallback(
+    () => promptBiometricUnlockAsync(`Unlock ${TAB_TITLES[activeTab]}`),
+    [activeTab]
+  );
+
+  const handleSelectTab = useCallback((tab: AppTab) => {
+    if (tab === 'inventory') {
+      setOpenInventoryLowStock(false);
+    }
+    setActiveTab(tab);
+  }, []);
+
+  const handleJumpToLowStock = useCallback(() => {
+    setOpenInventoryLowStock(true);
+    setInventoryFilterKey((k) => k + 1);
+    setActiveTab('inventory');
+  }, []);
+
+  const handleJumpToLedger = useCallback(() => {
+    setActiveTab('ledger');
+  }, []);
+
+  const isLocked =
+    ownerLock.enabled &&
+    !ownerSessionUnlocked &&
+    PROTECTED_TABS.has(activeTab);
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
+      <HeaderBar pendingOutboxCount={pendingOutboxCount} />
+
+      <View style={styles.body}>
+        {isLocked ? (
+          <OwnerLockGate
+            screenLabel={TAB_TITLES[activeTab]}
+            pinLength={ownerLock.pinLength}
+            biometricAvailable={
+              ownerLock.biometricEnabled && biometrics.available
+            }
+            biometricLabel={biometrics.label}
+            onVerifyPin={handleVerifyPin}
+            onBiometricUnlock={handleBiometricUnlock}
+            onUnlocked={() => setOwnerSessionUnlocked(true)}
+          />
+        ) : activeTab === 'pos' ? (
+          <PosScreen
+            refreshSignal={refreshSignal}
+            todaySummary={todaySummary}
+            lowStockCount={lowStockCount}
+            onDataMutated={handleDataMutated}
+            onPressLowStock={handleJumpToLowStock}
+            onPressSalesSummary={handleJumpToLedger}
+          />
+        ) : activeTab === 'inventory' ? (
+          <InventoryScreen
+            key={`inv-${inventoryFilterKey}`}
+            refreshSignal={refreshSignal}
+            initialLowStockOnly={openInventoryLowStock}
+            onDataMutated={handleDataMutated}
+          />
+        ) : activeTab === 'restock' ? (
+          <RestockScreen
+            refreshSignal={refreshSignal}
+            onDataMutated={handleDataMutated}
+          />
+        ) : activeTab === 'ledger' ? (
+          <LedgerScreen refreshSignal={refreshSignal} />
+        ) : (
+          <SettingsScreen
+            refreshSignal={refreshSignal}
+            onDataMutated={handleDataMutated}
+            onLockConfigChanged={handleLockConfigChanged}
+            onLockNow={handleLockNow}
+          />
+        )}
+      </View>
+
+      <TabBar
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        lowStockCount={lowStockCount}
+        restockAlertCount={restockAlertCount}
+      />
     </View>
   );
 }
 
+function LoadingFallback() {
+  return (
+    <View style={styles.loadingContainer}>
+      <ActivityIndicator size="large" color="#0F766E" />
+      <Text style={styles.loadingText}>Opening local TindaApp SQLite DB…</Text>
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <SQLiteProvider
+        databaseName={DATABASE_NAME}
+        onInit={handleInitDatabase}
+        useSuspense
+      >
+        <TindaAppShell />
+      </SQLiteProvider>
+    </Suspense>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#0F766E',
+    paddingTop: TOP_INSET,
+  },
+  body: {
+    flex: 1,
+    backgroundColor: '#F5F6F8',
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#F5F6F8',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F766E',
   },
 });

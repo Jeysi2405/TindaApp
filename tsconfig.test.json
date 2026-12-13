@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".expo/test-dist",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/types/**/*.ts",
+    "src/db/client.ts",
+    "src/db/schema.ts",
+    "src/db/migrations.ts",
+    "src/db/seed.ts",
+    "src/services/**/*.ts"
+  ],
+  "exclude": [
+    "src/services/nativeLiteRtBridge.ts",
+    "src/services/biometricsBridge.ts"
+  ]
+}
