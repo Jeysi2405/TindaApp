@@ -1,17 +1,18 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { AnimatedPop, FadeSlideIn, ScalePressable } from '../components';
 import {
-  DAY_OF_WEEK_LABELS,
+  applyStockDelta,
   formatPeso,
   listCachedRestockSuggestions,
   markSuggestionAsRestocked,
@@ -25,22 +26,36 @@ import {
 import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 import type { RestockSuggestion, RestockUrgency } from '../types/models';
-import { hapticError, hapticSuccess } from '../utils/haptics';
+import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 
 export interface RestockScreenProps {
   refreshSignal: number;
+  manualRefreshNonce?: number;
+  onRefreshingChange?: (refreshing: boolean) => void;
   onDataMutated: () => void;
 }
 
+interface ToastState {
+  id: number;
+  text: string;
+  undo?: {
+    productId: string;
+    productName: string;
+    quantity: number;
+  };
+}
+
 const URGENCY_LABELS: Record<RestockUrgency, string> = {
-  CRITICAL: 'BUY NOW',
-  HIGH: 'LOW',
-  MEDIUM: 'SOON',
+  CRITICAL: 'Buy Now',
+  HIGH: 'Low',
+  MEDIUM: 'Soon',
   OK: 'OK',
 };
 
 export function RestockScreen({
   refreshSignal,
+  manualRefreshNonce = 0,
+  onRefreshingChange,
   onDataMutated,
 }: RestockScreenProps) {
   const db = useSQLiteContext();
@@ -48,7 +63,32 @@ export function RestockScreen({
   const [showAll, setShowAll] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [restockingId, setRestockingId] = useState<string | null>(null);
-  const [banner, setBanner] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHandledNonceRef = useRef(manualRefreshNonce);
+
+  const showToast = useCallback(
+    (text: string, undo?: ToastState['undo'], durationMs = 4200) => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: Date.now(), text, undo });
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +134,7 @@ export function RestockScreen({
 
   const handleRefresh = useCallback(async () => {
     setRecalculating(true);
+    onRefreshingChange?.(true);
     try {
       const fresh = await refreshDemandForecasts(db, {
         backend: androidLiteRtBackend,
@@ -101,7 +142,7 @@ export function RestockScreen({
       setSuggestions(fresh.suggestions);
       triggerImmediateBackgroundForecastAsync().catch(() => {});
       hapticSuccess();
-      setBanner('Restock list updated.');
+      showToast('Restock list updated', undefined, 2800);
     } catch (err) {
       hapticError();
       Alert.alert(
@@ -110,8 +151,17 @@ export function RestockScreen({
       );
     } finally {
       setRecalculating(false);
+      onRefreshingChange?.(false);
     }
-  }, [db]);
+  }, [db, onRefreshingChange, showToast]);
+
+  // Trigger refresh when the top-right header refresh icon is tapped
+  useEffect(() => {
+    if (manualRefreshNonce !== lastHandledNonceRef.current) {
+      lastHandledNonceRef.current = manualRefreshNonce;
+      handleRefresh().catch(() => {});
+    }
+  }, [handleRefresh, manualRefreshNonce]);
 
   const handleMarkAsRestocked = useCallback(
     async (item: RestockSuggestion) => {
@@ -127,8 +177,13 @@ export function RestockScreen({
         setSuggestions(updatedList);
         onDataMutated();
         hapticSuccess();
-        setBanner(
-          `Added +${item.recommended_restock_qty} ${item.product_name} · Now ${res.updatedStock} left`
+        showToast(
+          `Added +${item.recommended_restock_qty} ${item.product_name} (${res.updatedStock} left)`,
+          {
+            productId: item.product_id,
+            productName: item.product_name,
+            quantity: item.recommended_restock_qty,
+          }
         );
       } catch (err) {
         hapticError();
@@ -140,96 +195,109 @@ export function RestockScreen({
         setRestockingId(null);
       }
     },
-    [db, onDataMutated]
+    [db, onDataMutated, showToast]
   );
+
+  const handleUndoRestock = useCallback(async () => {
+    if (!toast?.undo || undoing) return;
+    const { productId, productName, quantity } = toast.undo;
+    setUndoing(true);
+    try {
+      await applyStockDelta(db, {
+        productId,
+        deltaQuantity: -quantity,
+        reason: 'ADJUSTMENT',
+      });
+      const fresh = await refreshDemandForecasts(db, {
+        backend: androidLiteRtBackend,
+      });
+      setSuggestions(fresh.suggestions);
+      onDataMutated();
+      hapticSelect();
+      showToast(`Undid +${quantity} ${productName}`, undefined, 2500);
+    } catch (err) {
+      hapticError();
+      Alert.alert(
+        'Could Not Undo',
+        err instanceof Error ? err.message : 'Try again.'
+      );
+    } finally {
+      setUndoing(false);
+    }
+  }, [db, onDataMutated, showToast, toast, undoing]);
 
   return (
     <View style={styles.container}>
-      <View style={styles.summaryPanel}>
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>NEED STOCK</Text>
-            <AnimatedPop triggerKey={stats.itemsNeedingRestock} peakScale={1.12}>
-              <Text style={styles.kpiValue}>
+      <View style={styles.topSection}>
+        {/* Unified horizontal summary bar (Gestalt) */}
+        <View style={styles.summaryStrip}>
+          <View style={styles.summarySegment}>
+            <Text style={styles.summaryLabel}>NEED STOCK</Text>
+            <AnimatedPop
+              triggerKey={stats.itemsNeedingRestock}
+              peakScale={1.1}
+            >
+              <Text style={styles.summaryValue}>
                 {stats.itemsNeedingRestock}{' '}
                 {stats.itemsNeedingRestock === 1 ? 'item' : 'items'}
               </Text>
             </AnimatedPop>
           </View>
-          <View style={[styles.kpiCard, styles.kpiCostCard]}>
-            <Text style={styles.kpiLabel}>BUY COST</Text>
-            <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.08}>
-              <Text style={styles.kpiCostValue}>
+
+          <View style={styles.summaryDivider} />
+
+          <View style={[styles.summarySegment, styles.summarySegmentWide]}>
+            <Text style={styles.summaryLabel}>BUY COST</Text>
+            <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.06}>
+              <Text
+                style={styles.summaryCostValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {formatPeso(stats.totalRestockCost)}
               </Text>
             </AnimatedPop>
           </View>
         </View>
 
-        <View style={styles.filterRow}>
-          <ScalePressable
-            scaleTo={0.96}
-            haptic="select"
-            style={styles.flexOne}
-            contentStyle={[
-              styles.filterChip,
-              !showAll && styles.filterChipActive,
-            ]}
-            onPress={() => setShowAll(false)}
+        {/* Clean 2-option segmented control (Jakob's Law) */}
+        <View style={styles.segmentedTrack}>
+          <Pressable
+            style={[styles.segmentBtn, !showAll && styles.segmentBtnActive]}
+            onPress={() => {
+              if (showAll) {
+                hapticSelect();
+                setShowAll(false);
+              }
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: !showAll }}
           >
             <Text
-              style={[
-                styles.filterChipText,
-                !showAll && styles.filterChipTextActive,
-              ]}
+              style={[styles.segmentText, !showAll && styles.segmentTextActive]}
             >
               To Buy ({stats.itemsNeedingRestock})
             </Text>
-          </ScalePressable>
-          <ScalePressable
-            scaleTo={0.96}
-            haptic="select"
-            style={styles.flexOne}
-            contentStyle={[
-              styles.filterChip,
-              showAll && styles.filterChipActive,
-            ]}
-            onPress={() => setShowAll(true)}
+          </Pressable>
+
+          <Pressable
+            style={[styles.segmentBtn, showAll && styles.segmentBtnActive]}
+            onPress={() => {
+              if (!showAll) {
+                hapticSelect();
+                setShowAll(true);
+              }
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: showAll }}
           >
             <Text
-              style={[
-                styles.filterChipText,
-                showAll && styles.filterChipTextActive,
-              ]}
+              style={[styles.segmentText, showAll && styles.segmentTextActive]}
             >
               All Items ({suggestions.length})
             </Text>
-          </ScalePressable>
-          <ScalePressable
-            scaleTo={0.94}
-            haptic="tap"
-            contentStyle={styles.refreshBtn}
-            disabled={recalculating}
-            onPress={() => {
-              handleRefresh().catch(() => {});
-            }}
-          >
-            {recalculating ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
-            ) : (
-              <Text style={styles.refreshBtnText}>Refresh</Text>
-            )}
-          </ScalePressable>
+          </Pressable>
         </View>
-
-        {banner ? (
-          <FadeSlideIn offsetY={-6} duration={160}>
-            <Pressable style={styles.banner} onPress={() => setBanner(null)}>
-              <Text style={styles.bannerText}>{banner}</Text>
-              <Text style={styles.bannerOk}>OK</Text>
-            </Pressable>
-          </FadeSlideIn>
-        ) : null}
       </View>
 
       <FlatList
@@ -237,37 +305,45 @@ export function RestockScreen({
         keyExtractor={(item) => item.product_id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={recalculating}
+            onRefresh={() => {
+              handleRefresh().catch(() => {});
+            }}
+            tintColor={DARK_THEME.accentBright}
+            colors={[DARK_THEME.accent]}
+            progressBackgroundColor={DARK_THEME.surface}
+          />
+        }
         renderItem={({ item }) => {
           const isRestocking = restockingId === item.product_id;
-          const peakLabel =
-            item.peak_day_of_week !== null
-              ? DAY_OF_WEEK_LABELS[item.peak_day_of_week]
-              : null;
+          const roundedNeed = Math.round(item.predicted_7d_demand);
+          const roundedDaily = Math.round(item.avg_daily_7d);
 
           return (
-            <View
-              style={[
-                styles.card,
-                item.urgency === 'CRITICAL' && styles.cardCritical,
-                item.urgency === 'HIGH' && styles.cardHigh,
-              ]}
-            >
-              <View style={styles.cardTopRow}>
-                <View
-                  style={[
-                    styles.urgencyPill,
-                    item.urgency === 'CRITICAL'
-                      ? styles.urgencyCritical
-                      : item.urgency === 'HIGH'
-                        ? styles.urgencyHigh
-                        : item.urgency === 'MEDIUM'
-                          ? styles.urgencyMedium
-                          : styles.urgencyOk,
-                  ]}
-                >
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.productName} numberOfLines={2}>
+                  {item.product_name}
+                </Text>
+
+                <View style={styles.urgencyInline}>
+                  <View
+                    style={[
+                      styles.urgencyDot,
+                      item.urgency === 'CRITICAL'
+                        ? styles.dotCritical
+                        : item.urgency === 'HIGH'
+                          ? styles.dotHigh
+                          : item.urgency === 'MEDIUM'
+                            ? styles.dotMedium
+                            : styles.dotOk,
+                    ]}
+                  />
                   <Text
                     style={[
-                      styles.urgencyText,
+                      styles.urgencyLabel,
                       item.urgency === 'CRITICAL'
                         ? styles.urgencyTextCritical
                         : item.urgency === 'HIGH'
@@ -280,80 +356,47 @@ export function RestockScreen({
                     {URGENCY_LABELS[item.urgency]}
                   </Text>
                 </View>
-
-                <Text style={styles.velocityMeta}>
-                  ~{item.avg_daily_7d}/day
-                  {peakLabel ? ` · Busy ${peakLabel}` : ''}
-                </Text>
               </View>
 
-              <Text style={styles.productName}>{item.product_name}</Text>
-
-              <View style={styles.metricsGrid}>
-                <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Left</Text>
-                  <Text style={styles.metricValue}>
-                    {item.current_stock} pcs
-                  </Text>
-                  <Text style={styles.metricHint}>
-                    {item.days_of_stock_left !== null
-                      ? `~${item.days_of_stock_left} days left`
-                      : `Low at ${item.low_stock_threshold}`}
-                  </Text>
-                </View>
-
-                <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>7-Day Need</Text>
-                  <Text style={styles.metricValue}>
-                    {item.predicted_7d_demand.toFixed(1)} pcs
-                  </Text>
-                  <Text style={styles.metricHint}>Next 7 days</Text>
-                </View>
-
-                <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Buy</Text>
-                  <Text style={[styles.metricValue, styles.recQtyValue]}>
-                    +{item.recommended_restock_qty} pcs
-                  </Text>
-                  <Text style={styles.metricHint}>Extra included</Text>
-                </View>
-
-                <View style={styles.metricCell}>
-                  <Text style={styles.metricLabel}>Cost</Text>
-                  <Text style={[styles.metricValue, styles.costValue]}>
-                    {formatPeso(item.estimated_restock_cost)}
-                  </Text>
-                  <Text style={styles.metricHint}>
-                    {formatPeso(item.cost_price)} each
-                  </Text>
-                </View>
-              </View>
+              <Text style={styles.metricsLine}>
+                {item.current_stock} left · Need {roundedNeed} · ~{roundedDaily}
+                /day
+              </Text>
 
               {item.recommended_restock_qty > 0 ? (
-                <ScalePressable
-                  scaleTo={0.97}
-                  haptic="medium"
-                  contentStyle={[
-                    styles.restockBtn,
-                    isRestocking && styles.restockBtnDisabled,
-                  ]}
-                  disabled={isRestocking}
-                  onPress={() => {
-                    handleMarkAsRestocked(item).catch(() => {});
-                  }}
-                >
-                  <Text style={styles.restockBtnText}>
-                    {isRestocking
-                      ? 'Saving...'
-                      : `Add +${item.recommended_restock_qty} Stock · ${formatPeso(item.estimated_restock_cost)}`}
-                  </Text>
-                </ScalePressable>
-              ) : (
-                <View style={styles.stockedNote}>
-                  <Text style={styles.stockedNoteText}>
-                    Enough stock for 7 days.
-                  </Text>
+                <View style={styles.actionRow}>
+                  <View style={styles.buyInfo}>
+                    <Text style={styles.buyQty}>
+                      +{item.recommended_restock_qty} pcs
+                    </Text>
+                    <Text style={styles.buyCost}>
+                      · {formatPeso(item.estimated_restock_cost)}
+                    </Text>
+                  </View>
+
+                  <ScalePressable
+                    scaleTo={0.96}
+                    haptic="medium"
+                    contentStyle={[
+                      styles.addStockBtn,
+                      isRestocking && styles.addStockBtnDisabled,
+                    ]}
+                    disabled={isRestocking}
+                    onPress={() => {
+                      handleMarkAsRestocked(item).catch(() => {});
+                    }}
+                  >
+                    {isRestocking ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.addStockBtnText}>Add Stock</Text>
+                    )}
+                  </ScalePressable>
                 </View>
+              ) : (
+                <Text style={styles.stockedNote}>
+                  Enough stock for 7 days
+                </Text>
               )}
             </View>
           );
@@ -367,6 +410,38 @@ export function RestockScreen({
           </View>
         }
       />
+
+      {/* Non-shifting floating bottom snackbar/toast */}
+      {toast ? (
+        <FadeSlideIn
+          key={toast.id}
+          offsetY={16}
+          duration={180}
+          style={styles.toastWrap}
+        >
+          <View style={styles.toast}>
+            <Text style={styles.toastText} numberOfLines={2}>
+              {toast.text}
+            </Text>
+            {toast.undo ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.undoBtn,
+                  pressed && styles.undoBtnPressed,
+                ]}
+                disabled={undoing}
+                onPress={() => {
+                  handleUndoRestock().catch(() => {});
+                }}
+              >
+                <Text style={styles.undoText}>
+                  {undoing ? '...' : 'Undo'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </FadeSlideIn>
+      ) : null}
     </View>
   );
 }
@@ -376,166 +451,133 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: DARK_THEME.background,
   },
-  summaryPanel: {
-    backgroundColor: DARK_THEME.surface,
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK_THEME.border,
+  topSection: {
+    backgroundColor: DARK_THEME.background,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     gap: 10,
   },
-  kpiRow: {
+  summaryStrip: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  kpiCard: {
-    flex: 1,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    alignItems: 'center',
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 12,
-    padding: 11,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.border,
+    overflow: 'hidden',
   },
-  kpiCostCard: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderColor: DARK_THEME.accentBorder,
+  summarySegment: {
+    flex: 1,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    justifyContent: 'center',
   },
-  kpiLabel: {
+  summarySegmentWide: {
+    flex: 1.25,
+  },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+    backgroundColor: DARK_THEME.borderStrong,
+  },
+  summaryLabel: {
     fontSize: 10,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
-    letterSpacing: 0.5,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textMuted,
+    letterSpacing: 0.6,
   },
-  kpiValue: {
-    fontSize: 17,
-    fontFamily: FONTS.extraBold,
+  summaryValue: {
+    fontSize: 16,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
     marginTop: 2,
   },
-  kpiCostValue: {
-    fontSize: 17,
+  summaryCostValue: {
+    fontSize: 16,
     fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
     marginTop: 2,
   },
-  filterRow: {
+  segmentedTrack: {
     flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  flexOne: {
-    flex: 1,
-  },
-  filterChip: {
-    minHeight: 38,
+    backgroundColor: DARK_THEME.surface,
     borderRadius: 10,
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    padding: 3,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
-  filterChipActive: {
-    backgroundColor: DARK_THEME.accentDeep,
-    borderColor: DARK_THEME.accent,
+  segmentBtnActive: {
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
-  filterChipText: {
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
+  segmentText: {
+    fontSize: 12.5,
+    fontFamily: FONTS.medium,
+    color: DARK_THEME.textMuted,
   },
-  filterChipTextActive: {
-    color: '#FFFFFF',
+  segmentTextActive: {
+    color: DARK_THEME.textPrimary,
     fontFamily: FONTS.bold,
-  },
-  refreshBtn: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
-    paddingHorizontal: 13,
-    minHeight: 38,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  refreshBtnText: {
-    color: DARK_THEME.accentBright,
-    fontSize: 12,
-    fontFamily: FONTS.bold,
-  },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: DARK_THEME.okBg,
-    borderWidth: 1,
-    borderColor: DARK_THEME.okBorder,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.okText,
-  },
-  bannerOk: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.okText,
   },
   listContent: {
-    padding: 12,
-    gap: 10,
-    paddingBottom: FLOATING_TAB_CLEARANCE,
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    gap: 9,
+    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
   card: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    gap: 9,
+    borderRadius: 14,
+    padding: 13,
+    gap: 7,
   },
-  cardCritical: {
-    borderColor: DARK_THEME.dangerBorder,
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  cardHigh: {
-    borderColor: DARK_THEME.warnBorder,
+  productName: {
+    flex: 1,
+    fontSize: 14.5,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textPrimary,
+    lineHeight: 20,
   },
-  cardTopRow: {
+  urgencyInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 5,
+    paddingTop: 3,
   },
-  urgencyPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
+  urgencyDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  urgencyCritical: {
-    backgroundColor: DARK_THEME.dangerBg,
-    borderColor: DARK_THEME.dangerBorder,
+  dotCritical: {
+    backgroundColor: DARK_THEME.dangerText,
   },
-  urgencyHigh: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
+  dotHigh: {
+    backgroundColor: DARK_THEME.warnText,
   },
-  urgencyMedium: {
-    backgroundColor: DARK_THEME.infoBg,
-    borderColor: DARK_THEME.infoBorder,
+  dotMedium: {
+    backgroundColor: DARK_THEME.infoText,
   },
-  urgencyOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
+  dotOk: {
+    backgroundColor: DARK_THEME.okText,
   },
-  urgencyText: {
-    fontSize: 10,
-    fontFamily: FONTS.extraBold,
+  urgencyLabel: {
+    fontSize: 11.5,
+    fontFamily: FONTS.semiBold,
   },
   urgencyTextCritical: {
     color: DARK_THEME.dangerText,
@@ -549,82 +591,55 @@ const styles = StyleSheet.create({
   urgencyTextOk: {
     color: DARK_THEME.okText,
   },
-  productName: {
-    fontSize: 15,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+  metricsLine: {
+    fontSize: 12.5,
+    fontFamily: FONTS.regular,
+    color: DARK_THEME.textSecondary,
   },
-  velocityMeta: {
-    fontSize: 11,
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 4,
+  },
+  buyInfo: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+    flexShrink: 1,
+  },
+  buyQty: {
+    fontSize: 14.5,
+    fontFamily: FONTS.bold,
+    color: DARK_THEME.accentBright,
+  },
+  buyCost: {
+    fontSize: 13,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  metricCell: {
-    width: '48%',
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-  },
-  metricLabel: {
-    fontSize: 10,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-    textTransform: 'uppercase',
-  },
-  metricValue: {
-    fontSize: 14,
-    fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
-    marginTop: 2,
-  },
-  recQtyValue: {
-    color: DARK_THEME.accentBright,
-  },
-  costValue: {
-    color: DARK_THEME.okText,
-  },
-  metricHint: {
-    fontSize: 10,
-    fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
-    marginTop: 1,
-  },
-  restockBtn: {
+  addStockBtn: {
     backgroundColor: DARK_THEME.accentDeep,
-    minHeight: 46,
-    borderRadius: 12,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    marginTop: 2,
   },
-  restockBtnDisabled: {
+  addStockBtnDisabled: {
     backgroundColor: DARK_THEME.surfaceElevated,
   },
-  restockBtnText: {
+  addStockBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
     fontFamily: FONTS.bold,
   },
   stockedNote: {
-    backgroundColor: DARK_THEME.okBg,
-    borderWidth: 1,
-    borderColor: DARK_THEME.okBorder,
-    borderRadius: 10,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  stockedNoteText: {
     fontSize: 12,
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.okText,
+    marginTop: 2,
   },
   emptyBox: {
     paddingVertical: 48,
@@ -642,5 +657,50 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     color: DARK_THEME.textSecondary,
     textAlign: 'center',
+  },
+  toastWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: FLOATING_TAB_CLEARANCE - 6,
+  },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: DARK_THEME.surfaceElevated,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DARK_THEME.borderStrong,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 10,
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  toastText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontFamily: FONTS.medium,
+    color: DARK_THEME.textPrimary,
+  },
+  undoBtn: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  undoBtnPressed: {
+    backgroundColor: DARK_THEME.accentTranslucent,
+  },
+  undoText: {
+    fontSize: 13,
+    fontFamily: FONTS.bold,
+    color: DARK_THEME.accentBright,
   },
 });

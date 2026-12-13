@@ -9,11 +9,14 @@ export interface HeaderBarProps {
   sectionTitle?: string;
   /** When true, renders a clean native left-aligned screen title without brand chrome or pills. */
   nativeTitleOnly?: boolean;
+  /** Optional right-aligned header action (e.g. a 48dp icon button). */
+  rightAction?: React.ReactNode;
 }
 
 export function HeaderBar({
   sectionTitle,
   nativeTitleOnly = false,
+  rightAction,
 }: HeaderBarProps) {
   if (nativeTitleOnly && sectionTitle) {
     return (
@@ -35,7 +38,9 @@ export function HeaderBar({
         <Text style={styles.title}>TindaApp</Text>
       </View>
 
-      {sectionTitle ? (
+      {rightAction ? (
+        rightAction
+      ) : sectionTitle ? (
         <Text style={styles.sectionLabel}>{sectionTitle}</Text>
       ) : null}
     </View>
@@ -60,8 +65,9 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: DARK_THEME.surface,
     minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -88,5 +94,6 @@ const styles = StyleSheet.create({
     color: DARK_THEME.textSecondary,
     fontSize: 13,
     fontFamily: FONTS.semiBold,
+    paddingRight: 6,
   },
 });

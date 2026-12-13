@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   Sora_400Regular,
   Sora_500Medium,
@@ -20,6 +21,7 @@ import {
   ActivityIndicator,
   AppState,
   Platform,
+  Pressable,
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
@@ -104,6 +106,8 @@ function TindaAppShell() {
     useState<DailySalesSummary>(EMPTY_SUMMARY);
   const [inventoryFilterKey, setInventoryFilterKey] = useState(0);
   const [openInventoryLowStock, setOpenInventoryLowStock] = useState(false);
+  const [restockRefreshNonce, setRestockRefreshNonce] = useState(0);
+  const [restockRefreshing, setRestockRefreshing] = useState(false);
 
   const [ownerLock, setOwnerLock] = useState<OwnerLockStatus>({
     enabled: false,
@@ -245,11 +249,40 @@ function TindaAppShell() {
       <NavigationBar style="dark" />
       <HeaderBar
         sectionTitle={
-          activeTab === 'pos' || activeTab === 'inventory'
+          activeTab === 'pos' ||
+          activeTab === 'inventory' ||
+          activeTab === 'restock'
             ? undefined
             : TAB_TITLES[activeTab]
         }
         nativeTitleOnly={activeTab === 'settings'}
+        rightAction={
+          activeTab === 'restock' && !isLocked ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                pressed && styles.headerIconBtnPressed,
+              ]}
+              disabled={restockRefreshing}
+              onPress={() => setRestockRefreshNonce((n) => n + 1)}
+              accessibilityRole="button"
+              accessibilityLabel="Refresh restock list"
+            >
+              {restockRefreshing ? (
+                <ActivityIndicator
+                  size="small"
+                  color={DARK_THEME.accentBright}
+                />
+              ) : (
+                <MaterialCommunityIcons
+                  name="refresh"
+                  size={22}
+                  color={DARK_THEME.textPrimary}
+                />
+              )}
+            </Pressable>
+          ) : undefined
+        }
       />
 
       <FadeSlideIn key={`${activeTab}-${isLocked ? 'locked' : 'open'}`} style={styles.body} offsetY={6} duration={160}>
@@ -284,6 +317,8 @@ function TindaAppShell() {
         ) : activeTab === 'restock' ? (
           <RestockScreen
             refreshSignal={refreshSignal}
+            manualRefreshNonce={restockRefreshNonce}
+            onRefreshingChange={setRestockRefreshing}
             onDataMutated={handleDataMutated}
           />
         ) : activeTab === 'ledger' ? (
@@ -362,6 +397,16 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     backgroundColor: DARK_THEME.background,
+  },
+  headerIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIconBtnPressed: {
+    backgroundColor: DARK_THEME.surfaceElevated,
   },
   loadingContainer: {
     flex: 1,
