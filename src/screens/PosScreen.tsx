@@ -270,17 +270,25 @@ export function PosScreen({
 
       <View style={styles.controls}>
         <View style={styles.searchRow}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search items..."
-            placeholderTextColor={DARK_THEME.textMuted}
-            value={search}
-            onChangeText={(text) => {
-              setSearch(text);
-              setFeedbackBanner(null);
-            }}
-            clearButtonMode="while-editing"
-          />
+          <View style={styles.searchInputWrap}>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={20}
+              color={DARK_THEME.textMuted}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search items..."
+              placeholderTextColor={DARK_THEME.textMuted}
+              value={search}
+              onChangeText={(text) => {
+                setSearch(text);
+                setFeedbackBanner(null);
+              }}
+              clearButtonMode="while-editing"
+            />
+          </View>
+
           <ScalePressable
             scaleTo={0.94}
             haptic="tap"
@@ -291,10 +299,9 @@ export function PosScreen({
           >
             <MaterialCommunityIcons
               name="barcode-scan"
-              size={18}
-              color={DARK_THEME.accentBright}
+              size={22}
+              color={DARK_THEME.textPrimary}
             />
-            <Text style={styles.scanBtnText}>Scan</Text>
           </ScalePressable>
         </View>
 
@@ -438,8 +445,7 @@ export function PosScreen({
 
       <BarcodeScannerModal
         visible={scannerOpen}
-        title="Scan Item"
-        subtitle="Point at a barcode to add"
+        title="Scan Barcode"
         onClose={() => setScannerOpen(false)}
         onBarcodeDetected={(code) => {
           handleBarcodeDetected(code).catch((err) => {
@@ -457,12 +463,10 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.background,
   },
   controls: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: DARK_THEME.background,
     paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK_THEME.border,
+    paddingTop: 4,
+    paddingBottom: 8,
     gap: 8,
   },
   searchRow: {
@@ -470,35 +474,32 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: 'center',
   },
-  searchInput: {
+  searchInputWrap: {
     flex: 1,
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.border,
     borderRadius: 12,
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
+    minHeight: 48,
+  },
+  searchInput: {
+    flex: 1,
     paddingVertical: 10,
     fontSize: 14,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
-    minHeight: 46,
   },
   scanBtn: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
+    backgroundColor: DARK_THEME.surfaceElevated,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    minHeight: 46,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  scanBtnText: {
-    color: DARK_THEME.accentBright,
-    fontSize: 13,
-    fontFamily: FONTS.bold,
   },
   categoryList: {
     gap: 6,
@@ -508,17 +509,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    backgroundColor: DARK_THEME.surface,
   },
   chipActive: {
     backgroundColor: DARK_THEME.accentDeep,
-    borderColor: DARK_THEME.accent,
   },
   chipText: {
     fontSize: 12,
-    fontFamily: FONTS.semiBold,
+    fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
   chipTextActive: {
@@ -536,12 +534,12 @@ const styles = StyleSheet.create({
   },
   bannerOk: {
     backgroundColor: DARK_THEME.okBg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.okBorder,
   },
   bannerWarn: {
     backgroundColor: DARK_THEME.warnBg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.warnBorder,
   },
   bannerText: {
@@ -561,15 +559,16 @@ const styles = StyleSheet.create({
     color: DARK_THEME.textSecondary,
   },
   gridContent: {
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingTop: 4,
     paddingBottom: FLOATING_TAB_CLEARANCE,
-    gap: 10,
+    gap: 9,
   },
   gridContentWithCart: {
     paddingBottom: 204,
   },
   gridRow: {
-    gap: 10,
+    gap: 9,
   },
   emptyBox: {
     paddingVertical: 48,
@@ -596,7 +595,7 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surface,
     borderRadius: 18,
     padding: 9,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.borderStrong,
     gap: 7,
     elevation: 10,
@@ -622,8 +621,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     backgroundColor: DARK_THEME.dangerBg,
-    borderWidth: 1,
-    borderColor: DARK_THEME.dangerBorder,
   },
   clearMiniText: {
     color: DARK_THEME.dangerText,

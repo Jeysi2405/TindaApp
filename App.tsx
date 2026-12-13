@@ -244,7 +244,7 @@ function TindaAppShell() {
       <StatusBar style="light" />
       <NavigationBar style="dark" />
       <HeaderBar
-        sectionTitle={TAB_TITLES[activeTab]}
+        sectionTitle={activeTab === 'pos' ? undefined : TAB_TITLES[activeTab]}
         nativeTitleOnly={activeTab === 'settings'}
       />
 

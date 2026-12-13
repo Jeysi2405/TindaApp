@@ -320,7 +320,6 @@ export function AddProductModal({
       <BarcodeScannerModal
         visible={scannerOpen}
         title="Scan Barcode"
-        subtitle="Point at the item barcode"
         onClose={() => setScannerOpen(false)}
         onBarcodeDetected={(code) => {
           setBarcode(code);

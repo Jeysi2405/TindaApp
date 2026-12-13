@@ -1,9 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
 import { DARK_THEME } from '../theme/colors';
 import { FONTS } from '../theme/typography';
-import { AnimatedPop, ScalePressable } from './Motion';
+import { hapticSelect } from '../utils/haptics';
+import { AnimatedPop } from './Motion';
 
 export interface DailySummaryHeaderProps {
   todayRevenue: number;
@@ -14,7 +15,7 @@ export interface DailySummaryHeaderProps {
 }
 
 /**
- * Compact daily numbers strip at the top of the Sell screen.
+ * Unified horizontal daily summary bar at the top of the Sell screen.
  */
 export function DailySummaryHeader({
   todayRevenue,
@@ -26,129 +27,167 @@ export function DailySummaryHeader({
   const hasLowStock = lowStockCount > 0;
 
   return (
-    <View style={styles.container}>
-      <ScalePressable
-        style={styles.cardFlexWide}
-        contentStyle={[styles.kpiCard, styles.kpiRevenue]}
-        onPress={onPressSales}
-        accessibilityRole="button"
-        accessibilityLabel={`Today ${formatPeso(todayRevenue)}`}
-      >
-        <Text style={styles.kpiLabel}>TODAY</Text>
-        <AnimatedPop triggerKey={todayRevenue} peakScale={1.08}>
-          <Text
-            style={styles.kpiValueRevenue}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {formatPeso(todayRevenue)}
-          </Text>
-        </AnimatedPop>
-      </ScalePressable>
+    <View style={styles.wrapper}>
+      <View style={styles.strip}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.segment,
+            styles.segmentWide,
+            pressed && styles.segmentPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            onPressSales?.();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Today ${formatPeso(todayRevenue)}`}
+        >
+          <Text style={styles.label}>TODAY</Text>
+          <AnimatedPop triggerKey={todayRevenue} peakScale={1.06}>
+            <Text
+              style={styles.valueRevenue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatPeso(todayRevenue)}
+            </Text>
+          </AnimatedPop>
+        </Pressable>
 
-      <ScalePressable
-        style={styles.cardFlex}
-        contentStyle={styles.kpiCard}
-        onPress={onPressSales}
-        accessibilityRole="button"
-        accessibilityLabel={`${todayTransactions} sales today`}
-      >
-        <Text style={styles.kpiLabel}>SALES</Text>
-        <AnimatedPop triggerKey={todayTransactions} peakScale={1.15}>
-          <Text style={styles.kpiValue}>{todayTransactions}</Text>
-        </AnimatedPop>
-      </ScalePressable>
+        <View style={styles.divider} />
 
-      <ScalePressable
-        style={styles.cardFlex}
-        contentStyle={[
-          styles.kpiCard,
-          hasLowStock ? styles.kpiLowStockAlert : styles.kpiLowStockOk,
-        ]}
-        onPress={onPressLowStock}
-        accessibilityRole="button"
-        accessibilityLabel={`${lowStockCount} low stock items`}
-      >
-        <Text style={[styles.kpiLabel, hasLowStock && styles.kpiLabelAlert]}>
-          LOW
-        </Text>
-        <AnimatedPop triggerKey={lowStockCount} peakScale={1.15}>
-          <Text
-            style={[
-              styles.kpiValue,
-              hasLowStock ? styles.kpiValueAlert : styles.kpiValueOk,
-            ]}
-          >
-            {lowStockCount}
-          </Text>
-        </AnimatedPop>
-      </ScalePressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.segment,
+            pressed && styles.segmentPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            onPressSales?.();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${todayTransactions} sales today`}
+        >
+          <Text style={styles.label}>SALES</Text>
+          <AnimatedPop triggerKey={todayTransactions} peakScale={1.12}>
+            <Text style={styles.value}>{todayTransactions}</Text>
+          </AnimatedPop>
+        </Pressable>
+
+        <View style={styles.divider} />
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.segment,
+            pressed && styles.segmentPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            onPressLowStock?.();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${lowStockCount} low stock items`}
+        >
+          <Text style={styles.label}>LOW</Text>
+          <View style={styles.lowValueRow}>
+            <View
+              style={[
+                styles.statusDot,
+                hasLowStock ? styles.dotWarn : styles.dotOk,
+              ]}
+            />
+            <AnimatedPop triggerKey={lowStockCount} peakScale={1.12}>
+              <Text
+                style={[
+                  styles.value,
+                  hasLowStock ? styles.valueWarn : styles.valueOk,
+                ]}
+              >
+                {lowStockCount}
+              </Text>
+            </AnimatedPop>
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
+  wrapper: {
     backgroundColor: DARK_THEME.background,
     paddingHorizontal: 12,
-    paddingBottom: 10,
     paddingTop: 10,
-    gap: 8,
+    paddingBottom: 6,
   },
-  cardFlexWide: {
-    flex: 1.4,
-  },
-  cardFlex: {
-    flex: 1,
-  },
-  kpiCard: {
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: DARK_THEME.border,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    minHeight: 60,
+    overflow: 'hidden',
+  },
+  segment: {
+    flex: 1,
+    minHeight: 54,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     justifyContent: 'center',
   },
-  kpiRevenue: {
-    borderColor: DARK_THEME.accentBorder,
+  segmentWide: {
+    flex: 1.45,
+  },
+  segmentPressed: {
     backgroundColor: DARK_THEME.surfaceElevated,
   },
-  kpiLowStockAlert: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
+  divider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+    backgroundColor: DARK_THEME.borderStrong,
   },
-  kpiLowStockOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderColor: DARK_THEME.okBorder,
-  },
-  kpiLabel: {
+  label: {
     fontSize: 10,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textMuted,
     letterSpacing: 0.6,
   },
-  kpiLabelAlert: {
-    color: DARK_THEME.warnText,
-  },
-  kpiValueRevenue: {
+  valueRevenue: {
     fontSize: 16,
     fontFamily: FONTS.extraBold,
     color: DARK_THEME.accentBright,
     marginTop: 2,
   },
-  kpiValue: {
-    fontSize: 17,
-    fontFamily: FONTS.extraBold,
+  value: {
+    fontSize: 16,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
     marginTop: 2,
   },
-  kpiValueAlert: {
-    color: DARK_THEME.warnText,
+  lowValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
   },
-  kpiValueOk: {
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  dotWarn: {
+    backgroundColor: DARK_THEME.warnText,
+  },
+  dotOk: {
+    backgroundColor: DARK_THEME.okText,
+  },
+  valueWarn: {
+    color: DARK_THEME.warnText,
+    marginTop: 0,
+  },
+  valueOk: {
     color: DARK_THEME.okText,
+    marginTop: 0,
   },
 });
