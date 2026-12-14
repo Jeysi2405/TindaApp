@@ -1,80 +1,139 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import type { CreateProductInput } from '../services';
+import type { CreateProductInput, UpdateProductMetadataInput } from '../services';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
-import { hapticError } from '../utils/haptics';
+import type { Product } from '../types/models';
+import { hapticError, hapticSelect } from '../utils/haptics';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { BottomSheet, SheetPrimaryButton } from './BottomSheet';
-import { FadeSlideIn, ScalePressable, ShakeView } from './Motion';
+import { FadeSlideIn, ShakeView } from './Motion';
+
+export interface EditProductPayload {
+  productId: string;
+  metadata: UpdateProductMetadataInput;
+  stockDelta: number;
+}
 
 export interface AddProductModalProps {
   visible: boolean;
   existingCategories: readonly string[];
+  /** Pass a product to open in "Edit Item" mode; omit or pass null for "Add Item" mode. */
+  editingProduct?: Product | null;
   onClose: () => void;
   onCreateProduct: (input: CreateProductInput) => Promise<void>;
+  onUpdateProduct?: (payload: EditProductPayload) => Promise<void>;
 }
 
 const DEFAULT_CATEGORIES = [
-  'Instant Noodles',
-  'Canned Goods',
   'Beverages',
+  'Canned Goods',
   'Cooking Essentials',
-  'Snacks',
   'Household & Care',
+  'Instant Noodles',
+  'Snacks',
 ] as const;
 
-export function AddProductModal({
-  visible,
+const NEW_CATEGORY_SENTINEL = '__NEW_CATEGORY__';
+
+export function AddProductModal(props: AddProductModalProps) {
+  if (!props.visible) {
+    return null;
+  }
+  return (
+    <AddProductSheetInner
+      key={props.editingProduct?.id ?? 'new-product'}
+      {...props}
+    />
+  );
+}
+
+function AddProductSheetInner({
   existingCategories,
+  editingProduct = null,
   onClose,
   onCreateProduct,
+  onUpdateProduct,
 }: AddProductModalProps) {
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [name, setName] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [category, setCategory] = useState('Beverages');
+  const isEditing = editingProduct !== null;
+
+  const [name, setName] = useState(() => editingProduct?.name ?? '');
+  const [barcode, setBarcode] = useState(() => editingProduct?.barcode ?? '');
+  const [category, setCategory] = useState(
+    () => editingProduct?.category ?? 'Beverages'
+  );
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [customCategoryMode, setCustomCategoryMode] = useState(false);
   const [customCategoryText, setCustomCategoryText] = useState('');
-  const [unitPriceText, setUnitPriceText] = useState('');
-  const [costPriceText, setCostPriceText] = useState('');
-  const [initialStockText, setInitialStockText] = useState('12');
-  const [thresholdText, setThresholdText] = useState('5');
+  const [unitPriceText, setUnitPriceText] = useState(() =>
+    editingProduct ? String(editingProduct.unit_price) : ''
+  );
+  const [costPriceText, setCostPriceText] = useState(() =>
+    editingProduct ? String(editingProduct.cost_price) : ''
+  );
+  const [stockText, setStockText] = useState(() =>
+    editingProduct ? String(editingProduct.current_stock) : '12'
+  );
+  const [thresholdText, setThresholdText] = useState(() =>
+    editingProduct ? String(editingProduct.low_stock_threshold) : '5'
+  );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
 
-  const categoryChoices = useMemo(
-    () => Array.from(new Set([...DEFAULT_CATEGORIES, ...existingCategories])),
-    [existingCategories]
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(
+    null
+  );
+  const fieldPositionsRef = useRef<Record<string, number>>({});
+
+  const nameRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const barcodeRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const sellPriceRef = useRef<React.ComponentRef<typeof TextInput> | null>(
+    null
+  );
+  const buyCostRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const stockRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const thresholdRef = useRef<React.ComponentRef<typeof TextInput> | null>(
+    null
   );
 
-  const resetForm = () => {
-    setName('');
-    setBarcode('');
-    setCategory('Beverages');
-    setCustomCategoryMode(false);
-    setCustomCategoryText('');
-    setUnitPriceText('');
-    setCostPriceText('');
-    setInitialStockText('12');
-    setThresholdText('5');
-    setErrorMessage(null);
+  const categoryChoices = useMemo(() => {
+    const merged = new Set<string>([
+      ...DEFAULT_CATEGORIES,
+      ...existingCategories,
+    ]);
+    if (editingProduct?.category) {
+      merged.add(editingProduct.category);
+    }
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [editingProduct, existingCategories]);
+
+  const registerFieldY = (key: string, y: number) => {
+    fieldPositionsRef.current[key] = y;
   };
 
-  const handleClose = () => {
-    resetForm();
-    onClose();
+  const scrollToField = (key: string) => {
+    const y = fieldPositionsRef.current[key];
+    if (y === undefined) return;
+    const targetY = Math.max(0, y - 10);
+    scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    }, 140);
   };
 
   const fail = (msg: string) => {
@@ -84,6 +143,7 @@ export function AddProductModal({
   };
 
   const handleSubmit = async () => {
+    Keyboard.dismiss();
     const trimmedName = name.trim();
     const resolvedCategory = customCategoryMode
       ? customCategoryText.trim() || 'General'
@@ -93,7 +153,7 @@ export function AddProductModal({
       costPriceText.trim().length > 0
         ? Number.parseFloat(costPriceText)
         : unitPrice;
-    const initialStock = Number.parseInt(initialStockText || '0', 10);
+    const parsedStock = Number.parseInt(stockText || '0', 10);
     const lowStockThreshold = Number.parseInt(thresholdText || '5', 10);
 
     if (!trimmedName) {
@@ -101,7 +161,7 @@ export function AddProductModal({
       return;
     }
     if (customCategoryMode && !customCategoryText.trim()) {
-      fail('Enter a custom category name.');
+      fail('Enter a category name.');
       return;
     }
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
@@ -112,8 +172,8 @@ export function AddProductModal({
       fail('Enter a valid buy cost.');
       return;
     }
-    if (!Number.isInteger(initialStock) || initialStock < 0) {
-      fail('Start stock must be 0 or more.');
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+      fail('Stock must be 0 or more.');
       return;
     }
     if (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0) {
@@ -124,16 +184,31 @@ export function AddProductModal({
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      await onCreateProduct({
-        name: trimmedName,
-        barcode: barcode.trim() || null,
-        category: resolvedCategory,
-        unitPrice,
-        costPrice,
-        initialStock,
-        lowStockThreshold,
-      });
-      resetForm();
+      if (isEditing && editingProduct && onUpdateProduct) {
+        const stockDelta = parsedStock - editingProduct.current_stock;
+        await onUpdateProduct({
+          productId: editingProduct.id,
+          metadata: {
+            name: trimmedName,
+            barcode: barcode.trim() || null,
+            category: resolvedCategory,
+            unitPrice,
+            costPrice,
+            lowStockThreshold,
+          },
+          stockDelta,
+        });
+      } else {
+        await onCreateProduct({
+          name: trimmedName,
+          barcode: barcode.trim() || null,
+          category: resolvedCategory,
+          unitPrice,
+          costPrice,
+          initialStock: parsedStock,
+          lowStockThreshold,
+        });
+      }
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save item.';
@@ -150,13 +225,14 @@ export function AddProductModal({
   return (
     <>
       <BottomSheet
-        visible={visible}
-        title="Add Item"
+        visible
+        title={isEditing ? 'Edit Item' : 'Add Item'}
         dismissible={!submitting}
-        onClose={handleClose}
+        onClose={onClose}
+        scrollViewRef={scrollViewRef}
         footer={
           <SheetPrimaryButton
-            label="Save Item"
+            label={isEditing ? 'Save Changes' : 'Save Item'}
             loading={submitting}
             onPress={() => {
               handleSubmit().catch(() => {});
@@ -164,182 +240,319 @@ export function AddProductModal({
           />
         }
       >
-        <ShakeView shakeKey={shakeKey} style={styles.formBody}>
-          <View style={styles.field}>
-            <Text style={styles.label}>Item Name</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Bear Brand 33g"
-              placeholderTextColor={theme.textMuted}
-              value={name}
-              onChangeText={(v) => {
-                setName(v);
-                setErrorMessage(null);
-              }}
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Barcode (optional)</Text>
-            <View style={styles.barcodeRow}>
+        <Pressable onPress={Keyboard.dismiss} accessible={false}>
+          <ShakeView shakeKey={shakeKey} style={styles.formBody}>
+            {/* Item Name */}
+            <View
+              style={styles.field}
+              onLayout={(e) => registerFieldY('name', e.nativeEvent.layout.y)}
+            >
+              <Text style={styles.label}>Item Name</Text>
               <TextInput
-                style={[styles.input, styles.barcodeInput]}
-                placeholder="Scan or enter code"
+                ref={nameRef}
+                style={styles.input}
+                placeholder="e.g. Bear Brand 33g"
                 placeholderTextColor={theme.textMuted}
-                keyboardType="number-pad"
-                value={barcode}
+                value={name}
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onFocus={() => scrollToField('name')}
+                onSubmitEditing={() => barcodeRef.current?.focus()}
                 onChangeText={(v) => {
-                  setBarcode(v);
+                  setName(v);
                   setErrorMessage(null);
                 }}
               />
-              <ScalePressable
-                scaleTo={0.94}
-                haptic="tap"
-                contentStyle={styles.scanBtn}
-                onPress={() => setScannerOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Scan barcode"
-              >
-                <MaterialCommunityIcons
-                  name="barcode-scan"
-                  size={22}
-                  color={theme.textPrimary}
-                />
-              </ScalePressable>
             </View>
-          </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Category</Text>
+            {/* Barcode with inline scanner icon */}
+            <View
+              style={styles.field}
+              onLayout={(e) =>
+                registerFieldY('barcode', e.nativeEvent.layout.y)
+              }
+            >
+              <Text style={styles.label}>Barcode (optional)</Text>
+              <View style={styles.inlineInputBox}>
+                <TextInput
+                  ref={barcodeRef}
+                  style={styles.inlineTextInput}
+                  placeholder="Scan or enter code"
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="number-pad"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  value={barcode}
+                  onFocus={() => scrollToField('barcode')}
+                  onSubmitEditing={() => sellPriceRef.current?.focus()}
+                  onChangeText={(v) => {
+                    setBarcode(v);
+                    setErrorMessage(null);
+                  }}
+                />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.inlineScanBtn,
+                    pressed && styles.inlineScanBtnPressed,
+                  ]}
+                  onPress={() => {
+                    hapticSelect();
+                    Keyboard.dismiss();
+                    setScannerOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan barcode"
+                >
+                  <MaterialCommunityIcons
+                    name="barcode-scan"
+                    size={20}
+                    color={theme.sheetAccent}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Full-width Category Dropdown (matches POS) */}
+            <View
+              style={styles.field}
+              onLayout={(e) =>
+                registerFieldY('category', e.nativeEvent.layout.y)
+              }
+            >
+              <Text style={styles.label}>Category</Text>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.dropdownTrigger,
+                  pressed && styles.dropdownTriggerPressed,
+                ]}
+                onPress={() => {
+                  hapticSelect();
+                  Keyboard.dismiss();
+                  setCategoryMenuOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Category, ${customCategoryMode ? 'New Category' : category}`}
+              >
+                <Text style={styles.dropdownTriggerText} numberOfLines={1}>
+                  {customCategoryMode
+                    ? customCategoryText.trim() || 'New Category'
+                    : category}
+                </Text>
+                <MaterialCommunityIcons
+                  name={categoryMenuOpen ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={theme.textSecondary}
+                />
+              </Pressable>
+
+              {customCategoryMode ? (
+                <FadeSlideIn offsetY={-4} duration={150}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter new category"
+                    placeholderTextColor={theme.textMuted}
+                    value={customCategoryText}
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onFocus={() => scrollToField('category')}
+                    onSubmitEditing={() => sellPriceRef.current?.focus()}
+                    onChangeText={(v) => {
+                      setCustomCategoryText(v);
+                      setErrorMessage(null);
+                    }}
+                    autoFocus
+                  />
+                </FadeSlideIn>
+              ) : null}
+            </View>
+
+            {/* Sell Price (₱) & Buy Cost (₱) */}
+            <View
+              style={styles.twoCol}
+              onLayout={(e) => registerFieldY('prices', e.nativeEvent.layout.y)}
+            >
+              <View style={styles.colField}>
+                <Text style={styles.label}>Sell Price (₱)</Text>
+                <TextInput
+                  ref={sellPriceRef}
+                  style={styles.numericInput}
+                  keyboardType="decimal-pad"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  placeholder="15.00"
+                  placeholderTextColor={theme.textMuted}
+                  value={unitPriceText}
+                  onFocus={() => scrollToField('prices')}
+                  onSubmitEditing={() => buyCostRef.current?.focus()}
+                  onChangeText={(v) => {
+                    setUnitPriceText(v);
+                    setErrorMessage(null);
+                  }}
+                />
+              </View>
+              <View style={styles.colField}>
+                <Text style={styles.label}>Buy Cost (₱)</Text>
+                <TextInput
+                  ref={buyCostRef}
+                  style={styles.numericInput}
+                  keyboardType="decimal-pad"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  placeholder="12.50"
+                  placeholderTextColor={theme.textMuted}
+                  value={costPriceText}
+                  onFocus={() => scrollToField('prices')}
+                  onSubmitEditing={() => stockRef.current?.focus()}
+                  onChangeText={(v) => {
+                    setCostPriceText(v);
+                    setErrorMessage(null);
+                  }}
+                />
+              </View>
+            </View>
+
+            {/* Start Stock / Stock & Low Alert */}
+            <View
+              style={styles.twoCol}
+              onLayout={(e) => registerFieldY('stock', e.nativeEvent.layout.y)}
+            >
+              <View style={styles.colField}>
+                <Text style={styles.label}>
+                  {isEditing ? 'Stock' : 'Start Stock'}
+                </Text>
+                <TextInput
+                  ref={stockRef}
+                  style={styles.numericInput}
+                  keyboardType="number-pad"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  placeholder="12"
+                  placeholderTextColor={theme.textMuted}
+                  value={stockText}
+                  onFocus={() => scrollToField('stock')}
+                  onSubmitEditing={() => thresholdRef.current?.focus()}
+                  onChangeText={(v) => {
+                    setStockText(v.replace(/[^0-9]/g, ''));
+                    setErrorMessage(null);
+                  }}
+                />
+              </View>
+              <View style={styles.colField}>
+                <Text style={styles.label}>Low Alert</Text>
+                <TextInput
+                  ref={thresholdRef}
+                  style={styles.numericInput}
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  placeholder="5"
+                  placeholderTextColor={theme.textMuted}
+                  value={thresholdText}
+                  onFocus={() => scrollToField('stock')}
+                  onSubmitEditing={() => {
+                    Keyboard.dismiss();
+                  }}
+                  onChangeText={(v) => {
+                    setThresholdText(v.replace(/[^0-9]/g, ''));
+                    setErrorMessage(null);
+                  }}
+                />
+              </View>
+            </View>
+
+            {errorMessage ? (
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            ) : null}
+          </ShakeView>
+        </Pressable>
+      </BottomSheet>
+
+      {/* Theme-aware Category Dropdown Menu */}
+      <Modal
+        visible={categoryMenuOpen}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => setCategoryMenuOpen(false)}
+      >
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={() => setCategoryMenuOpen(false)}
+          accessibilityLabel="Close category list"
+        >
+          <View style={styles.menuCard}>
             <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
+              style={styles.menuScroll}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
             >
               {categoryChoices.map((cat) => {
                 const active = !customCategoryMode && category === cat;
                 return (
-                  <ScalePressable
-                    key={cat}
-                    scaleTo={0.95}
-                    haptic="select"
-                    contentStyle={[styles.chip, active && styles.chipActive]}
-                    onPress={() => {
-                      setCustomCategoryMode(false);
-                      setCategory(cat);
-                      setErrorMessage(null);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        active && styles.chipTextActive,
+                  <View key={cat}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.menuRow,
+                        pressed && styles.menuRowPressed,
                       ]}
+                      onPress={() => {
+                        hapticSelect();
+                        setCustomCategoryMode(false);
+                        setCategory(cat);
+                        setErrorMessage(null);
+                        setCategoryMenuOpen(false);
+                      }}
+                      accessibilityRole="menuitem"
+                      accessibilityState={{ selected: active }}
                     >
-                      {cat}
-                    </Text>
-                  </ScalePressable>
+                      <Text
+                        style={[
+                          styles.menuRowText,
+                          active && styles.menuRowTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {cat}
+                      </Text>
+                      {active ? (
+                        <MaterialCommunityIcons
+                          name="check"
+                          size={18}
+                          color={theme.sheetAccent}
+                        />
+                      ) : null}
+                    </Pressable>
+                    <View style={styles.menuDivider} />
+                  </View>
                 );
               })}
-              <ScalePressable
-                scaleTo={0.95}
-                haptic="select"
-                contentStyle={[
-                  styles.chip,
-                  customCategoryMode && styles.chipActive,
+
+              <Pressable
+                key={NEW_CATEGORY_SENTINEL}
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && styles.menuRowPressed,
                 ]}
                 onPress={() => {
+                  hapticSelect();
                   setCustomCategoryMode(true);
                   setErrorMessage(null);
+                  setCategoryMenuOpen(false);
                 }}
+                accessibilityRole="menuitem"
               >
-                <Text
-                  style={[
-                    styles.chipText,
-                    customCategoryMode && styles.chipTextActive,
-                  ]}
-                >
-                  + Custom
-                </Text>
-              </ScalePressable>
+                <Text style={styles.menuRowAccent}>+ New Category</Text>
+                {customCategoryMode ? (
+                  <MaterialCommunityIcons
+                    name="check"
+                    size={18}
+                    color={theme.sheetAccent}
+                  />
+                ) : null}
+              </Pressable>
             </ScrollView>
-
-            {customCategoryMode ? (
-              <FadeSlideIn offsetY={-4} duration={150}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter category name"
-                  placeholderTextColor={theme.textMuted}
-                  value={customCategoryText}
-                  onChangeText={(v) => {
-                    setCustomCategoryText(v);
-                    setErrorMessage(null);
-                  }}
-                  autoFocus
-                />
-              </FadeSlideIn>
-            ) : null}
           </View>
-
-          <View style={styles.twoCol}>
-            <View style={styles.colField}>
-              <Text style={styles.label}>Sell Price (₱)</Text>
-              <TextInput
-                style={styles.numericInput}
-                keyboardType="decimal-pad"
-                placeholder="15.00"
-                placeholderTextColor={theme.textMuted}
-                value={unitPriceText}
-                onChangeText={(v) => {
-                  setUnitPriceText(v);
-                  setErrorMessage(null);
-                }}
-              />
-            </View>
-            <View style={styles.colField}>
-              <Text style={styles.label}>Buy Cost (₱)</Text>
-              <TextInput
-                style={styles.numericInput}
-                keyboardType="decimal-pad"
-                placeholder="12.50"
-                placeholderTextColor={theme.textMuted}
-                value={costPriceText}
-                onChangeText={setCostPriceText}
-              />
-            </View>
-          </View>
-
-          <View style={styles.twoCol}>
-            <View style={styles.colField}>
-              <Text style={styles.label}>Start Stock</Text>
-              <TextInput
-                style={styles.numericInput}
-                keyboardType="number-pad"
-                placeholder="12"
-                placeholderTextColor={theme.textMuted}
-                value={initialStockText}
-                onChangeText={setInitialStockText}
-              />
-            </View>
-            <View style={styles.colField}>
-              <Text style={styles.label}>Low Alert</Text>
-              <TextInput
-                style={styles.numericInput}
-                keyboardType="number-pad"
-                placeholder="5"
-                placeholderTextColor={theme.textMuted}
-                value={thresholdText}
-                onChangeText={setThresholdText}
-              />
-            </View>
-          </View>
-
-          {errorMessage ? (
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          ) : null}
-        </ShakeView>
-      </BottomSheet>
+        </Pressable>
+      </Modal>
 
       <BarcodeScannerModal
         visible={scannerOpen}
@@ -357,11 +570,11 @@ export function AddProductModal({
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
     formBody: {
-      gap: 14,
-      paddingBottom: 4,
+      gap: 12,
+      paddingBottom: 6,
     },
     field: {
-      gap: 6,
+      gap: 5,
     },
     twoCol: {
       flexDirection: 'row',
@@ -369,7 +582,7 @@ function createStyles(theme: ThemeColors) {
     },
     colField: {
       flex: 1,
-      gap: 6,
+      gap: 5,
     },
     label: {
       fontSize: 12,
@@ -379,8 +592,8 @@ function createStyles(theme: ThemeColors) {
     input: {
       borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 12,
-      minHeight: 48,
+      paddingVertical: 11,
+      minHeight: 46,
       fontSize: 15,
       fontFamily: FONTS.medium,
       color: theme.textPrimary,
@@ -389,52 +602,113 @@ function createStyles(theme: ThemeColors) {
     numericInput: {
       borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 12,
-      minHeight: 48,
+      paddingVertical: 11,
+      minHeight: 46,
       fontSize: 16,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
       backgroundColor: theme.sheetInputBg,
+      fontVariant: ['tabular-nums'],
     },
-    barcodeRow: {
+    inlineInputBox: {
       flexDirection: 'row',
-      gap: 8,
       alignItems: 'center',
-    },
-    barcodeInput: {
-      flex: 1,
-    },
-    scanBtn: {
-      backgroundColor: theme.sheetInputBg,
       borderRadius: 12,
-      width: 48,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    chipRow: {
-      gap: 6,
-      paddingVertical: 2,
-    },
-    chip: {
-      paddingHorizontal: 13,
-      minHeight: 36,
-      borderRadius: 999,
+      paddingLeft: 14,
+      paddingRight: 4,
+      minHeight: 46,
       backgroundColor: theme.sheetInputBg,
+      gap: 6,
+    },
+    inlineTextInput: {
+      flex: 1,
+      paddingVertical: 10,
+      fontSize: 15,
+      fontFamily: FONTS.medium,
+      color: theme.textPrimary,
+    },
+    inlineScanBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    chipActive: {
-      backgroundColor: theme.accentTranslucent,
+    inlineScanBtnPressed: {
+      backgroundColor: theme.surfaceElevated,
     },
-    chipText: {
-      fontSize: 12.5,
+    dropdownTrigger: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      minHeight: 46,
+      backgroundColor: theme.sheetInputBg,
+      gap: 10,
+    },
+    dropdownTriggerPressed: {
+      opacity: 0.8,
+    },
+    dropdownTriggerText: {
+      flex: 1,
+      fontSize: 15,
       fontFamily: FONTS.medium,
-      color: theme.textSecondary,
+      color: theme.textPrimary,
     },
-    chipTextActive: {
-      color: theme.sheetAccent,
+    menuBackdrop: {
+      flex: 1,
+      backgroundColor: theme.sheetScrim,
+      justifyContent: 'center',
+      paddingHorizontal: 28,
+    },
+    menuCard: {
+      backgroundColor: theme.sheetSurface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.sheetBorder,
+      maxHeight: 360,
+      overflow: 'hidden',
+      elevation: theme.isDark ? 14 : 8,
+      shadowColor: theme.isDark ? '#000000' : '#0F172A',
+      shadowOpacity: theme.isDark ? 0.5 : 0.14,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 8 },
+    },
+    menuScroll: {
+      flexGrow: 0,
+    },
+    menuRow: {
+      minHeight: 48,
+      paddingHorizontal: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    menuRowPressed: {
+      backgroundColor: theme.sheetInputBg,
+    },
+    menuRowText: {
+      flex: 1,
+      fontSize: 14.5,
+      fontFamily: FONTS.medium,
+      color: theme.textPrimary,
+    },
+    menuRowTextActive: {
       fontFamily: FONTS.bold,
+      color: theme.sheetAccent,
+    },
+    menuRowAccent: {
+      flex: 1,
+      fontSize: 14.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.sheetAccent,
+    },
+    menuDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.sheetDivider,
+      marginHorizontal: 14,
     },
     errorText: {
       color: theme.dangerText,

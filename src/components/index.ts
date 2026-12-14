@@ -1,6 +1,7 @@
 export {
   AddProductModal,
   type AddProductModalProps,
+  type EditProductPayload,
 } from './AddProductModal';
 export {
   BarcodeScannerModal,

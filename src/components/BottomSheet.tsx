@@ -5,16 +5,17 @@ import {
   Animated,
   Easing,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   PanResponder,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -34,20 +35,24 @@ export interface BottomSheetProps {
   headerAction?: React.ReactNode;
   footer?: React.ReactNode;
   scrollable?: boolean;
+  /** Optional ref to the internal ScrollView so forms can auto-scroll focused inputs into view. */
+  scrollViewRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
+const TOP_SAFE_INSET =
+  Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) + 12 : 52;
 const SAFE_BOTTOM_INSET = Platform.OS === 'ios' ? 30 : 24;
 
 /**
  * Unified native bottom sheet for all TindaApp modals & sheets.
  *
- * - Top corners only (24dp radius), flat bottom flush to screen with gesture-bar inset
- * - Centered 36×4dp drag handle with smooth swipe-down and scrim-tap dismiss
- * - Clean left-aligned title + single borderless 48dp X close icon
- * - Auto-sizes to content (capped at 88% viewport height) with internal scrolling,
- *   sticky footer for primary CTA, and keyboard-safe bottom inset
+ * - Strictly constrained below the Android/iOS status bar (never overlaps clock/status bar)
+ * - Live keyboard height + viewport resize detection so inputs and sticky footer stay
+ *   100% visible above the keyboard with zero double-padding
+ * - 3-part layout: fixed header + scrollable form body + sticky bottom footer
+ * - Top corners only (24dp radius), centered 36×4dp swipe-down handle, scrim tap dismiss
  */
 export function BottomSheet(props: BottomSheetProps) {
   if (!props.visible) {
@@ -63,6 +68,7 @@ function BottomSheetContent({
   headerAction,
   footer,
   scrollable = true,
+  scrollViewRef,
   contentContainerStyle,
   children,
 }: BottomSheetProps) {
@@ -71,7 +77,8 @@ function BottomSheetContent({
   const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(windowHeight);
   const [isClosing, setIsClosing] = useState(false);
 
   const [backdropOpacity] = useState(
@@ -85,11 +92,11 @@ function BottomSheetContent({
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent =
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, () => {
-      setKeyboardVisible(true);
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardVisible(false);
+      setKeyboardHeight(0);
     });
     return () => {
       showSub.remove();
@@ -190,8 +197,32 @@ function BottomSheetContent({
     [animateDismiss, dismissible, dragY, slideY]
   );
 
-  const maxSheetHeight = Math.round(windowHeight * 0.88);
-  const bottomInset = keyboardVisible ? 12 : SAFE_BOTTOM_INSET;
+  const handleRootLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > 0 && Math.abs(h - viewportHeight) > 1) {
+      setViewportHeight(h);
+    }
+  };
+
+  const keyboardVisible = keyboardHeight > 0;
+  // Detect if Android already shrank the modal window via adjustResize to avoid double-padding
+  const osAlreadyResized =
+    Platform.OS === 'android' &&
+    keyboardVisible &&
+    viewportHeight < windowHeight - 40;
+  const appliedKeyboardBottom =
+    keyboardVisible && !osAlreadyResized ? keyboardHeight : 0;
+
+  // Strictly bound available height below status bar and above keyboard
+  const availableSpace = Math.max(
+    220,
+    viewportHeight - TOP_SAFE_INSET - appliedKeyboardBottom
+  );
+  const maxSheetHeight = keyboardVisible
+    ? availableSpace
+    : Math.min(Math.round(windowHeight * 0.88), availableSpace);
+  const bottomInset = keyboardVisible ? 10 : SAFE_BOTTOM_INSET;
+
   const combinedTranslateY = Animated.add(slideY, dragY);
   const dragBackdropFactor = dragY.interpolate({
     inputRange: [0, 320],
@@ -212,106 +243,125 @@ function BottomSheetContent({
       animationType="none"
       onRequestClose={animateDismiss}
     >
-      <View style={styles.root}>
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: TOP_SAFE_INSET,
+            paddingBottom: appliedKeyboardBottom,
+          },
+        ]}
+        onLayout={handleRootLayout}
+      >
         <Animated.View
           pointerEvents="none"
           style={[styles.scrimFill, { opacity: effectiveScrimOpacity }]}
         />
 
-        <KeyboardAvoidingView
-          style={styles.kav}
-          behavior="padding"
-          keyboardVerticalOffset={0}
+        <Pressable
+          style={styles.scrimTapTarget}
+          onPress={() => {
+            if (keyboardVisible) {
+              Keyboard.dismiss();
+            } else {
+              animateDismiss();
+            }
+          }}
+          accessibilityLabel={
+            keyboardVisible ? 'Dismiss keyboard' : 'Dismiss sheet'
+          }
+        />
+
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              maxHeight: maxSheetHeight,
+              transform: [{ translateY: combinedTranslateY }],
+            },
+          ]}
         >
-          <Pressable
-            style={styles.scrimTapTarget}
-            onPress={animateDismiss}
-            accessibilityLabel="Dismiss sheet"
-          />
-
-          <Animated.View
-            style={[
-              styles.sheet,
-              {
-                maxHeight: maxSheetHeight,
-                transform: [{ translateY: combinedTranslateY }],
-              },
-            ]}
-          >
-            {/* Drag handle + clean single-line header */}
-            <View {...panResponder.panHandlers}>
-              <View style={styles.handleZone}>
-                <View style={styles.handle} />
-              </View>
-
-              <View style={styles.header}>
-                <Text style={styles.title} numberOfLines={1}>
-                  {title}
-                </Text>
-
-                <View style={styles.headerRight}>
-                  {headerAction}
-                  {dismissible ? (
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.closeBtn,
-                        pressed && styles.closeBtnPressed,
-                      ]}
-                      onPress={() => {
-                        hapticSelect();
-                        animateDismiss();
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Close ${title}`}
-                    >
-                      <MaterialCommunityIcons
-                        name="close"
-                        size={22}
-                        color={theme.textSecondary}
-                      />
-                    </Pressable>
-                  ) : (
-                    <View style={styles.closePlaceholder} />
-                  )}
-                </View>
-              </View>
+          {/* Part 1: Fixed Top Handle + Header (always below status bar) */}
+          <View style={styles.fixedPart} {...panResponder.panHandlers}>
+            <View style={styles.handleZone}>
+              <View style={styles.handle} />
             </View>
 
-            {/* Body */}
-            {scrollable ? (
-              <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={[
-                  styles.scrollContent,
-                  !footer && { paddingBottom: bottomInset },
-                  contentContainerStyle,
-                ]}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                bounces={false}
-              >
-                {children}
-              </ScrollView>
-            ) : (
-              <View
-                style={[
-                  styles.nonScrollBody,
-                  !footer && { paddingBottom: bottomInset },
-                  contentContainerStyle,
-                ]}
-              >
-                {children}
-              </View>
-            )}
+            <View style={styles.header}>
+              <Text style={styles.title} numberOfLines={1}>
+                {title}
+              </Text>
 
-            {/* Sticky Footer */}
-            {footer ? (
-              <View style={[styles.footer, { paddingBottom: bottomInset }]}>
-                {footer}
+              <View style={styles.headerRight}>
+                {headerAction}
+                {dismissible ? (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.closeBtn,
+                      pressed && styles.closeBtnPressed,
+                    ]}
+                    onPress={() => {
+                      hapticSelect();
+                      animateDismiss();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Close ${title}`}
+                  >
+                    <MaterialCommunityIcons
+                      name="close"
+                      size={22}
+                      color={theme.textSecondary}
+                    />
+                  </Pressable>
+                ) : (
+                  <View style={styles.closePlaceholder} />
+                )}
               </View>
-            ) : null}
-          </Animated.View>
-        </KeyboardAvoidingView>
+            </View>
+          </View>
+
+          {/* Part 2: Scrollable Form Body */}
+          {scrollable ? (
+            <ScrollView
+              ref={scrollViewRef}
+              style={styles.scroll}
+              contentContainerStyle={[
+                styles.scrollContent,
+                !footer && { paddingBottom: bottomInset },
+                contentContainerStyle,
+              ]}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View
+              style={[
+                styles.nonScrollBody,
+                !footer && { paddingBottom: bottomInset },
+                contentContainerStyle,
+              ]}
+            >
+              {children}
+            </View>
+          )}
+
+          {/* Part 3: Sticky Bottom Footer */}
+          {footer ? (
+            <View
+              style={[
+                styles.fixedPart,
+                styles.footer,
+                { paddingBottom: bottomInset },
+              ]}
+            >
+              {footer}
+            </View>
+          ) : null}
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -567,6 +617,7 @@ function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
     root: {
       flex: 1,
+      justifyContent: 'flex-end',
     },
     scrimFill: {
       position: 'absolute',
@@ -576,12 +627,9 @@ function createStyles(theme: ThemeColors) {
       left: 0,
       backgroundColor: theme.sheetScrim,
     },
-    kav: {
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
     scrimTapTarget: {
       flex: 1,
+      minHeight: 0,
     },
     sheet: {
       backgroundColor: theme.sheetSurface,
@@ -590,6 +638,10 @@ function createStyles(theme: ThemeColors) {
       borderTopWidth: 1,
       borderTopColor: theme.sheetBorder,
       overflow: 'hidden',
+      flexShrink: 1,
+    },
+    fixedPart: {
+      flexShrink: 0,
     },
     handleZone: {
       paddingTop: 10,
@@ -609,7 +661,7 @@ function createStyles(theme: ThemeColors) {
       justifyContent: 'space-between',
       paddingLeft: 20,
       paddingRight: 8,
-      minHeight: 52,
+      minHeight: 50,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.sheetDivider,
     },
@@ -645,14 +697,14 @@ function createStyles(theme: ThemeColors) {
     },
     scrollContent: {
       paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 16,
+      paddingTop: 14,
+      paddingBottom: 14,
     },
     nonScrollBody: {
       flexShrink: 1,
       paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 16,
+      paddingTop: 14,
+      paddingBottom: 14,
     },
     footer: {
       borderTopWidth: StyleSheet.hairlineWidth,

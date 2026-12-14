@@ -274,7 +274,7 @@ function TindaAppShell() {
     <Animated.View style={[styles.safeArea, { opacity: themeFade }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <NavigationBar style={isDark ? 'dark' : 'light'} />
-      {activeTab !== 'pos' ? (
+      {activeTab !== 'pos' && activeTab !== 'inventory' ? (
         <HeaderBar
           title={TAB_TITLES[activeTab]}
           rightAction={renderHeaderRightActions()}
