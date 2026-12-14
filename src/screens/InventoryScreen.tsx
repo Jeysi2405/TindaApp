@@ -210,24 +210,24 @@ export function InventoryScreen({
   return (
     <View style={styles.container}>
       <View style={styles.topPanel}>
-        {/* TindaMind-style SKU Health Progress Bar card */}
+        {/* Clean Stock summary card */}
         <View style={styles.healthCard}>
           <View style={styles.healthHeader}>
             <View>
-              <Text style={styles.healthEyebrow}>SKU HEALTH</Text>
+              <Text style={styles.healthEyebrow}>STOCK</Text>
               <Text style={styles.healthCount}>
                 {skuHealth.total} {skuHealth.total === 1 ? 'item' : 'items'}
               </Text>
             </View>
 
             <ScalePressable
-              scaleTo={0.95}
+              scaleTo={0.96}
               haptic="tap"
               contentStyle={styles.addProductBtn}
               onPress={() => setAddModalOpen(true)}
               accessibilityRole="button"
             >
-              <Text style={styles.addProductText}>+ Add Item</Text>
+              <Text style={styles.addProductText}>+ Add</Text>
             </ScalePressable>
           </View>
 
@@ -264,7 +264,7 @@ export function InventoryScreen({
           <View style={styles.legendRow}>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, styles.dotOk]} />
-              <Text style={styles.legendText}>{skuHealth.healthy} Healthy</Text>
+              <Text style={styles.legendText}>{skuHealth.healthy} OK</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, styles.dotLow]} />
@@ -286,7 +286,7 @@ export function InventoryScreen({
             />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search items..."
+              placeholder="Search..."
               placeholderTextColor={theme.textMuted}
               value={search}
               onChangeText={setSearch}
@@ -394,8 +394,9 @@ export function InventoryScreen({
 
               <View style={styles.actionRow}>
                 <ScalePressable
-                  scaleTo={0.95}
+                  scaleTo={0.96}
                   haptic="tap"
+                  style={styles.actionBtnWrap}
                   contentStyle={styles.secondaryBtn}
                   onPress={() => {
                     handleQuickRestock(item, 1).catch((err) => {
@@ -407,8 +408,9 @@ export function InventoryScreen({
                 </ScalePressable>
 
                 <ScalePressable
-                  scaleTo={0.95}
+                  scaleTo={0.96}
                   haptic="tap"
+                  style={styles.actionBtnWrap}
                   contentStyle={styles.secondaryBtn}
                   onPress={() => {
                     handleQuickRestock(item, 10).catch((err) => {
@@ -420,13 +422,13 @@ export function InventoryScreen({
                 </ScalePressable>
 
                 <ScalePressable
-                  scaleTo={0.97}
+                  scaleTo={0.96}
                   haptic="tap"
-                  style={styles.adjustWrap}
+                  style={styles.actionBtnWrap}
                   contentStyle={styles.adjustBtn}
                   onPress={() => handleOpenDeltaModal(item, 'RESTOCK')}
                 >
-                  <Text style={styles.adjustBtnText}>Adjust</Text>
+                  <Text style={styles.adjustBtnText}>Edit</Text>
                 </ScalePressable>
               </View>
             </View>
@@ -435,7 +437,7 @@ export function InventoryScreen({
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyText}>
-              {lowStockOnly ? 'No low stock items.' : 'No items found.'}
+              {lowStockOnly ? 'No low stock.' : 'No items found.'}
             </Text>
           </View>
         }
@@ -736,10 +738,12 @@ function createStyles(theme: ThemeColors) {
     flexDirection: 'row',
     gap: 8,
   },
+  actionBtnWrap: {
+    flex: 1,
+  },
   secondaryBtn: {
-    minWidth: 58,
-    minHeight: 44,
-    borderRadius: 10,
+    minHeight: 48,
+    borderRadius: 11,
     backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
     borderColor: theme.border,
@@ -749,15 +753,12 @@ function createStyles(theme: ThemeColors) {
   },
   secondaryBtnText: {
     color: theme.textPrimary,
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: FONTS.bold,
   },
-  adjustWrap: {
-    flex: 1,
-  },
   adjustBtn: {
-    minHeight: 44,
-    borderRadius: 10,
+    minHeight: 48,
+    borderRadius: 11,
     backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
     borderColor: theme.border,
@@ -767,7 +768,7 @@ function createStyles(theme: ThemeColors) {
   },
   adjustBtnText: {
     color: theme.textSecondary,
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: FONTS.semiBold,
   },
   emptyBox: {

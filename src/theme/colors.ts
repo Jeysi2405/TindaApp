@@ -260,5 +260,5 @@ export function getCategoryDotColor(category: string): string {
   return CATEGORY_DOT_PALETTE[hash % CATEGORY_DOT_PALETTE.length];
 }
 
-/** Bottom scroll clearance (~100dp) so content never hides behind the floating nav bar. */
-export const FLOATING_TAB_CLEARANCE = 100;
+/** Bottom scroll clearance (104dp) so content never clips behind the floating nav bar. */
+export const FLOATING_TAB_CLEARANCE = 104;

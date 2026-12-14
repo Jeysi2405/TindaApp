@@ -99,10 +99,10 @@ const PROTECTED_TABS: ReadonlySet<AppTab> = new Set([
 ]);
 
 const TAB_TITLES: Record<AppTab, string> = {
-  pos: 'Point of Sale',
+  pos: 'POS',
   inventory: 'Stock',
   restock: 'Restock',
-  ledger: 'Ledger',
+  ledger: 'Sales',
   settings: 'Settings',
 };
 
@@ -266,66 +266,77 @@ function TindaAppShell() {
     !ownerSessionUnlocked &&
     PROTECTED_TABS.has(activeTab);
 
-  const renderHeaderRightActions = () => (
-    <>
-      {activeTab === 'restock' && !isLocked ? (
-        <View style={styles.mlHeaderPill} accessibilityLabel="On-device ML enabled">
-          <Text style={styles.mlHeaderPillText}>ML</Text>
-        </View>
-      ) : (
-        <View style={styles.statusPill} accessibilityLabel="Offline ready">
-          <View style={styles.statusDot} />
-          <Text style={styles.statusText}>Offline</Text>
-        </View>
-      )}
+  const renderHeaderRightActions = () => {
+    if (activeTab === 'pos') {
+      return (
+        <>
+          <Pressable
+            style={({ pressed }) => [
+              styles.headerIconBtn,
+              pressed && styles.headerIconBtnPressed,
+            ]}
+            onPress={() => {
+              hapticSelect();
+              toggleTheme();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={isDark ? 'Switch to Light' : 'Switch to Dark'}
+          >
+            <MaterialCommunityIcons
+              name={isDark ? 'weather-sunny' : 'weather-night'}
+              size={20}
+              color={isDark ? theme.brandAmber : theme.textPrimary}
+            />
+          </Pressable>
 
-      {/* Quick Pitch Black Dark / Light theme toggle in POS header */}
-      {activeTab === 'pos' ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.headerIconBtn,
-            pressed && styles.headerIconBtnPressed,
-          ]}
-          onPress={() => {
-            hapticSelect();
-            toggleTheme();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isDark ? 'Switch to Light theme' : 'Switch to Pitch Black Dark theme'
-          }
-        >
-          <MaterialCommunityIcons
-            name={isDark ? 'weather-sunny' : 'weather-night'}
-            size={20}
-            color={isDark ? theme.brandAmber : theme.textPrimary}
-          />
-        </Pressable>
-      ) : null}
+          {lowStockCount > 0 ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                pressed && styles.headerIconBtnPressed,
+              ]}
+              onPress={() => {
+                hapticSelect();
+                handleJumpToLowStock();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${lowStockCount} low stock alerts`}
+            >
+              <MaterialCommunityIcons
+                name="bell-outline"
+                size={20}
+                color={theme.textSecondary}
+              />
+              <View style={styles.alertDot} />
+            </Pressable>
+          ) : null}
 
-      {lowStockCount > 0 && activeTab !== 'inventory' ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.headerIconBtn,
-            pressed && styles.headerIconBtnPressed,
-          ]}
-          onPress={() => {
-            hapticSelect();
-            handleJumpToLowStock();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`${lowStockCount} low stock alerts`}
-        >
-          <MaterialCommunityIcons
-            name="bell-outline"
-            size={20}
-            color={theme.textSecondary}
-          />
-          <View style={styles.alertDot} />
-        </Pressable>
-      ) : null}
+          {ownerLock.enabled && ownerSessionUnlocked ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                pressed && styles.headerIconBtnPressed,
+              ]}
+              onPress={() => {
+                hapticMedium();
+                handleLockNow();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Lock app"
+            >
+              <MaterialCommunityIcons
+                name="lock-outline"
+                size={20}
+                color={theme.accentBright}
+              />
+            </Pressable>
+          ) : null}
+        </>
+      );
+    }
 
-      {activeTab === 'restock' && !isLocked ? (
+    if (activeTab === 'restock' && !isLocked) {
+      return (
         <Pressable
           style={({ pressed }) => [
             styles.headerIconBtn,
@@ -337,7 +348,7 @@ function TindaAppShell() {
             setRestockRefreshNonce((n) => n + 1);
           }}
           accessibilityRole="button"
-          accessibilityLabel="Refresh restock list"
+          accessibilityLabel="Refresh restock"
         >
           {restockRefreshing ? (
             <ActivityIndicator size="small" color={theme.accentBright} />
@@ -349,38 +360,18 @@ function TindaAppShell() {
             />
           )}
         </Pressable>
-      ) : null}
+      );
+    }
 
-      {ownerLock.enabled && ownerSessionUnlocked ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.headerIconBtn,
-            pressed && styles.headerIconBtnPressed,
-          ]}
-          onPress={() => {
-            hapticMedium();
-            handleLockNow();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Lock owner tabs"
-        >
-          <MaterialCommunityIcons
-            name="lock-outline"
-            size={20}
-            color={theme.accentBright}
-          />
-        </Pressable>
-      ) : null}
-    </>
-  );
+    return null;
+  };
 
   return (
     <Animated.View style={[styles.safeArea, { opacity: themeFade }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <NavigationBar style={isDark ? 'dark' : 'light'} />
       <HeaderBar
-        screenTitle={activeTab === 'pos' ? 'Point of Sale' : undefined}
-        sectionTitle={activeTab === 'pos' ? undefined : TAB_TITLES[activeTab]}
+        title={TAB_TITLES[activeTab]}
         rightAction={renderHeaderRightActions()}
       />
 
@@ -426,7 +417,10 @@ function TindaAppShell() {
             onDataMutated={handleDataMutated}
           />
         ) : activeTab === 'ledger' ? (
-          <LedgerScreen refreshSignal={refreshSignal} />
+          <LedgerScreen
+            refreshSignal={refreshSignal}
+            onDataMutated={handleDataMutated}
+          />
         ) : (
           <SettingsScreen
             refreshSignal={refreshSignal}
@@ -513,48 +507,12 @@ function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.surface,
+      backgroundColor: theme.background,
       paddingTop: TOP_INSET,
     },
     body: {
       flex: 1,
       backgroundColor: theme.background,
-    },
-    statusPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      backgroundColor: theme.isDark ? theme.surface : theme.surfaceSubtle,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: 9,
-      paddingVertical: 5,
-      borderRadius: 999,
-    },
-    statusDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: theme.accent,
-    },
-    statusText: {
-      fontSize: 11,
-      fontFamily: FONTS.semiBold,
-      color: theme.textSecondary,
-    },
-    mlHeaderPill: {
-      backgroundColor: theme.mlBg,
-      borderWidth: 1,
-      borderColor: theme.mlBorder,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 6,
-    },
-    mlHeaderPillText: {
-      fontSize: 10.5,
-      fontFamily: FONTS.extraBold,
-      color: theme.mlText,
-      letterSpacing: 0.6,
     },
     headerIconBtn: {
       width: 40,

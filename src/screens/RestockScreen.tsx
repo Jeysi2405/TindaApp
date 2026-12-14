@@ -56,7 +56,7 @@ interface ToastState {
 }
 
 const URGENCY_LABELS: Record<RestockUrgency, string> = {
-  CRITICAL: 'Urgent',
+  CRITICAL: 'Buy Now',
   HIGH: 'Low',
   MEDIUM: 'Soon',
   OK: 'OK',
@@ -247,7 +247,7 @@ export function RestockScreen({
   const tabOptions = useMemo<readonly SegmentedOption<'buy' | 'all'>[]>(
     () => [
       { key: 'buy', label: `To Buy (${stats.itemsNeedingRestock})` },
-      { key: 'all', label: `All Items (${suggestions.length})` },
+      { key: 'all', label: `All (${suggestions.length})` },
     ],
     [stats.itemsNeedingRestock, suggestions.length]
   );
@@ -274,7 +274,7 @@ export function RestockScreen({
         {/* Unified horizontal summary bar (Gestalt) */}
         <View style={styles.summaryStrip}>
           <View style={styles.summarySegment}>
-            <Text style={styles.summaryLabel}>NEED STOCK</Text>
+            <Text style={styles.summaryLabel}>TO BUY</Text>
             <AnimatedPop
               triggerKey={stats.itemsNeedingRestock}
               peakScale={1.1}
@@ -289,7 +289,7 @@ export function RestockScreen({
           <View style={styles.summaryDivider} />
 
           <View style={[styles.summarySegment, styles.summarySegmentWide]}>
-            <Text style={styles.summaryLabel}>BUY COST</Text>
+            <Text style={styles.summaryLabel}>TOTAL COST</Text>
             <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.06}>
               <Text
                 style={styles.summaryCostValue}
@@ -334,26 +334,15 @@ export function RestockScreen({
           const roundedNeed = Math.round(item.predicted_7d_demand);
           const roundedDaily = Math.round(item.avg_daily_7d);
           const roundedRestockQty = Math.round(item.recommended_restock_qty);
-          const isMlPredicted = item.model_source === 'LITERT';
           const isUrgent =
             item.urgency === 'CRITICAL' || item.urgency === 'HIGH';
 
           return (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <View style={styles.titleCluster}>
-                  <Text style={styles.productName} numberOfLines={2}>
-                    {item.product_name}
-                  </Text>
-                  {isMlPredicted ? (
-                    <View
-                      style={styles.mlBadge}
-                      accessibilityLabel="AI predicted forecast"
-                    >
-                      <Text style={styles.mlBadgeText}>ML</Text>
-                    </View>
-                  ) : null}
-                </View>
+                <Text style={styles.productName} numberOfLines={2}>
+                  {item.product_name}
+                </Text>
 
                 <View style={styles.urgencyInline}>
                   <View
@@ -438,10 +427,8 @@ export function RestockScreen({
         }}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>All good!</Text>
-            <Text style={styles.emptyText}>
-              Nothing needs restock right now.
-            </Text>
+            <Text style={styles.emptyTitle}>All stocked up.</Text>
+            <Text style={styles.emptyText}>Nothing to buy right now.</Text>
           </View>
         }
       />
@@ -559,33 +546,12 @@ function createStyles(theme: ThemeColors) {
     justifyContent: 'space-between',
     gap: 10,
   },
-  titleCluster: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
   productName: {
+    flex: 1,
     fontSize: 14.5,
     fontFamily: FONTS.semiBold,
     color: theme.textPrimary,
     lineHeight: 20,
-    flexShrink: 1,
-  },
-  mlBadge: {
-    backgroundColor: theme.mlBg,
-    borderWidth: 1,
-    borderColor: theme.mlBorder,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
-  },
-  mlBadgeText: {
-    fontSize: 9.5,
-    fontFamily: FONTS.extraBold,
-    color: theme.mlText,
-    letterSpacing: 0.5,
   },
   urgencyInline: {
     flexDirection: 'row',

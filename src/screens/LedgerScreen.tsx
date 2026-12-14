@@ -1,12 +1,27 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  ConfirmSheet,
   FadeSlideIn,
+  FloatingToast,
+  OfficialReceiptModal,
   SlidingSegmentedControl,
+  triggerLayoutAnimation,
+  type FloatingToastData,
+  type OfficialReceiptData,
   type SegmentedOption,
 } from '../components';
+import { runWriteTransaction } from '../db/client';
 import {
+  applyStockDeltaInTransaction,
   formatPeso,
   getTodaySalesSummary,
   listRecentSales,
@@ -24,9 +39,11 @@ import type {
   StockMovementReason,
   StockMovementWithProduct,
 } from '../types/models';
+import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 
 export interface LedgerScreenProps {
   refreshSignal: number;
+  onDataMutated?: () => void;
 }
 
 type LedgerSection = 'sales' | 'movements';
@@ -34,7 +51,7 @@ type LedgerSection = 'sales' | 'movements';
 const REASON_LABELS: Record<StockMovementReason, string> = {
   SALE: 'Sold',
   RESTOCK: 'Added',
-  ADJUSTMENT: 'Fixed',
+  ADJUSTMENT: 'Edited',
 };
 
 function formatShortTime(iso: string): string {
@@ -62,7 +79,10 @@ function RowDivider({
   );
 }
 
-export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
+export function LedgerScreen({
+  refreshSignal,
+  onDataMutated,
+}: LedgerScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -75,6 +95,33 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
   });
   const [sales, setSales] = useState<SaleWithItems[]>([]);
   const [movements, setMovements] = useState<StockMovementWithProduct[]>([]);
+  const [selectedSale, setSelectedSale] = useState<SaleWithItems | null>(null);
+  const [saleToCancel, setSaleToCancel] = useState<SaleWithItems | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [toast, setToast] = useState<FloatingToastData | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback(
+    (text: string, tone: 'ok' | 'error' = 'ok') => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: Date.now(), text, tone });
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 3200);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,13 +145,76 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
     };
   }, [db, refreshSignal]);
 
+  const handleConfirmCancelSale = useCallback(async () => {
+    if (!saleToCancel || cancelling) return;
+    setCancelling(true);
+    try {
+      const now = new Date().toISOString();
+      await runWriteTransaction(db, async (txn) => {
+        for (const line of saleToCancel.items) {
+          await applyStockDeltaInTransaction(txn, {
+            productId: line.product_id,
+            deltaQuantity: line.quantity,
+            reason: 'ADJUSTMENT',
+            timestamp: now,
+          });
+        }
+        await txn.runAsync('DELETE FROM sales WHERE id = ?', saleToCancel.id);
+      });
+
+      const [today, recentSales, recentMovements] = await Promise.all([
+        getTodaySalesSummary(db),
+        listRecentSales(db, 30),
+        listStockMovements(db, 60),
+      ]);
+
+      triggerLayoutAnimation(170);
+      setSummary(today);
+      setSales(recentSales);
+      setMovements(recentMovements);
+      setSaleToCancel(null);
+      setSelectedSale(null);
+      onDataMutated?.();
+      hapticSuccess();
+      showToast('Sale cancelled · Stock restored', 'ok');
+    } catch (err) {
+      hapticError();
+      setSaleToCancel(null);
+      showToast(
+        err instanceof Error ? err.message : 'Could not cancel sale.',
+        'error'
+      );
+    } finally {
+      setCancelling(false);
+    }
+  }, [cancelling, db, onDataMutated, saleToCancel, showToast]);
+
   const sectionOptions = useMemo<readonly SegmentedOption<LedgerSection>[]>(
     () => [
       { key: 'sales', label: `Sales (${sales.length})` },
-      { key: 'movements', label: `Stock Log (${movements.length})` },
+      { key: 'movements', label: `History (${movements.length})` },
     ],
     [movements.length, sales.length]
   );
+
+  const activeReceipt = useMemo<OfficialReceiptData | null>(() => {
+    if (!selectedSale) return null;
+    return {
+      sale: selectedSale,
+      paymentMethod: 'CASH',
+      items: selectedSale.items.map((line) => ({
+        productId: line.product_id,
+        productName: line.product_name,
+        quantity: line.quantity,
+        unitPrice: line.price_at_sale,
+      })),
+    };
+  }, [selectedSale]);
+
+  const cancelItemCount = useMemo(() => {
+    if (!saleToCancel) return 0;
+    return saleToCancel.items.reduce((sum, l) => sum + l.quantity, 0);
+  }, [saleToCancel]);
 
   return (
     <View style={styles.container}>
@@ -138,7 +248,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
               {formatPeso(summary.estimatedProfit)}
             </Text>
             <Text style={styles.summarySub} numberOfLines={1}>
-              Today&apos;s est.
+              Today
             </Text>
           </View>
         </View>
@@ -155,7 +265,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
         key={section}
         style={styles.flexOne}
         offsetY={5}
-        duration={150}
+        duration={160}
       >
         {section === 'sales' ? (
           <FlatList
@@ -167,35 +277,54 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
             renderItem={({ item, index }) => {
               const isFirst = index === 0;
               const isLast = index === sales.length - 1;
+              const totalUnits = item.items.reduce(
+                (sum, line) => sum + line.quantity,
+                0
+              );
+              const unitsLabel =
+                totalUnits === 1 ? '1 item' : `${totalUnits} items`;
+              const subLine =
+                item.change_amount > 0
+                  ? `${unitsLabel} · Cash · Change ${formatPeso(item.change_amount)}`
+                  : `${unitsLabel} · Cash`;
+
               return (
-                <View
-                  style={[
+                <Pressable
+                  style={({ pressed }) => [
                     styles.groupRow,
+                    styles.saleRow,
                     isFirst && styles.groupRowFirst,
                     isLast && styles.groupRowLast,
+                    pressed && styles.rowPressed,
                   ]}
+                  onPress={() => {
+                    hapticSelect();
+                    setSelectedSale(item);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sale ${formatPeso(item.total_amount)}, ${unitsLabel}`}
                 >
-                  <View style={styles.saleHeaderRow}>
-                    <Text style={styles.saleTotal}>
-                      {formatPeso(item.total_amount)}
-                    </Text>
-                    <Text style={styles.metaText}>
-                      {formatShortTime(item.created_at)}
-                    </Text>
-                  </View>
-                  <Text style={styles.metaText}>
-                    Cash {formatPeso(item.cash_received)} · Change{' '}
-                    {formatPeso(item.change_amount)}
-                  </Text>
-                  <View style={styles.itemsList}>
-                    {item.items.map((line) => (
-                      <Text key={line.id} style={styles.lineText}>
-                        {line.quantity}× {line.product_name} ·{' '}
-                        {formatPeso(line.price_at_sale)}
+                  <View style={styles.saleMain}>
+                    <View style={styles.saleTopLine}>
+                      <Text style={styles.saleTotal}>
+                        {formatPeso(item.total_amount)}
                       </Text>
-                    ))}
+                      <Text style={styles.metaText}>
+                        {formatShortTime(item.created_at)}
+                      </Text>
+                    </View>
+                    <View style={styles.saleBottomLine}>
+                      <Text style={styles.saleSummary} numberOfLines={1}>
+                        {subLine}
+                      </Text>
+                      <MaterialCommunityIcons
+                        name="chevron-right"
+                        size={19}
+                        color={theme.textMuted}
+                      />
+                    </View>
                   </View>
-                </View>
+                </Pressable>
               );
             }}
             ListEmptyComponent={
@@ -225,7 +354,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
                   ]}
                 >
                   <View style={styles.movementInfo}>
-                    <Text style={styles.movementName}>
+                    <Text style={styles.movementName} numberOfLines={1}>
                       {item.product_name}
                     </Text>
                     <Text style={styles.metaText}>
@@ -251,204 +380,217 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
             }}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>No stock changes yet.</Text>
+                <Text style={styles.emptyText}>No history yet.</Text>
               </View>
             }
           />
         )}
       </FadeSlideIn>
+
+      {/* Full itemized Receipt sheet for any tapped sale */}
+      <OfficialReceiptModal
+        visible={selectedSale !== null}
+        receipt={activeReceipt}
+        primaryLabel="Done"
+        onNewOrder={() => setSelectedSale(null)}
+        onCancelSale={() => {
+          if (selectedSale) {
+            const target = selectedSale;
+            setSelectedSale(null);
+            setSaleToCancel(target);
+          }
+        }}
+      />
+
+      {/* Cancel Sale confirmation sheet */}
+      <ConfirmSheet
+        visible={saleToCancel !== null}
+        title="Cancel Sale?"
+        message={`Adds back ${cancelItemCount} ${cancelItemCount === 1 ? 'item' : 'items'} to stock and removes this sale.`}
+        confirmLabel="Cancel Sale"
+        destructive
+        loading={cancelling}
+        onCancel={() => setSaleToCancel(null)}
+        onConfirm={() => {
+          handleConfirmCancelSale().catch(() => {});
+        }}
+      />
+
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </View>
   );
 }
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  flexOne: {
-    flex: 1,
-  },
-  topSection: {
-    backgroundColor: theme.background,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 10,
-  },
-  summaryStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.border,
-    overflow: 'hidden',
-  },
-  summarySegment: {
-    flex: 1,
-    minHeight: 68,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    gap: 2,
-  },
-  summarySegmentWide: {
-    flex: 1.2,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: theme.border,
-  },
-  summaryLabel: {
-    fontSize: 10,
-    fontFamily: FONTS.semiBold,
-    color: theme.textMuted,
-    letterSpacing: 0.6,
-  },
-  summaryValue: {
-    fontSize: 18,
-    fontFamily: FONTS.extraBold,
-    color: theme.textPrimary,
-  },
-  profitValue: {
-    color: theme.okText,
-  },
-  summarySub: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: theme.textMuted,
-  },
-  segmentedTrack: {
-    flexDirection: 'row',
-    backgroundColor: theme.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 3,
-    gap: 3,
-  },
-  segmentBtn: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  segmentBtnActive: {
-    backgroundColor: theme.surfaceElevated,
-  },
-  segmentText: {
-    fontSize: 12.5,
-    fontFamily: FONTS.medium,
-    color: theme.textMuted,
-  },
-  segmentTextActive: {
-    color: theme.textPrimary,
-    fontFamily: FONTS.bold,
-  },
-  listContent: {
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
-  },
-  groupRow: {
-    backgroundColor: theme.surface,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: theme.border,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 4,
-  },
-  groupRowFirst: {
-    borderTopWidth: 1,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-  },
-  groupRowLast: {
-    borderBottomWidth: 1,
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
-  },
-  dividerWrap: {
-    backgroundColor: theme.surface,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: theme.border,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: theme.border,
-    marginLeft: 14,
-  },
-  saleHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  saleTotal: {
-    fontSize: 15,
-    fontFamily: FONTS.bold,
-    color: theme.textPrimary,
-  },
-  metaText: {
-    fontSize: 11.5,
-    fontFamily: FONTS.regular,
-    color: theme.textMuted,
-  },
-  itemsList: {
-    gap: 2,
-    marginTop: 4,
-  },
-  lineText: {
-    fontSize: 12.5,
-    fontFamily: FONTS.regular,
-    color: theme.textSecondary,
-    lineHeight: 18,
-  },
-  movementRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 58,
-  },
-  movementInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  movementName: {
-    fontSize: 14,
-    fontFamily: FONTS.semiBold,
-    color: theme.textPrimary,
-    lineHeight: 19,
-  },
-  deltaText: {
-    fontSize: 16,
-    fontFamily: FONTS.extraBold,
-    textAlign: 'right',
-    minWidth: 42,
-  },
-  deltaTextPositive: {
-    color: theme.okText,
-  },
-  deltaTextNegative: {
-    color: theme.dangerText,
-  },
-  emptyBox: {
-    paddingVertical: 48,
-    alignItems: 'center',
-  },
-  emptyText: {
-    color: theme.textSecondary,
-    fontSize: 14,
-    fontFamily: FONTS.medium,
-    textAlign: 'center',
-  },
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    flexOne: {
+      flex: 1,
+    },
+    topSection: {
+      backgroundColor: theme.background,
+      paddingHorizontal: 12,
+      paddingTop: 10,
+      paddingBottom: 8,
+      gap: 10,
+    },
+    summaryStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.border,
+      overflow: 'hidden',
+    },
+    summarySegment: {
+      flex: 1,
+      minHeight: 68,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      justifyContent: 'center',
+      gap: 2,
+    },
+    summarySegmentWide: {
+      flex: 1.25,
+    },
+    summaryDivider: {
+      width: 1,
+      height: 36,
+      backgroundColor: theme.border,
+    },
+    summaryLabel: {
+      fontSize: 10,
+      fontFamily: FONTS.semiBold,
+      color: theme.textMuted,
+      letterSpacing: 0.6,
+    },
+    summaryValue: {
+      fontSize: 18,
+      fontFamily: FONTS.extraBold,
+      color: theme.textPrimary,
+    },
+    profitValue: {
+      color: theme.okText,
+    },
+    summarySub: {
+      fontSize: 11,
+      fontFamily: FONTS.regular,
+      color: theme.textMuted,
+    },
+    listContent: {
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 12,
+    },
+    groupRow: {
+      backgroundColor: theme.surface,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border,
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+    },
+    groupRowFirst: {
+      borderTopWidth: 1,
+      borderTopLeftRadius: 14,
+      borderTopRightRadius: 14,
+    },
+    groupRowLast: {
+      borderBottomWidth: 1,
+      borderBottomLeftRadius: 14,
+      borderBottomRightRadius: 14,
+    },
+    rowPressed: {
+      backgroundColor: theme.surfaceElevated,
+    },
+    dividerWrap: {
+      backgroundColor: theme.surface,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.border,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.border,
+      marginLeft: 14,
+    },
+    saleRow: {
+      minHeight: 64,
+      justifyContent: 'center',
+    },
+    saleMain: {
+      gap: 4,
+    },
+    saleTopLine: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    saleTotal: {
+      fontSize: 16,
+      fontFamily: FONTS.bold,
+      color: theme.textPrimary,
+    },
+    saleBottomLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    saleSummary: {
+      flex: 1,
+      fontSize: 12.5,
+      fontFamily: FONTS.regular,
+      color: theme.textSecondary,
+    },
+    metaText: {
+      fontSize: 12,
+      fontFamily: FONTS.regular,
+      color: theme.textMuted,
+    },
+    movementRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      minHeight: 58,
+    },
+    movementInfo: {
+      flex: 1,
+      gap: 3,
+    },
+    movementName: {
+      fontSize: 14,
+      fontFamily: FONTS.semiBold,
+      color: theme.textPrimary,
+      lineHeight: 19,
+    },
+    deltaText: {
+      fontSize: 16,
+      fontFamily: FONTS.extraBold,
+      textAlign: 'right',
+      minWidth: 42,
+    },
+    deltaTextPositive: {
+      color: theme.okText,
+    },
+    deltaTextNegative: {
+      color: theme.dangerText,
+    },
+    emptyBox: {
+      paddingVertical: 48,
+      alignItems: 'center',
+    },
+    emptyText: {
+      color: theme.textSecondary,
+      fontSize: 14,
+      fontFamily: FONTS.medium,
+      textAlign: 'center',
+    },
   });
 }

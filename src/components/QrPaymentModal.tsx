@@ -154,13 +154,13 @@ export function QrPaymentModal({
   return (
     <BottomSheet
       visible={visible}
-      title="QR Payment"
+      title="QR"
       dismissible={!submitting}
       onClose={onCancel}
       footer={
         <>
           <SheetPrimaryButton
-            label="Payment Received"
+            label="Paid"
             loading={submitting}
             onPress={() => {
               handleConfirm().catch(() => {});
@@ -182,9 +182,7 @@ export function QrPaymentModal({
 
         <StoreQrCodeGraphic />
 
-        <Text style={styles.caption}>
-          Confirm payment in your e-wallet before completing.
-        </Text>
+        <Text style={styles.caption}>Check payment before tapping Paid.</Text>
 
         {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
       </View>

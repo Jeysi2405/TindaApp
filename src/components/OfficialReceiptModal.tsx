@@ -33,6 +33,10 @@ export interface OfficialReceiptModalProps {
   visible: boolean;
   receipt: OfficialReceiptData | null;
   onNewOrder: () => void;
+  /** Primary button label override (e.g. "Done" when viewing a past sale from Sales tab). */
+  primaryLabel?: string;
+  /** Optional callback to cancel/void a past sale from the Sales history screen. */
+  onCancelSale?: (sale: Sale) => void;
 }
 
 function formatTxnId(saleId: string): string {
@@ -56,14 +60,13 @@ function formatReceiptDateTime(iso: string): string {
 function buildPrintableReceiptText(receipt: OfficialReceiptData): string {
   const txnId = formatTxnId(receipt.sale.id);
   const dt = formatReceiptDateTime(receipt.sale.created_at);
-  const methodLabel =
-    receipt.paymentMethod === 'QR_EWALLET' ? 'QR / E-Wallet' : 'Cash';
+  const methodLabel = receipt.paymentMethod === 'QR_EWALLET' ? 'QR' : 'Cash';
 
   const lines = [
-    'TINDAAPP STORE',
-    'OFFICIAL RECEIPT',
+    'TINDAAPP',
+    'RECEIPT',
     '------------------------------',
-    `TXN:  ${txnId}`,
+    `ID:   ${txnId}`,
     `Date: ${dt}`,
     `Pay:  ${methodLabel}`,
     '------------------------------',
@@ -77,13 +80,15 @@ function buildPrintableReceiptText(receipt: OfficialReceiptData): string {
   }
 
   lines.push('------------------------------');
-  lines.push(`TOTAL PAID: ${formatPeso(receipt.sale.total_amount)}`);
+  lines.push(`TOTAL:  ${formatPeso(receipt.sale.total_amount)}`);
   if (receipt.paymentMethod === 'CASH') {
-    lines.push(`Cash:       ${formatPeso(receipt.sale.cash_received)}`);
-    lines.push(`Change:     ${formatPeso(receipt.sale.change_amount)}`);
+    lines.push(`Cash:   ${formatPeso(receipt.sale.cash_received)}`);
+    if (receipt.sale.change_amount > 0) {
+      lines.push(`Change: ${formatPeso(receipt.sale.change_amount)}`);
+    }
   }
   lines.push('------------------------------');
-  lines.push('Thank you for shopping!');
+  lines.push('Thank you!');
   return lines.join('\n');
 }
 
@@ -91,6 +96,8 @@ export function OfficialReceiptModal({
   visible,
   receipt,
   onNewOrder,
+  primaryLabel = 'New Sale',
+  onCancelSale,
 }: OfficialReceiptModalProps) {
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -102,19 +109,18 @@ export function OfficialReceiptModal({
 
   const txnId = formatTxnId(receipt.sale.id);
   const dateLabel = formatReceiptDateTime(receipt.sale.created_at);
-  const methodLabel =
-    receipt.paymentMethod === 'QR_EWALLET' ? 'QR / E-Wallet' : 'Cash';
+  const methodLabel = receipt.paymentMethod === 'QR_EWALLET' ? 'QR' : 'Cash';
 
   const handlePrintReceipt = async () => {
     setShareError(null);
     try {
       await Share.share({
-        title: `Official Receipt ${txnId}`,
+        title: `Receipt ${txnId}`,
         message: buildPrintableReceiptText(receipt),
       });
     } catch (err) {
       setShareError(
-        err instanceof Error ? err.message : 'Could not open share sheet.'
+        err instanceof Error ? err.message : 'Could not share receipt.'
       );
     }
   };
@@ -122,7 +128,7 @@ export function OfficialReceiptModal({
   return (
     <BottomSheet
       visible={visible}
-      title="Official Receipt"
+      title="Receipt"
       onClose={() => {
         setShareError(null);
         onNewOrder();
@@ -130,19 +136,30 @@ export function OfficialReceiptModal({
       footer={
         <>
           <SheetPrimaryButton
-            label="New Order"
+            label={primaryLabel}
             onPress={() => {
               setShareError(null);
               onNewOrder();
             }}
           />
-          <SheetQuietButton
-            label="Print / Share Receipt"
-            icon="printer-outline"
-            onPress={() => {
-              handlePrintReceipt().catch(() => {});
-            }}
-          />
+          <View style={styles.secondaryActions}>
+            <SheetQuietButton
+              style={styles.flexOne}
+              label="Share"
+              icon="printer-outline"
+              onPress={() => {
+                handlePrintReceipt().catch(() => {});
+              }}
+            />
+            {onCancelSale ? (
+              <SheetQuietButton
+                style={styles.flexOne}
+                label="Cancel Sale"
+                tone="danger"
+                onPress={() => onCancelSale(receipt.sale)}
+              />
+            ) : null}
+          </View>
         </>
       }
     >
@@ -161,7 +178,7 @@ export function OfficialReceiptModal({
 
       {/* Flat receipt metadata */}
       <View style={styles.section}>
-        <SheetInfoRow label="Receipt" value={txnId} />
+        <SheetInfoRow label="ID" value={txnId} />
         <SheetDivider />
         <SheetInfoRow label="Date" value={dateLabel} />
       </View>
@@ -173,10 +190,10 @@ export function OfficialReceiptModal({
         {receipt.items.map((item, idx) => {
           const lineTotal = roundCurrency(item.unitPrice * item.quantity);
           return (
-            <View key={item.productId}>
+            <View key={`${item.productId}-${idx}`}>
               <View style={styles.itemRow}>
                 <View style={styles.itemLeft}>
-                  <Text style={styles.itemName} numberOfLines={1}>
+                  <Text style={styles.itemName} numberOfLines={2}>
                     {item.quantity}× {item.productName}
                   </Text>
                   <Text style={styles.itemUnit}>
@@ -196,15 +213,19 @@ export function OfficialReceiptModal({
           <SheetDivider />
           <View style={styles.section}>
             <SheetInfoRow
-              label="Cash Tendered"
+              label="Cash"
               value={formatPeso(receipt.sale.cash_received)}
             />
-            <SheetDivider />
-            <SheetInfoRow
-              label="Change Due"
-              value={formatPeso(receipt.sale.change_amount)}
-              valueTone="accent"
-            />
+            {receipt.sale.change_amount > 0 ? (
+              <>
+                <SheetDivider />
+                <SheetInfoRow
+                  label="Change"
+                  value={formatPeso(receipt.sale.change_amount)}
+                  valueTone="accent"
+                />
+              </>
+            ) : null}
           </View>
         </>
       ) : null}
@@ -216,6 +237,14 @@ export function OfficialReceiptModal({
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
+    flexOne: {
+      flex: 1,
+    },
+    secondaryActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
     hero: {
       alignItems: 'center',
       paddingTop: 4,

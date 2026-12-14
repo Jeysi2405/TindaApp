@@ -61,7 +61,7 @@ export interface PosScreenProps {
   onPressSalesSummary: () => void;
 }
 
-const ALL_ITEMS_LABEL = 'All Items';
+const ALL_ITEMS_LABEL = 'All';
 
 export function PosScreen({
   refreshSignal,
@@ -225,7 +225,7 @@ export function PosScreen({
         if (!matched) {
           hapticError();
           setSearch(barcode);
-          showToast(`No item found for "${barcode}".`, 'warn');
+          showToast('Item not found.', 'warn');
           return;
         }
 
@@ -244,7 +244,7 @@ export function PosScreen({
       } catch (err) {
         console.error('Barcode lookup failed:', err);
         hapticError();
-        showToast('Could not read that barcode.', 'warn');
+        showToast('Could not scan code.', 'warn');
       }
     },
     [db, handleAddToCart, showToast]
@@ -344,7 +344,7 @@ export function PosScreen({
           />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search product name or SKU..."
+            placeholder="Search item..."
             placeholderTextColor={theme.textMuted}
             value={search}
             onChangeText={(text) => {
@@ -437,10 +437,8 @@ export function PosScreen({
         )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No items found</Text>
-            <Text style={styles.emptySubtitle}>
-              Try another keyword or tap All Items.
-            </Text>
+            <Text style={styles.emptyTitle}>No items found.</Text>
+            <Text style={styles.emptySubtitle}>Try another word or tap All.</Text>
           </View>
         }
       />
@@ -488,12 +486,12 @@ export function PosScreen({
             </AnimatedPop>
             <View style={styles.cartDockMeta}>
               <Text style={styles.cartDockLabel} numberOfLines={1}>
-                Current Order · {cartStats.count}{' '}
+                Cart · {cartStats.count}{' '}
                 {cartStats.count === 1 ? 'item' : 'items'}
               </Text>
               <AnimatedCurrency
                 value={cartStats.total}
-                prefix="Subtotal "
+                prefix="Total "
                 style={styles.cartDockSubtotal}
                 numberOfLines={1}
               />
@@ -672,11 +670,11 @@ function createStyles(theme: ThemeColors) {
     gridContent: {
       paddingHorizontal: 12,
       paddingTop: 2,
-      paddingBottom: FLOATING_TAB_CLEARANCE,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 8,
       gap: 10,
     },
     gridContentWithCart: {
-      paddingBottom: FLOATING_TAB_CLEARANCE + 84,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 88,
     },
     gridRow: {
       gap: 10,

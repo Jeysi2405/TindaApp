@@ -98,13 +98,13 @@ export function PinSetupModal({
   return (
     <BottomSheet
       visible={visible}
-      title={isDisable ? 'Turn Off PIN' : 'Set Owner PIN'}
+      title={isDisable ? 'Turn Off Lock' : 'App Lock'}
       dismissible={!submitting}
       onClose={handleClose}
       footer={
         <>
           <SheetPrimaryButton
-            label={isDisable ? 'Turn Off PIN' : 'Enable PIN'}
+            label={isDisable ? 'Turn Off' : 'Save PIN'}
             tone={isDisable ? 'danger' : 'primary'}
             loading={submitting}
             onPress={() => {

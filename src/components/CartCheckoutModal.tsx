@@ -48,7 +48,7 @@ export interface CartCheckoutModalProps {
 const QUICK_BILLS = [20, 50, 100, 200, 500, 1000] as const;
 const PAYMENT_OPTIONS: readonly SegmentedOption<PaymentMethod>[] = [
   { key: 'CASH', label: 'Cash', icon: 'cash' },
-  { key: 'QR_EWALLET', label: 'QR / E-Wallet', icon: 'qrcode' },
+  { key: 'QR_EWALLET', label: 'QR', icon: 'qrcode' },
 ];
 
 export function CartCheckoutModal({
@@ -100,7 +100,7 @@ export function CartCheckoutModal({
     if (!canCheckoutCash) {
       hapticError();
       setShakeKey((k) => k + 1);
-      setErrorMessage('Enter cash equal to or above Total Due.');
+      setErrorMessage('Cash is less than total.');
       return;
     }
     inFlightRef.current = true;
@@ -142,7 +142,7 @@ export function CartCheckoutModal({
   const primaryCta =
     paymentMethod === 'CASH' ? (
       <SheetPrimaryButton
-        label={`Complete Sale · ${formatPeso(totalAmount)}`}
+        label={`Pay · ${formatPeso(totalAmount)}`}
         disabled={!canCheckoutCash}
         loading={submitting}
         onPress={() => {
@@ -151,7 +151,7 @@ export function CartCheckoutModal({
       />
     ) : (
       <SheetPrimaryButton
-        label={`Show QR Code · ${formatPeso(totalAmount)}`}
+        label={`Show QR · ${formatPeso(totalAmount)}`}
         disabled={items.length === 0 || submitting}
         loading={submitting}
         onPress={() => setQrModalOpen(true)}
@@ -162,7 +162,7 @@ export function CartCheckoutModal({
     <>
       <BottomSheet
         visible={visible}
-        title="Current Order"
+        title="Cart"
         dismissible={!submitting}
         onClose={onClose}
         headerAction={
@@ -281,28 +281,30 @@ export function CartCheckoutModal({
 
         <SheetDivider />
 
-        {/* Oversized high-contrast Total Due */}
+        {/* Oversized high-contrast Total */}
         <ShakeView shakeKey={shakeKey} style={styles.checkoutBlock}>
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total Due</Text>
+            <Text style={styles.totalLabel}>Total</Text>
             <AnimatedCurrency value={totalAmount} style={styles.totalAmount} />
           </View>
 
-          {/* Smooth sliding 2-way payment selector */}
-          <SlidingSegmentedControl
-            options={PAYMENT_OPTIONS}
-            selectedKey={paymentMethod}
-            variant="sheet"
-            onSelect={(next) => {
-              triggerLayoutAnimation(160);
-              setPaymentMethod(next);
-              setErrorMessage(null);
-            }}
-          />
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Pay with</Text>
+            <SlidingSegmentedControl
+              options={PAYMENT_OPTIONS}
+              selectedKey={paymentMethod}
+              variant="sheet"
+              onSelect={(next) => {
+                triggerLayoutAnimation(160);
+                setPaymentMethod(next);
+                setErrorMessage(null);
+              }}
+            />
+          </View>
 
           {paymentMethod === 'CASH' ? (
             <View style={styles.cashSection}>
-              <Text style={styles.fieldLabel}>Cash Tendered</Text>
+              <Text style={styles.fieldLabel}>Cash</Text>
               <View style={styles.cashInputWrap}>
                 <Text style={styles.currencyPrefix}>₱</Text>
                 <TextInput
@@ -350,10 +352,10 @@ export function CartCheckoutModal({
 
               <SheetDivider />
 
-              {/* Flat oversized Change Due readout with animated numeric transition */}
+              {/* Flat oversized Change readout with animated numeric transition */}
               <View style={styles.changeRow}>
                 <Text style={styles.changeLabel}>
-                  {changeAmount >= 0 ? 'Change Due' : 'Short'}
+                  {changeAmount >= 0 ? 'Change' : 'Short'}
                 </Text>
                 <AnimatedCurrency
                   value={Math.abs(changeAmount)}
@@ -516,6 +518,9 @@ function createStyles(theme: ThemeColors) {
     methodLabelActive: {
       color: theme.textPrimary,
       fontFamily: FONTS.bold,
+    },
+    fieldGroup: {
+      gap: 6,
     },
     cashSection: {
       gap: 10,

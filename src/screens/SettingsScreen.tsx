@@ -80,7 +80,7 @@ export interface SettingsScreenProps {
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
-  { key: 'dark', label: 'Pitch Black', icon: 'weather-night' },
+  { key: 'dark', label: 'Dark', icon: 'weather-night' },
   { key: 'light', label: 'Light', icon: 'weather-sunny' },
 ];
 
@@ -104,9 +104,10 @@ function formatBytes(bytes: number): string {
 
 function formatUpdateMessage(result: UpdateCheckResult): string {
   if (result.status === 'OFFLINE_OR_UNREACHABLE') {
-    return /HTTP\s+\d+/i.test(result.message)
-      ? 'No internet right now. Try again later.'
-      : result.message;
+    return 'No internet. Try again.';
+  }
+  if (result.status === 'UP_TO_DATE') {
+    return 'App is up to date.';
   }
   return result.message;
 }
@@ -166,7 +167,7 @@ export function SettingsScreen({
     null
   );
   const [backupSheetVisible, setBackupSheetVisible] = useState(false);
-  const [diagnosticsVisible, setDiagnosticsVisible] = useState(false);
+  const [appInfoVisible, setAppInfoVisible] = useState(false);
   const [demoConfirmVisible, setDemoConfirmVisible] = useState(false);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -186,7 +187,7 @@ export function SettingsScreen({
       toastTimerRef.current = setTimeout(() => {
         setToast(null);
         toastTimerRef.current = null;
-      }, 3600);
+      }, 3400);
     },
     []
   );
@@ -242,7 +243,7 @@ export function SettingsScreen({
       setLockStatus(updated);
       onLockConfigChanged();
       hapticSuccess();
-      showToast('Owner PIN enabled');
+      showToast('App Lock turned on');
     },
     [db, onLockConfigChanged, showToast]
   );
@@ -253,7 +254,7 @@ export function SettingsScreen({
       setLockStatus(updated);
       onLockConfigChanged();
       hapticSuccess();
-      showToast('Owner PIN turned off');
+      showToast('App Lock turned off');
     },
     [db, onLockConfigChanged, showToast]
   );
@@ -270,7 +271,7 @@ export function SettingsScreen({
     } catch (err) {
       hapticError();
       showToast(
-        err instanceof Error ? err.message : 'Could not update setting.',
+        err instanceof Error ? err.message : 'Could not change setting.',
         'error'
       );
     }
@@ -292,9 +293,7 @@ export function SettingsScreen({
       setLastBackup(meta);
       setBackupSheetVisible(false);
       hapticSuccess();
-      showToast(
-        `Backup saved (${formatBytes(exported.bytesWritten)}) · ${exported.locationLabel}`
-      );
+      showToast(`Backup saved (${formatBytes(exported.bytesWritten)})`);
     } catch (err) {
       hapticError();
       setBackupError(
@@ -325,13 +324,11 @@ export function SettingsScreen({
       setLastBackup(meta);
       setBackupSheetVisible(false);
       hapticSuccess();
-      showToast(
-        `CSV saved (${bundle.productCount} items, ${bundle.saleCount} sales)`
-      );
+      showToast('Spreadsheet saved to Downloads');
     } catch (err) {
       hapticError();
       setBackupError(
-        err instanceof Error ? err.message : 'Could not export CSV.'
+        err instanceof Error ? err.message : 'Could not save file.'
       );
     } finally {
       setExportingType(null);
@@ -359,7 +356,7 @@ export function SettingsScreen({
         latestVersion: null,
         updateAvailable: false,
         checkedAt: new Date().toISOString(),
-        message: 'No internet right now. Try again later.',
+        message: 'No internet. Try again.',
       });
       setShowUpdateStatus(true);
     } finally {
@@ -377,11 +374,11 @@ export function SettingsScreen({
       setWorkerStatus(status);
       onDataMutated();
       hapticSuccess();
-      showToast('Restock forecast updated');
+      showToast('Restock list updated');
     } catch (err) {
       hapticError();
       showToast(
-        err instanceof Error ? err.message : 'Could not update forecast.',
+        err instanceof Error ? err.message : 'Could not refresh.',
         'error'
       );
     } finally {
@@ -398,12 +395,12 @@ export function SettingsScreen({
       });
       onDataMutated();
       setDemoConfirmVisible(false);
-      setDiagnosticsVisible(false);
+      setAppInfoVisible(false);
       hapticSuccess();
       showToast(
         seeded.salesCreated > 0
-          ? `Added 21 days of demo sales (${seeded.unitsSold} items)`
-          : 'Demo sales already loaded'
+          ? 'Demo sales added'
+          : 'Demo sales already added'
       );
     } catch (err) {
       hapticError();
@@ -426,39 +423,31 @@ export function SettingsScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* APPEARANCE */}
+        {/* GENERAL */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>APPEARANCE</Text>
+          <Text style={styles.sectionHeader}>GENERAL</Text>
           <View style={styles.group}>
             <View style={styles.themeRow}>
-              <View style={styles.themeRowTop}>
+              <View style={styles.themeRowLeft}>
                 <BareRowIcon
                   name={mode === 'dark' ? 'weather-night' : 'weather-sunny'}
                   color={mode === 'dark' ? theme.brandAmber : theme.accent}
                   styles={styles}
                 />
-                <View style={styles.rowTextBlock}>
-                  <Text style={styles.rowTitle}>Theme</Text>
-                  <Text style={styles.rowSubtitle}>
-                    {mode === 'dark' ? 'Pitch Black Dark' : 'Light Mode'}
-                  </Text>
-                </View>
+                <Text style={styles.rowTitle}>Theme</Text>
               </View>
-
-              <SlidingSegmentedControl
-                options={THEME_OPTIONS}
-                selectedKey={mode}
-                accentThumb
-                onSelect={setThemeMode}
-              />
+              <View style={styles.themeToggleWrap}>
+                <SlidingSegmentedControl
+                  options={THEME_OPTIONS}
+                  selectedKey={mode}
+                  accentThumb
+                  onSelect={setThemeMode}
+                />
+              </View>
             </View>
-          </View>
-        </View>
 
-        {/* OWNER LOCK */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>OWNER LOCK</Text>
-          <View style={styles.group}>
+            <View style={styles.divider} />
+
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               onPress={() => {
@@ -467,11 +456,11 @@ export function SettingsScreen({
               }}
               accessibilityRole="switch"
               accessibilityState={{ checked: lockStatus.enabled }}
-              accessibilityLabel="Owner PIN"
+              accessibilityLabel="App Lock"
             >
               <BareRowIcon name="lock-outline" styles={styles} />
               <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Owner PIN</Text>
+                <Text style={styles.rowTitle}>App Lock</Text>
               </View>
               <Switch
                 value={lockStatus.enabled}
@@ -489,7 +478,7 @@ export function SettingsScreen({
                     : theme.textSecondary
                 }
                 ios_backgroundColor={theme.borderStrong}
-                accessibilityLabel="Owner PIN"
+                accessibilityLabel="App Lock"
               />
             </Pressable>
 
@@ -566,9 +555,9 @@ export function SettingsScreen({
           </View>
         </View>
 
-        {/* BACKUP */}
+        {/* DATA */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>BACKUP</Text>
+          <Text style={styles.sectionHeader}>DATA</Text>
           <View style={styles.group}>
             <Pressable
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -581,11 +570,11 @@ export function SettingsScreen({
             >
               <BareRowIcon name="content-save-outline" styles={styles} />
               <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Backup Data</Text>
+                <Text style={styles.rowTitle}>Backup</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>
                   {lastBackup
-                    ? `Last saved ${formatShortDate(lastBackup.exportedAt)}`
-                    : 'Downloads/TindaApp'}
+                    ? `Saved ${formatShortDate(lastBackup.exportedAt)}`
+                    : 'Save to phone'}
                 </Text>
               </View>
               <MaterialCommunityIcons
@@ -594,12 +583,46 @@ export function SettingsScreen({
                 color={theme.textMuted}
               />
             </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.row,
+                pressed && !refreshingTips && styles.rowPressed,
+              ]}
+              disabled={refreshingTips}
+              onPress={() => {
+                hapticSelect();
+                handleRefreshRestockTips().catch(() => {});
+              }}
+              accessibilityRole="button"
+            >
+              <BareRowIcon name="refresh" styles={styles} />
+              <View style={styles.rowTextBlock}>
+                <Text style={styles.rowTitle}>Refresh Restock</Text>
+                <Text style={styles.rowSubtitle} numberOfLines={1}>
+                  {workerStatus?.lastCompletedAt
+                    ? formatShortDate(workerStatus.lastCompletedAt)
+                    : 'Not yet'}
+                </Text>
+              </View>
+              {refreshingTips ? (
+                <ActivityIndicator size="small" color={theme.accentBright} />
+              ) : (
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={20}
+                  color={theme.textMuted}
+                />
+              )}
+            </Pressable>
           </View>
         </View>
 
-        {/* UPDATES */}
+        {/* APP */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>UPDATES</Text>
+          <Text style={styles.sectionHeader}>APP</Text>
           <View style={styles.group}>
             <Pressable
               style={({ pressed }) => [
@@ -615,7 +638,7 @@ export function SettingsScreen({
             >
               <BareRowIcon name="download-circle-outline" styles={styles} />
               <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Check for Updates</Text>
+                <Text style={styles.rowTitle}>Check Update</Text>
               </View>
               {checkingUpdates ? (
                 <PulsingRadarIcon size={20} />
@@ -656,44 +679,6 @@ export function SettingsScreen({
                 </Pressable>
               </FadeSlideIn>
             ) : null}
-          </View>
-        </View>
-
-        {/* SYSTEM & DIAGNOSTICS */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>SYSTEM & DIAGNOSTICS</Text>
-          <View style={styles.group}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.row,
-                pressed && !refreshingTips && styles.rowPressed,
-              ]}
-              disabled={refreshingTips}
-              onPress={() => {
-                hapticSelect();
-                handleRefreshRestockTips().catch(() => {});
-              }}
-              accessibilityRole="button"
-            >
-              <BareRowIcon name="refresh" styles={styles} />
-              <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Update Restock Tips</Text>
-                <Text style={styles.rowSubtitle} numberOfLines={1}>
-                  {workerStatus?.lastCompletedAt
-                    ? `Updated ${formatShortDate(workerStatus.lastCompletedAt)}`
-                    : 'Not updated yet'}
-                </Text>
-              </View>
-              {refreshingTips ? (
-                <ActivityIndicator size="small" color={theme.accentBright} />
-              ) : (
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={20}
-                  color={theme.textMuted}
-                />
-              )}
-            </Pressable>
 
             <View style={styles.divider} />
 
@@ -701,17 +686,17 @@ export function SettingsScreen({
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               onPress={() => {
                 hapticSelect();
-                setDiagnosticsVisible(true);
+                setAppInfoVisible(true);
               }}
               accessibilityRole="button"
             >
               <BareRowIcon name="information-outline" styles={styles} />
               <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>System & Diagnostics</Text>
+                <Text style={styles.rowTitle}>App Info</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>
                   {issueCount === 0
                     ? `All good · v${APP_VERSION}`
-                    : `${issueCount} stock check alerts`}
+                    : `${issueCount} alerts · v${APP_VERSION}`}
                 </Text>
               </View>
               <MaterialCommunityIcons
@@ -727,7 +712,7 @@ export function SettingsScreen({
       {/* Sleek slide-up / fade-out status toast above nav bar */}
       <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
 
-      {/* Owner PIN Bottom Sheet */}
+      {/* App Lock Bottom Sheet */}
       <PinSetupModal
         visible={pinModalMode !== null}
         mode={pinModalMode ?? 'enable'}
@@ -745,25 +730,25 @@ export function SettingsScreen({
         onClose={() => setUpdateModalVisible(false)}
       />
 
-      {/* Backup Data Bottom Sheet */}
+      {/* Backup Bottom Sheet */}
       <BottomSheet
         visible={backupSheetVisible}
-        title="Backup Data"
+        title="Backup"
         dismissible={exportingType === null}
         onClose={() => setBackupSheetVisible(false)}
       >
         <Text style={styles.sheetStatusLine}>
           {lastBackup
-            ? `Last saved ${lastBackup.format === 'SQLITE_DB' ? '.db' : '.csv'} · ${formatBytes(lastBackup.bytesWritten)} · ${formatShortDate(lastBackup.exportedAt)}`
-            : 'Exports save to Downloads/TindaApp'}
+            ? `Saved ${lastBackup.format === 'SQLITE_DB' ? '.db' : '.csv'} · ${formatBytes(lastBackup.bytesWritten)} · ${formatShortDate(lastBackup.exportedAt)}`
+            : 'Saves to Downloads/TindaApp'}
         </Text>
 
         <SheetDivider />
 
         <SheetActionRow
           icon="database-export-outline"
-          title="Full Backup (.db)"
-          subtitle="Complete store database"
+          title="Full Copy (.db)"
+          subtitle="All store data"
           loading={exportingType === 'db'}
           disabled={exportingType !== null}
           onPress={() => {
@@ -776,7 +761,7 @@ export function SettingsScreen({
         <SheetActionRow
           icon="file-delimited-outline"
           title="Spreadsheet (.csv)"
-          subtitle="Sales and stock tables"
+          subtitle="Open in Excel or Sheets"
           loading={exportingType === 'csv'}
           disabled={exportingType !== null}
           onPress={() => {
@@ -789,19 +774,19 @@ export function SettingsScreen({
         ) : null}
       </BottomSheet>
 
-      {/* System & Diagnostics Bottom Sheet */}
+      {/* App Info & Diagnostics Bottom Sheet */}
       <BottomSheet
-        visible={diagnosticsVisible}
-        title="System & Diagnostics"
-        onClose={() => setDiagnosticsVisible(false)}
+        visible={appInfoVisible}
+        title="App Info"
+        onClose={() => setAppInfoVisible(false)}
       >
         <SheetInfoRow label="Version" value={`v${APP_VERSION}`} />
         <SheetDivider />
-        <SheetInfoRow label="Storage" value="On this phone" />
+        <SheetInfoRow label="Storage" value="Local SQLite" />
         <SheetDivider />
         <SheetInfoRow
           label="Stock Check"
-          value={issueCount === 0 ? 'All Good' : `${issueCount} alerts`}
+          value={issueCount === 0 ? 'All good' : `${issueCount} alerts`}
           valueTone={issueCount === 0 ? 'ok' : 'warn'}
         />
         <SheetDivider />
@@ -814,10 +799,10 @@ export function SettingsScreen({
           icon="database-plus-outline"
           iconColor={theme.sheetAccent}
           title="Load Demo Sales"
-          subtitle="21 days of sample history"
+          subtitle="Add 21 days of sample data"
           loading={loadingSample}
           onPress={() => {
-            setDiagnosticsVisible(false);
+            setAppInfoVisible(false);
             setDemoConfirmVisible(true);
           }}
         />
@@ -827,8 +812,8 @@ export function SettingsScreen({
       <ConfirmSheet
         visible={demoConfirmVisible}
         title="Load Demo Sales?"
-        message="Adds 21 days of sample sales so you can test restock forecasts."
-        confirmLabel="Load Demo Sales"
+        message="Adds 21 days of sample sales to test restock lists."
+        confirmLabel="Add Demo Data"
         loading={loadingSample}
         onCancel={() => setDemoConfirmVisible(false)}
         onConfirm={() => {
@@ -852,8 +837,8 @@ function createStyles(theme: ThemeColors) {
     content: {
       paddingTop: 12,
       paddingHorizontal: 16,
-      paddingBottom: FLOATING_TAB_CLEARANCE + 20,
-      gap: 20,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 24,
+      gap: 18,
     },
     section: {
       gap: 6,
@@ -873,44 +858,21 @@ function createStyles(theme: ThemeColors) {
       overflow: 'hidden',
     },
     themeRow: {
+      minHeight: 58,
       paddingHorizontal: 14,
-      paddingVertical: 12,
-      gap: 10,
+      paddingVertical: 9,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
     },
-    themeRowTop: {
+    themeRowLeft: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 14,
     },
-    themeSegmentTrack: {
-      flexDirection: 'row',
-      backgroundColor: theme.surfaceSubtle,
-      borderRadius: 11,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: 3,
-      gap: 4,
-    },
-    themeSegmentBtn: {
-      flex: 1,
-      minHeight: 38,
-      borderRadius: 8,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-    },
-    themeSegmentBtnActive: {
-      backgroundColor: theme.accentDeep,
-    },
-    themeSegmentText: {
-      fontSize: 12.5,
-      fontFamily: FONTS.semiBold,
-      color: theme.textSecondary,
-    },
-    themeSegmentTextActive: {
-      color: '#FFFFFF',
-      fontFamily: FONTS.bold,
+    themeToggleWrap: {
+      width: 176,
     },
     row: {
       minHeight: 56,
@@ -994,34 +956,6 @@ function createStyles(theme: ThemeColors) {
       fontFamily: FONTS.semiBold,
       color: theme.dangerText,
       paddingTop: 8,
-    },
-    toastWrap: {
-      position: 'absolute',
-      left: 16,
-      right: 16,
-      bottom: FLOATING_TAB_CLEARANCE - 6,
-    },
-    toast: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: theme.sheetSurface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.sheetBorder,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      elevation: 10,
-      shadowColor: theme.shadow,
-      shadowOpacity: theme.isDark ? 0.5 : 0.14,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 },
-    },
-    toastText: {
-      flex: 1,
-      fontSize: 13,
-      fontFamily: FONTS.medium,
-      color: theme.textPrimary,
     },
   });
 }

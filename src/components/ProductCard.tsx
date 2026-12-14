@@ -17,13 +17,6 @@ export interface ProductCardProps {
   onPress: (product: Product) => void;
 }
 
-function formatSkuCode(product: Product): string {
-  if (product.barcode && product.barcode.trim().length > 0) {
-    return product.barcode.trim();
-  }
-  return product.id.toUpperCase();
-}
-
 export function ProductCard({
   product,
   cartQuantity = 0,
@@ -37,7 +30,6 @@ export function ProductCard({
     !isOutOfStock && product.current_stock <= product.low_stock_threshold;
   const atMaxStock = cartQuantity >= product.current_stock;
   const categoryDotColor = getCategoryDotColor(product.category);
-  const skuLabel = formatSkuCode(product);
 
   return (
     <ScalePressable
@@ -91,13 +83,10 @@ export function ProductCard({
         </View>
       </View>
 
-      {/* Body: Bold product name (max 2 lines) + muted SKU/code */}
+      {/* Body: Clean product name (up to 3 lines, no raw barcode clutter) */}
       <View style={styles.bodyBlock}>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text style={styles.name} numberOfLines={3}>
           {product.name}
-        </Text>
-        <Text style={styles.skuText} numberOfLines={1}>
-          {skuLabel}
         </Text>
       </View>
 
@@ -210,19 +199,14 @@ function createStyles(theme: ThemeColors) {
       color: theme.dangerText,
     },
     bodyBlock: {
-      gap: 3,
+      flex: 1,
+      justifyContent: 'center',
     },
     name: {
-      fontSize: 13.5,
+      fontSize: 14,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
-      lineHeight: 18.5,
-    },
-    skuText: {
-      fontSize: 10.5,
-      fontFamily: FONTS.regular,
-      color: theme.textMuted,
-      letterSpacing: 0.2,
+      lineHeight: 19,
     },
     bottomRow: {
       flexDirection: 'row',

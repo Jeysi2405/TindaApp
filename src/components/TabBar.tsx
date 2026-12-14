@@ -36,7 +36,7 @@ const TABS: readonly {
   { key: 'pos', label: 'POS', icon: 'storefront-outline' },
   { key: 'inventory', label: 'Stock', icon: 'cube-outline' },
   { key: 'restock', label: 'Restock', icon: 'bag-add-outline' },
-  { key: 'ledger', label: 'Ledger', icon: 'receipt-outline' },
+  { key: 'ledger', label: 'Sales', icon: 'receipt-outline' },
   { key: 'settings', label: 'Settings', icon: 'settings-outline' },
 ];
 
@@ -271,7 +271,7 @@ export function TabBar({
   return (
     <Animated.View
       style={[
-        styles.wrapper,
+        styles.container,
         {
           opacity: barOpacity,
           transform: [{ translateY: barTranslateY }],
@@ -279,41 +279,51 @@ export function TabBar({
       ]}
       pointerEvents={keyboardVisible ? 'none' : 'box-none'}
     >
-      <View style={styles.floatingBar} onLayout={handleBarLayout}>
-        {/* Material 3 icon-only tonal active indicator (~10% opacity) */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.activeIndicator,
-            {
-              opacity: indicatorOpacity,
-              transform: [{ translateX: indicatorX }],
-            },
-          ]}
-        />
+      {/* Subtle layered bottom fade so scrolled content never peeks awkwardly below the pill */}
+      <View pointerEvents="none" style={styles.fadeWrap}>
+        <View style={[styles.fadeBand, styles.fadeBand1]} />
+        <View style={[styles.fadeBand, styles.fadeBand2]} />
+        <View style={[styles.fadeBand, styles.fadeBand3]} />
+        <View style={[styles.fadeBand, styles.fadeBand4]} />
+      </View>
 
-        {TABS.map((tab) => {
-          const isActive = tab.key === activeTab;
-          const badgeCount =
-            tab.key === 'inventory'
-              ? lowStockCount
-              : tab.key === 'restock'
-                ? restockAlertCount
-                : 0;
+      <View style={styles.wrapper} pointerEvents="box-none">
+        <View style={styles.floatingBar} onLayout={handleBarLayout}>
+          {/* Material 3 icon-only tonal active indicator (~10% opacity) */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.activeIndicator,
+              {
+                opacity: indicatorOpacity,
+                transform: [{ translateX: indicatorX }],
+              },
+            ]}
+          />
 
-          return (
-            <TabItem
-              key={tab.key}
-              tab={tab}
-              isActive={isActive}
-              badgeCount={badgeCount}
-              theme={theme}
-              styles={styles}
-              reducedMotion={reducedMotion}
-              onPress={() => onSelectTab(tab.key)}
-            />
-          );
-        })}
+          {TABS.map((tab) => {
+            const isActive = tab.key === activeTab;
+            const badgeCount =
+              tab.key === 'inventory'
+                ? lowStockCount
+                : tab.key === 'restock'
+                  ? restockAlertCount
+                  : 0;
+
+            return (
+              <TabItem
+                key={tab.key}
+                tab={tab}
+                isActive={isActive}
+                badgeCount={badgeCount}
+                theme={theme}
+                styles={styles}
+                reducedMotion={reducedMotion}
+                onPress={() => onSelectTab(tab.key)}
+              />
+            );
+          })}
+        </View>
       </View>
     </Animated.View>
   );
@@ -321,11 +331,43 @@ export function TabBar({
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    wrapper: {
+    container: {
       position: 'absolute',
-      left: 16,
-      right: 16,
-      bottom: BOTTOM_SAFE_INSET,
+      left: 0,
+      right: 0,
+      bottom: 0,
+    },
+    fadeWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: BAR_HEIGHT + BOTTOM_SAFE_INSET + 20,
+      justifyContent: 'flex-end',
+    },
+    fadeBand: {
+      width: '100%',
+      backgroundColor: theme.background,
+    },
+    fadeBand1: {
+      height: 14,
+      opacity: 0.25,
+    },
+    fadeBand2: {
+      height: 16,
+      opacity: 0.58,
+    },
+    fadeBand3: {
+      height: 22,
+      opacity: 0.86,
+    },
+    fadeBand4: {
+      height: BOTTOM_SAFE_INSET + 32,
+      opacity: 0.98,
+    },
+    wrapper: {
+      paddingHorizontal: 16,
+      paddingBottom: BOTTOM_SAFE_INSET,
     },
     floatingBar: {
       height: BAR_HEIGHT,

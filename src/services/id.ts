@@ -28,9 +28,12 @@ export function roundCurrency(value: number): number {
 }
 
 /**
- * Formats a numeric PHP amount for display (e.g. "₱15.00").
+ * Formats a numeric PHP amount with thousands commas for display (e.g. "₱1,403.00").
  */
 export function formatPeso(amount: number): string {
   const safe = Number.isFinite(amount) ? roundCurrency(amount) : 0;
-  return `₱${safe.toFixed(2)}`;
+  const negative = safe < 0;
+  const [intPart, decPart] = Math.abs(safe).toFixed(2).split('.');
+  const withCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${negative ? '-' : ''}₱${withCommas}.${decPart}`;
 }
