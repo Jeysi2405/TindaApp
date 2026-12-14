@@ -12,6 +12,7 @@ import {
   Easing,
   FlatList,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -48,6 +49,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product } from '../types/models';
 import { hapticSelect, hapticSuccess } from '../utils/haptics';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 export interface InventoryScreenProps {
   refreshSignal: number;
@@ -74,7 +76,7 @@ function splitNameAndSpec(rawName: string): {
   return { title: trimmed, spec: null };
 }
 
-function RowDivider({
+const RowDivider = React.memo(function RowDivider({
   styles,
 }: {
   styles: ReturnType<typeof createStyles>;
@@ -84,7 +86,77 @@ function RowDivider({
       <View style={styles.divider} />
     </View>
   );
-}
+});
+
+const StockItemRow = React.memo(function StockItemRow({
+  item,
+  isFirst,
+  isLast,
+  styles,
+  onEdit,
+}: {
+  item: Product;
+  isFirst: boolean;
+  isLast: boolean;
+  styles: ReturnType<typeof createStyles>;
+  onEdit: (product: Product) => void;
+}) {
+  const isOut = item.current_stock <= 0;
+  const isLow = !isOut && item.current_stock <= item.low_stock_threshold;
+  const { title, spec } = splitNameAndSpec(item.name);
+
+  const rowContent = (
+    <Pressable
+      style={({ pressed }) => [
+        styles.groupRow,
+        isFirst && styles.groupRowFirst,
+        isLast && styles.groupRowLast,
+        pressed && styles.groupRowPressed,
+      ]}
+      onPress={() => onEdit(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Edit ${item.name}, ${formatPeso(item.unit_price)}, ${item.current_stock} left`}
+    >
+      <View style={styles.rowHeader}>
+        <Text style={styles.itemName}>{title}</Text>
+
+        <AnimatedPop
+          triggerKey={item.current_stock}
+          peakScale={1.12}
+          style={styles.stockRightWrap}
+        >
+          <Text
+            style={[
+              styles.stockText,
+              isOut
+                ? styles.stockTextOut
+                : isLow
+                  ? styles.stockTextLow
+                  : styles.stockTextOk,
+            ]}
+          >
+            {item.current_stock} left
+          </Text>
+        </AnimatedPop>
+      </View>
+
+      <View style={styles.rowFooter}>
+        <Text style={styles.metaSub} numberOfLines={1}>
+          {spec ? `${item.category} · ${spec}` : item.category}
+        </Text>
+        <Text style={styles.priceStrong} numberOfLines={1}>
+          {formatPeso(item.unit_price)}
+        </Text>
+      </View>
+    </Pressable>
+  );
+
+  return isFirst ? (
+    <SpotlightTarget id="stock-first-card">{rowContent}</SpotlightTarget>
+  ) : (
+    rowContent
+  );
+});
 
 export function InventoryScreen({
   refreshSignal,
@@ -101,6 +173,7 @@ export function InventoryScreen({
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 130);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [lowStockOnly, setLowStockOnly] = useState(initialLowStockOnly);
@@ -163,7 +236,7 @@ export function InventoryScreen({
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      listProducts(db, { search, lowStockOnly }),
+      listProducts(db, { search: debouncedSearch, lowStockOnly }),
       listProducts(db),
       listCategories(db),
     ])
@@ -180,7 +253,7 @@ export function InventoryScreen({
     return () => {
       cancelled = true;
     };
-  }, [db, search, lowStockOnly, refreshSignal]);
+  }, [db, debouncedSearch, lowStockOnly, refreshSignal]);
 
   const skuHealth = useMemo(() => {
     let healthy = 0;
@@ -278,6 +351,26 @@ export function InventoryScreen({
       showToast(`Deleted ${product.name}`, 'ok');
     },
     [db, onDataMutated, showToast]
+  );
+
+  const keyExtractor = useCallback((item: Product) => item.id, []);
+
+  const renderSeparator = useCallback(
+    () => <RowDivider styles={styles} />,
+    [styles]
+  );
+
+  const renderStockItem = useCallback(
+    ({ item, index }: { item: Product; index: number }) => (
+      <StockItemRow
+        item={item}
+        isFirst={index === 0}
+        isLast={index === products.length - 1}
+        styles={styles}
+        onEdit={handleOpenEdit}
+      />
+    ),
+    [handleOpenEdit, products.length, styles]
   );
 
   const searchTranslateX = searchExpandAnim.interpolate({
@@ -481,73 +574,17 @@ export function InventoryScreen({
       {/* Minimal Product Rows (tap any card once to open Edit Item) */}
       <FlatList
         data={products}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={14}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        updateCellsBatchingPeriod={30}
         contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <RowDivider styles={styles} />}
-        renderItem={({ item, index }) => {
-          const isOut = item.current_stock <= 0;
-          const isLow =
-            !isOut && item.current_stock <= item.low_stock_threshold;
-          const isFirst = index === 0;
-          const isLast = index === products.length - 1;
-          const { title, spec } = splitNameAndSpec(item.name);
-
-          const rowContent = (
-            <Pressable
-              style={({ pressed }) => [
-                styles.groupRow,
-                isFirst && styles.groupRowFirst,
-                isLast && styles.groupRowLast,
-                pressed && styles.groupRowPressed,
-              ]}
-              onPress={() => handleOpenEdit(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`Edit ${item.name}, ${formatPeso(item.unit_price)}, ${item.current_stock} left`}
-            >
-              {/* Top row: Full-width wrapping item title on left + Stock remaining on upper right */}
-              <View style={styles.rowHeader}>
-                <Text style={styles.itemName}>{title}</Text>
-
-                <AnimatedPop
-                  triggerKey={item.current_stock}
-                  peakScale={1.12}
-                  style={styles.stockRightWrap}
-                >
-                  <Text
-                    style={[
-                      styles.stockText,
-                      isOut
-                        ? styles.stockTextOut
-                        : isLow
-                          ? styles.stockTextLow
-                          : styles.stockTextOk,
-                    ]}
-                  >
-                    {item.current_stock} left
-                  </Text>
-                </AnimatedPop>
-              </View>
-
-              {/* Bottom row: Category · Spec on left + bold emerald Sell Price on right */}
-              <View style={styles.rowFooter}>
-                <Text style={styles.metaSub} numberOfLines={1}>
-                  {spec ? `${item.category} · ${spec}` : item.category}
-                </Text>
-                <Text style={styles.priceStrong} numberOfLines={1}>
-                  {formatPeso(item.unit_price)}
-                </Text>
-              </View>
-            </Pressable>
-          );
-
-          return index === 0 ? (
-            <SpotlightTarget id="stock-first-card">{rowContent}</SpotlightTarget>
-          ) : (
-            rowContent
-          );
-        }}
+        ItemSeparatorComponent={renderSeparator}
+        renderItem={renderStockItem}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>

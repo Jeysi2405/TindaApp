@@ -5,7 +5,7 @@ import {
 } from '../db/client';
 import type { UpdateCheckResult } from '../types/models';
 
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '1.2.2';
 
 /**
  * GitHub owner/repo derived from `git remote get-url origin`.

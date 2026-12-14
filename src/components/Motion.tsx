@@ -129,13 +129,13 @@ export function ScalePressable({
         Animated.parallel([
           Animated.timing(scale, {
             toValue: scaleTo,
-            duration: 90,
+            duration: 55,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true,
           }),
           Animated.timing(opacity, {
             toValue: pressOpacity,
-            duration: 90,
+            duration: 55,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true,
           }),
@@ -152,13 +152,13 @@ export function ScalePressable({
       Animated.parallel([
         Animated.spring(scale, {
           toValue: 1,
-          damping: 18,
-          stiffness: 320,
+          damping: 20,
+          stiffness: 360,
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 130,
+          duration: 110,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
@@ -199,17 +199,21 @@ export function FadeSlideIn({
   children,
   style,
   offsetY = 6,
+  startOpacity = 0,
   duration = 180,
   delay = 0,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   offsetY?: number;
+  startOpacity?: number;
   duration?: number;
   delay?: number;
 }) {
   const reducedMotion = useReducedMotion();
-  const [opacity] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [opacity] = useState(
+    () => new Animated.Value(reducedMotion ? 1 : startOpacity)
+  );
   const [translateY] = useState(
     () => new Animated.Value(reducedMotion ? 0 : offsetY)
   );

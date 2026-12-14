@@ -32,6 +32,11 @@ export {
 } from './FloatingToast';
 export { HeaderBar, type HeaderBarProps } from './HeaderBar';
 export {
+  LegalModal,
+  type LegalModalProps,
+  type LegalTabKey,
+} from './LegalModal';
+export {
   AnimatedCheckmark,
   AnimatedCurrency,
   AnimatedPop,
@@ -56,6 +61,10 @@ export {
   type ReceiptLineItem,
 } from './OfficialReceiptModal';
 export { OwnerLockGate, type OwnerLockGateProps } from './OwnerLockGate';
+export {
+  PaymentQrSetupModal,
+  type PaymentQrSetupModalProps,
+} from './PaymentQrSetupModal';
 export { PinSetupModal, type PinSetupModalProps } from './PinSetupModal';
 export { ProductCard, type ProductCardProps } from './ProductCard';
 export { QrPaymentModal, type QrPaymentModalProps } from './QrPaymentModal';

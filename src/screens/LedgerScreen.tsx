@@ -7,7 +7,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   ConfirmSheet,
   FadeSlideIn,
@@ -71,7 +78,7 @@ function formatShortTime(iso: string): string {
   });
 }
 
-function RowDivider({
+const RowDivider = React.memo(function RowDivider({
   styles,
 }: {
   styles: ReturnType<typeof createStyles>;
@@ -81,7 +88,110 @@ function RowDivider({
       <View style={styles.divider} />
     </View>
   );
-}
+});
+
+const SaleRowItem = React.memo(function SaleRowItem({
+  item,
+  isFirst,
+  isLast,
+  chevronColor,
+  styles,
+  onSelect,
+}: {
+  item: SaleWithItems;
+  isFirst: boolean;
+  isLast: boolean;
+  chevronColor: string;
+  styles: ReturnType<typeof createStyles>;
+  onSelect: (sale: SaleWithItems) => void;
+}) {
+  const totalUnits = item.items.reduce((sum, line) => sum + line.quantity, 0);
+  const unitsLabel = totalUnits === 1 ? '1 item' : `${totalUnits} items`;
+  const subLine =
+    item.change_amount > 0
+      ? `${unitsLabel} · Cash · Change ${formatPeso(item.change_amount)}`
+      : `${unitsLabel} · Cash`;
+
+  const rowView = (
+    <Pressable
+      style={({ pressed }) => [
+        styles.groupRow,
+        styles.saleRow,
+        isFirst && styles.groupRowFirst,
+        isLast && styles.groupRowLast,
+        pressed && styles.rowPressed,
+      ]}
+      onPress={() => onSelect(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Sale ${formatPeso(item.total_amount)}, ${unitsLabel}`}
+    >
+      <View style={styles.saleMain}>
+        <View style={styles.saleTopLine}>
+          <Text style={styles.saleTotal}>{formatPeso(item.total_amount)}</Text>
+          <Text style={styles.metaText}>{formatShortTime(item.created_at)}</Text>
+        </View>
+        <View style={styles.saleBottomLine}>
+          <Text style={styles.saleSummary} numberOfLines={1}>
+            {subLine}
+          </Text>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={19}
+            color={chevronColor}
+          />
+        </View>
+      </View>
+    </Pressable>
+  );
+
+  return isFirst ? (
+    <SpotlightTarget id="sales-first-row">{rowView}</SpotlightTarget>
+  ) : (
+    rowView
+  );
+});
+
+const MovementRowItem = React.memo(function MovementRowItem({
+  item,
+  isFirst,
+  isLast,
+  styles,
+}: {
+  item: StockMovementWithProduct;
+  isFirst: boolean;
+  isLast: boolean;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const positive = item.delta_quantity > 0;
+  return (
+    <View
+      style={[
+        styles.groupRow,
+        styles.movementRow,
+        isFirst && styles.groupRowFirst,
+        isLast && styles.groupRowLast,
+      ]}
+    >
+      <View style={styles.movementInfo}>
+        <Text style={styles.movementName} numberOfLines={1}>
+          {item.product_name}
+        </Text>
+        <Text style={styles.metaText}>
+          {REASON_LABELS[item.reason]} · {formatShortTime(item.created_at)}
+        </Text>
+      </View>
+
+      <Text
+        style={[
+          styles.deltaText,
+          positive ? styles.deltaTextPositive : styles.deltaTextNegative,
+        ]}
+      >
+        {positive ? `+${item.delta_quantity}` : `${item.delta_quantity}`}
+      </Text>
+    </View>
+  );
+});
 
 export function LedgerScreen({
   refreshSignal,
@@ -222,6 +332,48 @@ export function LedgerScreen({
     return saleToCancel.items.reduce((sum, l) => sum + l.quantity, 0);
   }, [saleToCancel]);
 
+  const handleSelectSale = useCallback((sale: SaleWithItems) => {
+    hapticSelect();
+    setSelectedSale(sale);
+  }, []);
+
+  const renderSeparator = useCallback(
+    () => <RowDivider styles={styles} />,
+    [styles]
+  );
+
+  const saleKeyExtractor = useCallback((item: SaleWithItems) => item.id, []);
+  const movementKeyExtractor = useCallback(
+    (item: StockMovementWithProduct) => item.id,
+    []
+  );
+
+  const renderSaleItem = useCallback(
+    ({ item, index }: { item: SaleWithItems; index: number }) => (
+      <SaleRowItem
+        item={item}
+        isFirst={index === 0}
+        isLast={index === sales.length - 1}
+        chevronColor={theme.textMuted}
+        styles={styles}
+        onSelect={handleSelectSale}
+      />
+    ),
+    [handleSelectSale, sales.length, styles, theme.textMuted]
+  );
+
+  const renderMovementItem = useCallback(
+    ({ item, index }: { item: StockMovementWithProduct; index: number }) => (
+      <MovementRowItem
+        item={item}
+        isFirst={index === 0}
+        isLast={index === movements.length - 1}
+        styles={styles}
+      />
+    ),
+    [movements.length, styles]
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.topSection}>
@@ -275,75 +427,23 @@ export function LedgerScreen({
       <FadeSlideIn
         key={section}
         style={styles.flexOne}
-        offsetY={5}
-        duration={160}
+        startOpacity={0.72}
+        offsetY={3}
+        duration={135}
       >
         {section === 'sales' ? (
           <FlatList
             data={sales}
-            keyExtractor={(item) => item.id}
+            keyExtractor={saleKeyExtractor}
             showsVerticalScrollIndicator={false}
+            removeClippedSubviews={Platform.OS === 'android'}
+            initialNumToRender={14}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            updateCellsBatchingPeriod={30}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <RowDivider styles={styles} />}
-            renderItem={({ item, index }) => {
-              const isFirst = index === 0;
-              const isLast = index === sales.length - 1;
-              const totalUnits = item.items.reduce(
-                (sum, line) => sum + line.quantity,
-                0
-              );
-              const unitsLabel =
-                totalUnits === 1 ? '1 item' : `${totalUnits} items`;
-              const subLine =
-                item.change_amount > 0
-                  ? `${unitsLabel} · Cash · Change ${formatPeso(item.change_amount)}`
-                  : `${unitsLabel} · Cash`;
-
-              const rowView = (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.groupRow,
-                    styles.saleRow,
-                    isFirst && styles.groupRowFirst,
-                    isLast && styles.groupRowLast,
-                    pressed && styles.rowPressed,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    setSelectedSale(item);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Sale ${formatPeso(item.total_amount)}, ${unitsLabel}`}
-                >
-                  <View style={styles.saleMain}>
-                    <View style={styles.saleTopLine}>
-                      <Text style={styles.saleTotal}>
-                        {formatPeso(item.total_amount)}
-                      </Text>
-                      <Text style={styles.metaText}>
-                        {formatShortTime(item.created_at)}
-                      </Text>
-                    </View>
-                    <View style={styles.saleBottomLine}>
-                      <Text style={styles.saleSummary} numberOfLines={1}>
-                        {subLine}
-                      </Text>
-                      <MaterialCommunityIcons
-                        name="chevron-right"
-                        size={19}
-                        color={theme.textMuted}
-                      />
-                    </View>
-                  </View>
-                </Pressable>
-              );
-
-              return index === 0 ? (
-                <SpotlightTarget id="sales-first-row">{rowView}</SpotlightTarget>
-              ) : (
-                rowView
-              );
-            }}
+            ItemSeparatorComponent={renderSeparator}
+            renderItem={renderSaleItem}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyTitle}>No sales yet.</Text>
@@ -373,48 +473,16 @@ export function LedgerScreen({
         ) : (
           <FlatList
             data={movements}
-            keyExtractor={(item) => item.id}
+            keyExtractor={movementKeyExtractor}
             showsVerticalScrollIndicator={false}
+            removeClippedSubviews={Platform.OS === 'android'}
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            windowSize={7}
+            updateCellsBatchingPeriod={30}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <RowDivider styles={styles} />}
-            renderItem={({ item, index }) => {
-              const positive = item.delta_quantity > 0;
-              const isFirst = index === 0;
-              const isLast = index === movements.length - 1;
-              return (
-                <View
-                  style={[
-                    styles.groupRow,
-                    styles.movementRow,
-                    isFirst && styles.groupRowFirst,
-                    isLast && styles.groupRowLast,
-                  ]}
-                >
-                  <View style={styles.movementInfo}>
-                    <Text style={styles.movementName} numberOfLines={1}>
-                      {item.product_name}
-                    </Text>
-                    <Text style={styles.metaText}>
-                      {REASON_LABELS[item.reason]} ·{' '}
-                      {formatShortTime(item.created_at)}
-                    </Text>
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.deltaText,
-                      positive
-                        ? styles.deltaTextPositive
-                        : styles.deltaTextNegative,
-                    ]}
-                  >
-                    {positive
-                      ? `+${item.delta_quantity}`
-                      : `${item.delta_quantity}`}
-                  </Text>
-                </View>
-              );
-            }}
+            ItemSeparatorComponent={renderSeparator}
+            renderItem={renderMovementItem}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyTitle}>No history yet.</Text>

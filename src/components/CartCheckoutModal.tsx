@@ -1,5 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useMemo, useRef, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -8,6 +9,11 @@ import {
   View,
 } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
+import {
+  getCachedPaymentQrConfig,
+  getPaymentQrConfig,
+  type PaymentQrConfig,
+} from '../services/paymentQrService';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
@@ -60,6 +66,7 @@ export function CartCheckoutModal({
   onClearCart,
   onCompleteSale,
 }: CartCheckoutModalProps) {
+  const db = useSQLiteContext();
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -67,9 +74,27 @@ export function CartCheckoutModal({
   const [cashText, setCashText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrConfig, setQrConfig] = useState<PaymentQrConfig | null>(
+    () => getCachedPaymentQrConfig() ?? null
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    getPaymentQrConfig(db)
+      .then((loaded) => {
+        if (!cancelled) {
+          setQrConfig(loaded);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [db, visible]);
 
   const totalAmount = useMemo(
     () =>
@@ -377,7 +402,13 @@ export function CartCheckoutModal({
                 size={22}
                 color={theme.sheetAccent}
               />
-              <Text style={styles.qrInlineText}>GCash · Maya · QRPh</Text>
+              <Text style={styles.qrInlineText} numberOfLines={1}>
+                {qrConfig?.imageUri
+                  ? qrConfig.accountName
+                    ? `${qrConfig.provider} · ${qrConfig.accountName}`
+                    : `${qrConfig.provider} QR ready`
+                  : 'No QR set up yet · Tap Show QR to add'}
+              </Text>
             </View>
           )}
         </ShakeView>
@@ -388,6 +419,7 @@ export function CartCheckoutModal({
         amountDue={totalAmount}
         onCancel={() => setQrModalOpen(false)}
         onPaymentReceived={handleQrPaymentReceived}
+        onQrConfigChanged={setQrConfig}
       />
     </>
   );

@@ -78,6 +78,17 @@ export {
   type SaleLineInput,
 } from './salesService';
 export {
+  PAYMENT_QR_PROVIDERS,
+  clearPaymentQrConfig,
+  getCachedPaymentQrConfig,
+  getPaymentQrConfig,
+  resetPaymentQrCache,
+  savePaymentQrConfig,
+  type PaymentQrConfig,
+  type PaymentQrProvider,
+  type SavePaymentQrInput,
+} from './paymentQrService';
+export {
   getSavedThemeMode,
   saveThemeMode,
 } from './themePreferenceService';

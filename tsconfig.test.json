@@ -18,6 +18,7 @@
   ],
   "exclude": [
     "src/services/nativeLiteRtBridge.ts",
-    "src/services/biometricsBridge.ts"
+    "src/services/biometricsBridge.ts",
+    "src/services/qrImageBridge.ts"
   ]
 }

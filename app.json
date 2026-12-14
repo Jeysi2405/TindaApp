@@ -2,7 +2,7 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 22,
+      "versionCode": 23,
       "userInterfaceStyle": "dark",
       "backgroundColor": "#000000",
       "adaptiveIcon": {
@@ -52,7 +52,13 @@
         }
       ],
       "expo-font",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow TindaApp to pick your store payment QR image from your gallery."
+        }
+      ]
     ],
     "extra": {
       "githubRepo": "Jeysi2405/TindaApp"

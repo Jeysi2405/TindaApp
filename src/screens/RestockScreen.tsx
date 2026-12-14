@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -63,6 +64,100 @@ const URGENCY_LABELS: Record<RestockUrgency, string> = {
   MEDIUM: 'Soon',
   OK: 'OK',
 };
+
+const RestockItemCard = React.memo(function RestockItemCard({
+  item,
+  isFirst,
+  isRestocking,
+  styles,
+  onMarkRestocked,
+}: {
+  item: RestockSuggestion;
+  isFirst: boolean;
+  isRestocking: boolean;
+  styles: ReturnType<typeof createStyles>;
+  onMarkRestocked: (suggestion: RestockSuggestion) => void;
+}) {
+  const roundedNeed = Math.round(item.predicted_7d_demand);
+  const roundedDaily = Math.round(item.avg_daily_7d);
+  const roundedRestockQty = Math.round(item.recommended_restock_qty);
+  const isUrgent = item.urgency === 'CRITICAL' || item.urgency === 'HIGH';
+
+  const restockButton = (
+    <ScalePressable
+      scaleTo={0.96}
+      haptic="medium"
+      contentStyle={[
+        styles.restockPill,
+        isUrgent ? styles.restockPillUrgent : styles.restockPillStandard,
+        isRestocking && styles.restockPillDisabled,
+      ]}
+      disabled={isRestocking}
+      onPress={() => onMarkRestocked(item)}
+    >
+      {isRestocking ? (
+        <ActivityIndicator size="small" color="#FFFFFF" />
+      ) : (
+        <Text style={styles.restockPillText}>Restock</Text>
+      )}
+    </ScalePressable>
+  );
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.productName} numberOfLines={2}>
+          {item.product_name}
+        </Text>
+
+        <View style={styles.urgencyInline}>
+          <Text
+            style={[
+              styles.urgencyLabel,
+              item.urgency === 'CRITICAL'
+                ? styles.urgencyTextCritical
+                : item.urgency === 'HIGH'
+                  ? styles.urgencyTextHigh
+                  : item.urgency === 'MEDIUM'
+                    ? styles.urgencyTextMedium
+                    : styles.urgencyTextOk,
+            ]}
+          >
+            {URGENCY_LABELS[item.urgency]}
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.metricsLine}>
+        {Math.round(item.current_stock)} left · Need {roundedNeed} · ~
+        {roundedDaily}/day
+      </Text>
+
+      {roundedRestockQty > 0 ? (
+        <View style={styles.actionRow}>
+          <View style={styles.buyInfo}>
+            <Text style={[styles.buyQty, isUrgent && styles.buyQtyUrgent]}>
+              +{roundedRestockQty} pcs
+            </Text>
+            <Text style={styles.buyCost}>
+              · {formatPeso(item.estimated_restock_cost)}
+            </Text>
+          </View>
+
+          {isFirst ? (
+            <SpotlightTarget id="restock-action">
+              {restockButton}
+            </SpotlightTarget>
+          ) : (
+            restockButton
+          )}
+        </View>
+      ) : (
+        <Text style={styles.stockedNote}>Enough stock for 7 days</Text>
+      )}
+    </View>
+  );
+});
 
 export function RestockScreen({
   refreshSignal,
@@ -255,6 +350,31 @@ export function RestockScreen({
     [stats.itemsNeedingRestock, suggestions.length]
   );
 
+  const handlePressRestockItem = useCallback(
+    (item: RestockSuggestion) => {
+      handleMarkAsRestocked(item).catch(() => {});
+    },
+    [handleMarkAsRestocked]
+  );
+
+  const keyExtractor = useCallback(
+    (item: RestockSuggestion) => item.product_id,
+    []
+  );
+
+  const renderRestockItem = useCallback(
+    ({ item, index }: { item: RestockSuggestion; index: number }) => (
+      <RestockItemCard
+        item={item}
+        isFirst={index === 0}
+        isRestocking={restockingId === item.product_id}
+        styles={styles}
+        onMarkRestocked={handlePressRestockItem}
+      />
+    ),
+    [handlePressRestockItem, restockingId, styles]
+  );
+
   const floatingToastData = useMemo<FloatingToastData | null>(() => {
     if (!toast) return null;
     return {
@@ -322,8 +442,13 @@ export function RestockScreen({
 
       <FlatList
         data={visibleSuggestions}
-        keyExtractor={(item) => item.product_id}
+        keyExtractor={keyExtractor}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        updateCellsBatchingPeriod={30}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -336,116 +461,7 @@ export function RestockScreen({
             progressBackgroundColor={theme.surface}
           />
         }
-        renderItem={({ item, index }) => {
-          const isRestocking = restockingId === item.product_id;
-          const roundedNeed = Math.round(item.predicted_7d_demand);
-          const roundedDaily = Math.round(item.avg_daily_7d);
-          const roundedRestockQty = Math.round(item.recommended_restock_qty);
-          const isUrgent =
-            item.urgency === 'CRITICAL' || item.urgency === 'HIGH';
-
-          return (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.productName} numberOfLines={2}>
-                  {item.product_name}
-                </Text>
-
-                <View style={styles.urgencyInline}>
-                  <Text
-                    style={[
-                      styles.urgencyLabel,
-                      item.urgency === 'CRITICAL'
-                        ? styles.urgencyTextCritical
-                        : item.urgency === 'HIGH'
-                          ? styles.urgencyTextHigh
-                          : item.urgency === 'MEDIUM'
-                            ? styles.urgencyTextMedium
-                            : styles.urgencyTextOk,
-                    ]}
-                  >
-                    {URGENCY_LABELS[item.urgency]}
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={styles.metricsLine}>
-                {Math.round(item.current_stock)} left · Need {roundedNeed} · ~
-                {roundedDaily}/day
-              </Text>
-
-              {roundedRestockQty > 0 ? (
-                <View style={styles.actionRow}>
-                  <View style={styles.buyInfo}>
-                    <Text
-                      style={[
-                        styles.buyQty,
-                        isUrgent && styles.buyQtyUrgent,
-                      ]}
-                    >
-                      +{roundedRestockQty} pcs
-                    </Text>
-                    <Text style={styles.buyCost}>
-                      · {formatPeso(item.estimated_restock_cost)}
-                    </Text>
-                  </View>
-
-                  {index === 0 ? (
-                    <SpotlightTarget id="restock-action">
-                      <ScalePressable
-                        scaleTo={0.96}
-                        haptic="medium"
-                        contentStyle={[
-                          styles.restockPill,
-                          isUrgent
-                            ? styles.restockPillUrgent
-                            : styles.restockPillStandard,
-                          isRestocking && styles.restockPillDisabled,
-                        ]}
-                        disabled={isRestocking}
-                        onPress={() => {
-                          handleMarkAsRestocked(item).catch(() => {});
-                        }}
-                      >
-                        {isRestocking ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <Text style={styles.restockPillText}>Restock</Text>
-                        )}
-                      </ScalePressable>
-                    </SpotlightTarget>
-                  ) : (
-                    <ScalePressable
-                      scaleTo={0.96}
-                      haptic="medium"
-                      contentStyle={[
-                        styles.restockPill,
-                        isUrgent
-                          ? styles.restockPillUrgent
-                          : styles.restockPillStandard,
-                        isRestocking && styles.restockPillDisabled,
-                      ]}
-                      disabled={isRestocking}
-                      onPress={() => {
-                        handleMarkAsRestocked(item).catch(() => {});
-                      }}
-                    >
-                      {isRestocking ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.restockPillText}>Restock</Text>
-                      )}
-                    </ScalePressable>
-                  )}
-                </View>
-              ) : (
-                <Text style={styles.stockedNote}>
-                  Enough stock for 7 days
-                </Text>
-              )}
-            </View>
-          );
-        }}
+        renderItem={renderRestockItem}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>

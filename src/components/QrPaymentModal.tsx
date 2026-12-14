@@ -1,6 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useSQLiteContext } from 'expo-sqlite';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
+import {
+  getCachedPaymentQrConfig,
+  getPaymentQrConfig,
+  type PaymentQrConfig,
+} from '../services/paymentQrService';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
@@ -10,128 +17,49 @@ import {
   SheetPrimaryButton,
   SheetQuietButton,
 } from './BottomSheet';
-
-const LOGO_MARK = require('../../assets/logo-mark.png');
+import { PaymentQrSetupModal } from './PaymentQrSetupModal';
 
 export interface QrPaymentModalProps {
   visible: boolean;
   amountDue: number;
   onCancel: () => void;
   onPaymentReceived: () => Promise<void>;
+  onQrConfigChanged?: (config: PaymentQrConfig | null) => void;
 }
-
-// 15x15 deterministic QRPh-style visual matrix (finder patterns + clean data modules)
-const QR_MATRIX: readonly string[] = [
-  '111111101011111',
-  '100000100110001',
-  '101110101010101',
-  '101110100110101',
-  '101110101110101',
-  '100000100010001',
-  '111111101011111',
-  '000000001100000',
-  '101101100011010',
-  '010010000001101',
-  '111111100010110',
-  '100000101101001',
-  '101110100110110',
-  '101110101001011',
-  '111111100110101',
-];
-
-function StoreQrCodeGraphic() {
-  return (
-    <View style={qrGraphicStyles.card}>
-      <View style={qrGraphicStyles.matrix}>
-        {QR_MATRIX.map((row, rIdx) => (
-          <View key={rIdx} style={qrGraphicStyles.row}>
-            {row.split('').map((cell, cIdx) => {
-              const inCenter = rIdx >= 6 && rIdx <= 8 && cIdx >= 6 && cIdx <= 8;
-              return (
-                <View
-                  key={cIdx}
-                  style={[
-                    qrGraphicStyles.cell,
-                    cell === '1' && !inCenter && qrGraphicStyles.cellDark,
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ))}
-
-        <View style={qrGraphicStyles.centerLogoWrap}>
-          <Image
-            source={LOGO_MARK}
-            style={qrGraphicStyles.centerLogo}
-            resizeMode="contain"
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const qrGraphicStyles = StyleSheet.create({
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E2E8F0',
-    alignSelf: 'center',
-  },
-  matrix: {
-    width: 176,
-    height: 176,
-    position: 'relative',
-    justifyContent: 'space-between',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  cell: {
-    width: 10.5,
-    height: 10.5,
-    borderRadius: 2,
-    backgroundColor: 'transparent',
-  },
-  cellDark: {
-    backgroundColor: '#0F172A',
-  },
-  centerLogoWrap: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    width: 40,
-    height: 40,
-    marginLeft: -20,
-    marginTop: -20,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 3,
-  },
-  centerLogo: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-  },
-});
 
 export function QrPaymentModal({
   visible,
   amountDue,
   onCancel,
   onPaymentReceived,
+  onQrConfigChanged,
 }: QrPaymentModalProps) {
+  const db = useSQLiteContext();
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [qrConfig, setQrConfig] = useState<PaymentQrConfig | null>(
+    () => getCachedPaymentQrConfig() ?? null
+  );
+  const [setupOpen, setSetupOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    getPaymentQrConfig(db)
+      .then((loaded) => {
+        if (!cancelled) {
+          setQrConfig(loaded);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [db, visible]);
 
   const handleConfirm = async () => {
     if (inFlightRef.current || submitting) return;
@@ -151,42 +79,106 @@ export function QrPaymentModal({
     }
   };
 
+  const hasQr = Boolean(qrConfig?.imageUri);
+
   return (
-    <BottomSheet
-      visible={visible}
-      title="QR"
-      dismissible={!submitting}
-      onClose={onCancel}
-      footer={
-        <>
-          <SheetPrimaryButton
-            label="Paid"
-            loading={submitting}
-            onPress={() => {
-              handleConfirm().catch(() => {});
-            }}
-          />
-          <SheetQuietButton
-            label="Cancel"
-            disabled={submitting}
-            onPress={onCancel}
-          />
-        </>
-      }
-    >
-      <View style={styles.body}>
-        <View style={styles.amountHeader}>
-          <Text style={styles.amountValue}>{formatPeso(amountDue)}</Text>
-          <Text style={styles.walletsLine}>GCash · Maya · QRPh</Text>
+    <>
+      <BottomSheet
+        visible={visible}
+        title="QR Payment"
+        dismissible={!submitting}
+        onClose={onCancel}
+        footer={
+          hasQr ? (
+            <>
+              <SheetPrimaryButton
+                label="Paid"
+                loading={submitting}
+                onPress={() => {
+                  handleConfirm().catch(() => {});
+                }}
+              />
+              <SheetQuietButton
+                label="Cancel"
+                disabled={submitting}
+                onPress={onCancel}
+              />
+            </>
+          ) : (
+            <>
+              <SheetPrimaryButton
+                label="Set Up QR"
+                onPress={() => setSetupOpen(true)}
+              />
+              <SheetQuietButton label="Cancel" onPress={onCancel} />
+            </>
+          )
+        }
+      >
+        <View style={styles.body}>
+          <View style={styles.amountHeader}>
+            <Text style={styles.amountValue}>{formatPeso(amountDue)}</Text>
+            {hasQr && qrConfig ? (
+              <Text style={styles.providerLine} numberOfLines={1}>
+                {qrConfig.accountName
+                  ? `${qrConfig.provider} · ${qrConfig.accountName}`
+                  : qrConfig.provider}
+              </Text>
+            ) : (
+              <Text style={styles.walletsLine}>GCash · Maya · QRPh</Text>
+            )}
+          </View>
+
+          {hasQr && qrConfig ? (
+            <>
+              <View style={styles.qrWhiteCard}>
+                <Image
+                  source={{ uri: qrConfig.imageUri }}
+                  style={styles.qrImage}
+                  resizeMode="contain"
+                  fadeDuration={0}
+                />
+              </View>
+
+              {qrConfig.accountNumber ? (
+                <Text style={styles.accountNumberText} numberOfLines={1}>
+                  {qrConfig.accountNumber}
+                </Text>
+              ) : null}
+
+              <Text style={styles.caption}>
+                Check payment before tapping Paid.
+              </Text>
+            </>
+          ) : (
+            <View style={styles.emptyQrBox}>
+              <MaterialCommunityIcons
+                name="qrcode-plus"
+                size={36}
+                color={theme.sheetAccent}
+              />
+              <Text style={styles.emptyQrTitle}>No payment QR set up yet</Text>
+              <Text style={styles.emptyQrDesc}>
+                Upload your store&apos;s GCash, Maya, or QRPh image once to
+                accept QR payments offline.
+              </Text>
+            </View>
+          )}
+
+          {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
         </View>
+      </BottomSheet>
 
-        <StoreQrCodeGraphic />
-
-        <Text style={styles.caption}>Check payment before tapping Paid.</Text>
-
-        {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-      </View>
-    </BottomSheet>
+      <PaymentQrSetupModal
+        visible={setupOpen}
+        initialConfig={qrConfig}
+        onClose={() => setSetupOpen(false)}
+        onSaved={(nextConfig) => {
+          setQrConfig(nextConfig);
+          onQrConfigChanged?.(nextConfig);
+        }}
+      />
+    </>
   );
 }
 
@@ -194,7 +186,7 @@ function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
     body: {
       alignItems: 'center',
-      gap: 18,
+      gap: 14,
       paddingVertical: 4,
     },
     amountHeader: {
@@ -205,11 +197,58 @@ function createStyles(theme: ThemeColors) {
       fontSize: 32,
       fontFamily: FONTS.extraBold,
       color: theme.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    providerLine: {
+      fontSize: 13.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.sheetAccent,
     },
     walletsLine: {
       fontSize: 13,
       fontFamily: FONTS.medium,
       color: theme.textSecondary,
+    },
+    qrWhiteCard: {
+      backgroundColor: '#FFFFFF',
+      padding: 14,
+      borderRadius: 16,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: '#E2E8F0',
+      alignSelf: 'center',
+    },
+    qrImage: {
+      width: 212,
+      height: 212,
+    },
+    accountNumberText: {
+      fontSize: 13.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    emptyQrBox: {
+      width: '100%',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 22,
+      paddingHorizontal: 18,
+      borderRadius: 16,
+      backgroundColor: theme.sheetInputBg,
+    },
+    emptyQrTitle: {
+      fontSize: 15,
+      fontFamily: FONTS.bold,
+      color: theme.textPrimary,
+      textAlign: 'center',
+    },
+    emptyQrDesc: {
+      fontSize: 13,
+      fontFamily: FONTS.regular,
+      color: theme.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+      maxWidth: 260,
     },
     caption: {
       fontSize: 12.5,

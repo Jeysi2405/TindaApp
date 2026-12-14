@@ -38,7 +38,7 @@ function parseNameAndSpec(rawName: string): {
   };
 }
 
-export function ProductCard({
+function ProductCardInner({
   product,
   cartQuantity = 0,
   onPress,
@@ -118,6 +118,18 @@ export function ProductCard({
     </ScalePressable>
   );
 }
+
+export const ProductCard = React.memo(
+  ProductCardInner,
+  (prev, next) =>
+    prev.cartQuantity === next.cartQuantity &&
+    prev.onPress === next.onPress &&
+    prev.product.id === next.product.id &&
+    prev.product.name === next.product.name &&
+    prev.product.unit_price === next.product.unit_price &&
+    prev.product.current_stock === next.product.current_stock &&
+    prev.product.low_stock_threshold === next.product.low_stock_threshold
+);
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({

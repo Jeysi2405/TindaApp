@@ -77,7 +77,7 @@ export const DOCK_BOTTOM_OFFSET = SYSTEM_GESTURE_BAR_INSET + 11;
 /** Top edge of the floating dock from the bottom of the viewport. */
 export const DOCK_TOP_EDGE = DOCK_BOTTOM_OFFSET + DOCK_HEIGHT;
 
-function TabItem({
+const TabItem = React.memo(function TabItem({
   tab,
   isActive,
   badgeCount,
@@ -207,7 +207,7 @@ function TabItem({
       </Animated.View>
     </Pressable>
   );
-}
+});
 
 /**
  * Floating segmented-capsule navigation bar (68dp height, 34dp pill radius,

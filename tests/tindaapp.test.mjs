@@ -77,6 +77,13 @@ const {
   markTutorialSeen,
   resetSeenTutorials,
 } = require('../.expo/test-dist/services/tutorialService.js');
+const {
+  clearPaymentQrConfig,
+  getCachedPaymentQrConfig,
+  getPaymentQrConfig,
+  resetPaymentQrCache,
+  savePaymentQrConfig,
+} = require('../.expo/test-dist/services/paymentQrService.js');
 
 /**
  * Wraps Node's real embedded SQLite engine (node:sqlite) into the exact
@@ -983,6 +990,39 @@ describe('TindaApp Offline SQLite Foundation', () => {
       const afterResetOne = await resetSeenTutorials(db, 'pos');
       assert.equal(afterResetOne.pos, undefined);
       assert.equal(afterResetOne.inventory, true);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('persists, caches, and clears store Payment QR settings offline in app_settings', async () => {
+    const db = createInMemorySqliteAdapter();
+    try {
+      resetPaymentQrCache();
+      await runMigrations(db);
+      assert.equal(await getPaymentQrConfig(db), null);
+      assert.equal(getCachedPaymentQrConfig(), null);
+
+      const saved = await savePaymentQrConfig(db, {
+        imageUri: 'file:///data/user/0/com.tindaapp.app/files/store_qr_1.png',
+        provider: 'GCash',
+        accountName: 'Aling Nena Store',
+        accountNumber: '0917 123 4567',
+      });
+      assert.equal(saved.provider, 'GCash');
+      assert.equal(saved.accountName, 'Aling Nena Store');
+      assert.equal(saved.accountNumber, '0917 123 4567');
+      assert.equal(getCachedPaymentQrConfig()?.imageUri, saved.imageUri);
+
+      resetPaymentQrCache();
+      const loaded = await getPaymentQrConfig(db);
+      assert.ok(loaded);
+      assert.equal(loaded.imageUri, saved.imageUri);
+      assert.equal(loaded.provider, 'GCash');
+
+      await clearPaymentQrConfig(db);
+      assert.equal(getCachedPaymentQrConfig(), null);
+      assert.equal(await getPaymentQrConfig(db), null);
     } finally {
       db.close();
     }

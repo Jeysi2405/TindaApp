@@ -29,6 +29,7 @@ import {
   CartCheckoutModal,
   DOCK_TOP_EDGE,
   FloatingToast,
+  LegalModal,
   OfficialReceiptModal,
   ProductCard,
   ScalePressable,
@@ -55,6 +56,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { CartItem, Product } from '../types/models';
 import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 export interface PosScreenProps {
   refreshSignal: number;
@@ -63,6 +65,7 @@ export interface PosScreenProps {
 }
 
 const ALL_ITEMS_LABEL = 'All';
+const POS_GRID_ROW_STRIDE = 146; // 136dp card height + 10dp row gap
 const TOP_INSET =
   Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 44;
 
@@ -212,10 +215,12 @@ export function PosScreen({
     useState<string>(ALL_ITEMS_LABEL);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 130);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<OfficialReceiptData | null>(
     null
   );
@@ -271,7 +276,7 @@ export function PosScreen({
       selectedCategory === ALL_ITEMS_LABEL ? 'All' : selectedCategory;
     Promise.all([
       listProducts(db, {
-        search,
+        search: debouncedSearch,
         category: categoryQuery,
       }),
       listCategories(db),
@@ -288,7 +293,7 @@ export function PosScreen({
     return () => {
       cancelled = true;
     };
-  }, [db, search, selectedCategory, refreshSignal]);
+  }, [db, debouncedSearch, selectedCategory, refreshSignal]);
 
   const [allProductsMap, setAllProductsMap] = useState<Record<string, Product>>(
     {}
@@ -506,6 +511,40 @@ export function PosScreen({
 
   const isFilteredCategory = selectedCategory !== ALL_ITEMS_LABEL;
 
+  const keyExtractor = useCallback((item: Product) => item.id, []);
+
+  const getGridItemLayout = useCallback(
+    (_data: ArrayLike<Product> | null | undefined, index: number) => {
+      const rowIndex = Math.floor(index / 2);
+      return {
+        length: POS_GRID_ROW_STRIDE,
+        offset: POS_GRID_ROW_STRIDE * rowIndex,
+        index,
+      };
+    },
+    []
+  );
+
+  const renderProductItem = useCallback(
+    ({ item, index }: { item: Product; index: number }) =>
+      index === 0 ? (
+        <SpotlightTarget id="pos-first-card" style={styles.gridFirstSlot}>
+          <ProductCard
+            product={item}
+            cartQuantity={cart[item.id] ?? 0}
+            onPress={handleAddToCart}
+          />
+        </SpotlightTarget>
+      ) : (
+        <ProductCard
+          product={item}
+          cartQuantity={cart[item.id] ?? 0}
+          onPress={handleAddToCart}
+        />
+      ),
+    [cart, handleAddToCart, styles.gridFirstSlot]
+  );
+
   const searchBarTranslateX = searchExpandAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [24, 0],
@@ -636,32 +675,22 @@ export function PosScreen({
       {/* 2-Column Direct Tap-to-Add Product Grid */}
       <FlatList
         data={products}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
         numColumns={2}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={Platform.OS === 'android'}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        updateCellsBatchingPeriod={30}
+        getItemLayout={getGridItemLayout}
         contentContainerStyle={[
           styles.gridContent,
           cartStats.count > 0 && styles.gridContentWithCart,
         ]}
         columnWrapperStyle={styles.gridRow}
-        renderItem={({ item, index }) =>
-          index === 0 ? (
-            <SpotlightTarget id="pos-first-card" style={styles.gridFirstSlot}>
-              <ProductCard
-                product={item}
-                cartQuantity={cart[item.id] ?? 0}
-                onPress={handleAddToCart}
-              />
-            </SpotlightTarget>
-          ) : (
-            <ProductCard
-              product={item}
-              cartQuantity={cart[item.id] ?? 0}
-              onPress={handleAddToCart}
-            />
-          )
-        }
+        renderItem={renderProductItem}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>
@@ -677,18 +706,40 @@ export function PosScreen({
                   : 'Try another category.'}
             </Text>
             {Object.keys(allProductsMap).length === 0 && onGoToAddItem ? (
-              <SpotlightTarget id="pos-empty-add" style={styles.emptyCtaWrap}>
-                <ScalePressable
-                  scaleTo={0.96}
-                  haptic="tap"
-                  contentStyle={styles.emptyCtaBtn}
-                  onPress={onGoToAddItem}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add Item"
+              <>
+                <SpotlightTarget
+                  id="pos-empty-add"
+                  style={styles.emptyCtaWrap}
                 >
-                  <Text style={styles.emptyCtaText}>+ Add Item</Text>
-                </ScalePressable>
-              </SpotlightTarget>
+                  <ScalePressable
+                    scaleTo={0.96}
+                    haptic="tap"
+                    contentStyle={styles.emptyCtaBtn}
+                    onPress={onGoToAddItem}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add Item"
+                  >
+                    <Text style={styles.emptyCtaText}>+ Add Item</Text>
+                  </ScalePressable>
+                </SpotlightTarget>
+                <Pressable
+                  style={styles.welcomeLegalBtn}
+                  onPress={() => {
+                    hapticSelect();
+                    setLegalOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Terms and Privacy Policy"
+                >
+                  <Text style={styles.welcomeLegalText}>
+                    By using TindaApp, you agree to our{' '}
+                    <Text style={styles.welcomeLegalLink}>
+                      Terms & Privacy Policy
+                    </Text>
+                    .
+                  </Text>
+                </Pressable>
+              </>
             ) : null}
           </View>
         }
@@ -807,6 +858,12 @@ export function PosScreen({
         visible={receiptData !== null}
         receipt={receiptData}
         onNewOrder={() => setReceiptData(null)}
+      />
+
+      <LegalModal
+        visible={legalOpen}
+        initialTab="terms"
+        onClose={() => setLegalOpen(false)}
       />
 
       <BarcodeScannerModal
@@ -1023,6 +1080,22 @@ function createStyles(theme: ThemeColors) {
       color: '#FFFFFF',
       fontSize: 14,
       fontFamily: FONTS.bold,
+    },
+    welcomeLegalBtn: {
+      marginTop: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+    },
+    welcomeLegalText: {
+      fontSize: 11.5,
+      fontFamily: FONTS.regular,
+      color: theme.textMuted,
+      textAlign: 'center',
+      lineHeight: 17,
+    },
+    welcomeLegalLink: {
+      fontFamily: FONTS.semiBold,
+      color: theme.sheetAccent,
     },
     cartDockWrap: {
       position: 'absolute',

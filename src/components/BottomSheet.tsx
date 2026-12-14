@@ -113,15 +113,15 @@ function BottomSheetContent({
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 1,
-        duration: 200,
+        duration: 180,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
       Animated.spring(slideY, {
         toValue: 0,
-        damping: 26,
-        stiffness: 290,
-        mass: 0.85,
+        damping: 28,
+        stiffness: 330,
+        mass: 0.8,
         useNativeDriver: true,
       }),
     ]).start();

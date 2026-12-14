@@ -56,6 +56,7 @@ import {
 } from './src/screens';
 import {
   getOwnerLockStatus,
+  getPaymentQrConfig,
   getSeenTutorials,
   listCachedRestockSuggestions,
   listProducts,
@@ -152,10 +153,11 @@ function TindaAppShell() {
   });
   const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
 
-  // Schedule offline periodic Android WorkManager forecast refresh once on launch
+  // Schedule offline periodic Android WorkManager forecast refresh & warm QR cache once on launch
   useEffect(() => {
     scheduleBackgroundForecastAsync(6).catch(() => {});
-  }, []);
+    getPaymentQrConfig(db).catch(() => {});
+  }, [db]);
 
   // Re-lock Owner tabs automatically when app goes to background
   useEffect(() => {
@@ -364,8 +366,9 @@ function TindaAppShell() {
       <FadeSlideIn
         key={`${activeTab}-${isLocked ? 'locked' : 'open'}`}
         style={styles.body}
-        offsetY={5}
-        duration={180}
+        startOpacity={0.72}
+        offsetY={3}
+        duration={135}
       >
         {isLocked ? (
           <OwnerLockGate

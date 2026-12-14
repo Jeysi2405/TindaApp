@@ -15,6 +15,8 @@ import {
   ConfirmSheet,
   FadeSlideIn,
   FloatingToast,
+  LegalModal,
+  PaymentQrSetupModal,
   PinSetupModal,
   PulsingRadarIcon,
   SheetActionRow,
@@ -24,6 +26,7 @@ import {
   SpotlightTarget,
   UpdateModal,
   type FloatingToastData,
+  type LegalTabKey,
   type SegmentedOption,
 } from '../components';
 import { seedInitialProducts } from '../db';
@@ -37,6 +40,7 @@ import {
   getLastBackupMetadata,
   getLastUpdateCheckResult,
   getOwnerLockStatus,
+  getPaymentQrConfig,
   recordLastBackupMetadata,
   refreshDemandForecasts,
   seedDemoSalesHistory,
@@ -44,6 +48,7 @@ import {
   verifyStockIntegrity,
   type LocalBackupMetadata,
   type OwnerLockStatus,
+  type PaymentQrConfig,
 } from '../services';
 import {
   getBiometricCapabilityAsync,
@@ -166,6 +171,10 @@ export function SettingsScreen({
   const [lastBackup, setLastBackup] = useState<LocalBackupMetadata | null>(
     null
   );
+  const [paymentQr, setPaymentQr] = useState<PaymentQrConfig | null>(null);
+  const [qrSetupVisible, setQrSetupVisible] = useState(false);
+  const [legalVisible, setLegalVisible] = useState(false);
+  const [legalInitialTab, setLegalInitialTab] = useState<LegalTabKey>('terms');
   const [pinModalMode, setPinModalMode] = useState<'enable' | 'disable' | null>(
     null
   );
@@ -214,6 +223,7 @@ export function SettingsScreen({
       getOwnerLockStatus(db),
       getBiometricCapabilityAsync(),
       getLastBackupMetadata(db),
+      getPaymentQrConfig(db),
     ])
       .then(
         ([
@@ -223,6 +233,7 @@ export function SettingsScreen({
           ownerLock,
           bioCap,
           backupMeta,
+          qrCfg,
         ]) => {
           if (!cancelled) {
             setWorkerStatus(status);
@@ -231,6 +242,7 @@ export function SettingsScreen({
             setLockStatus(ownerLock);
             setBiometrics(bioCap);
             setLastBackup(backupMeta);
+            setPaymentQr(qrCfg);
           }
         }
       )
@@ -474,6 +486,35 @@ export function SettingsScreen({
                 </View>
               </View>
             </SpotlightTarget>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              onPress={() => {
+                hapticSelect();
+                setQrSetupVisible(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Payment QR"
+            >
+              <BareRowIcon name="qrcode" styles={styles} />
+              <View style={styles.rowTextBlock}>
+                <Text style={styles.rowTitle}>Payment QR</Text>
+                <Text style={styles.rowSubtitle} numberOfLines={1}>
+                  {paymentQr?.imageUri
+                    ? paymentQr.accountName
+                      ? `${paymentQr.provider} · ${paymentQr.accountName}`
+                      : `${paymentQr.provider} saved`
+                    : 'Add GCash, Maya or QRPh'}
+                </Text>
+              </View>
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={20}
+                color={theme.textMuted}
+              />
+            </Pressable>
 
             <View style={styles.divider} />
 
@@ -721,6 +762,31 @@ export function SettingsScreen({
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               onPress={() => {
                 hapticSelect();
+                setLegalInitialTab('terms');
+                setLegalVisible(true);
+              }}
+              accessibilityRole="button"
+            >
+              <BareRowIcon name="file-document-outline" styles={styles} />
+              <View style={styles.rowTextBlock}>
+                <Text style={styles.rowTitle}>Legal</Text>
+                <Text style={styles.rowSubtitle} numberOfLines={1}>
+                  Terms, Privacy & Disclaimers
+                </Text>
+              </View>
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={20}
+                color={theme.textMuted}
+              />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              onPress={() => {
+                hapticSelect();
                 setAppInfoVisible(true);
               }}
               accessibilityRole="button"
@@ -742,10 +808,51 @@ export function SettingsScreen({
             </Pressable>
           </View>
         </View>
+
+        {/* Subtle non-intrusive legal agreement footer */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.legalFooterBtn,
+            pressed && styles.legalFooterPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            setLegalInitialTab('privacy');
+            setLegalVisible(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Terms and Privacy Policy"
+        >
+          <Text style={styles.legalFooterText}>
+            By using TindaApp, you agree to our{' '}
+            <Text style={styles.legalFooterLink}>Terms & Privacy Policy</Text>.
+          </Text>
+        </Pressable>
       </ScrollView>
 
       {/* Sleek slide-up / fade-out status toast above nav bar */}
       <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
+
+      {/* Store Payment QR Setup Sheet */}
+      <PaymentQrSetupModal
+        visible={qrSetupVisible}
+        initialConfig={paymentQr}
+        onClose={() => setQrSetupVisible(false)}
+        onSaved={(nextConfig) => {
+          setPaymentQr(nextConfig);
+          showToast(
+            nextConfig ? 'Payment QR saved' : 'Payment QR removed',
+            'ok'
+          );
+        }}
+      />
+
+      {/* Legal Documents Sheet (Terms, Privacy, Disclaimers) */}
+      <LegalModal
+        visible={legalVisible}
+        initialTab={legalInitialTab}
+        onClose={() => setLegalVisible(false)}
+      />
 
       {/* App Lock Bottom Sheet */}
       <PinSetupModal
@@ -1019,6 +1126,25 @@ function createStyles(theme: ThemeColors) {
       fontFamily: FONTS.semiBold,
       color: theme.dangerText,
       paddingTop: 8,
+    },
+    legalFooterBtn: {
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      alignItems: 'center',
+    },
+    legalFooterPressed: {
+      opacity: 0.7,
+    },
+    legalFooterText: {
+      fontSize: 11.5,
+      fontFamily: FONTS.regular,
+      color: theme.textMuted,
+      textAlign: 'center',
+      lineHeight: 17,
+    },
+    legalFooterLink: {
+      fontFamily: FONTS.semiBold,
+      color: theme.sheetAccent,
     },
   });
 }
