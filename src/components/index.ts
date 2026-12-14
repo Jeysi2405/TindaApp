@@ -23,9 +23,17 @@ export {
   type HapticKind,
   type ScalePressableProps,
 } from './Motion';
+export {
+  OfficialReceiptModal,
+  type OfficialReceiptData,
+  type OfficialReceiptModalProps,
+  type PaymentMethod,
+  type ReceiptLineItem,
+} from './OfficialReceiptModal';
 export { OwnerLockGate, type OwnerLockGateProps } from './OwnerLockGate';
 export { PinSetupModal, type PinSetupModalProps } from './PinSetupModal';
 export { ProductCard, type ProductCardProps } from './ProductCard';
+export { QrPaymentModal, type QrPaymentModalProps } from './QrPaymentModal';
 export {
   StockDeltaModal,
   type StockDeltaModalProps,

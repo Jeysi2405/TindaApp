@@ -64,6 +64,10 @@ const {
   getLastBackupMetadata,
   recordLastBackupMetadata,
 } = require('../.expo/test-dist/services/backupService.js');
+const {
+  getSavedThemeMode,
+  saveThemeMode,
+} = require('../.expo/test-dist/services/themePreferenceService.js');
 
 /**
  * Wraps Node's real embedded SQLite engine (node:sqlite) into the exact
@@ -828,6 +832,22 @@ describe('TindaApp Offline SQLite Foundation', () => {
       const meta = await getLastBackupMetadata(db);
       assert.ok(meta);
       assert.equal(meta.fileName, bundle.fileName);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('persists Pitch Black Dark (default) and Light theme preferences in app_settings', async () => {
+    const db = createInMemorySqliteAdapter();
+    try {
+      await runMigrations(db);
+      assert.equal(await getSavedThemeMode(db), 'dark');
+
+      await saveThemeMode(db, 'light');
+      assert.equal(await getSavedThemeMode(db), 'light');
+
+      await saveThemeMode(db, 'dark');
+      assert.equal(await getSavedThemeMode(db), 'dark');
     } finally {
       db.close();
     }

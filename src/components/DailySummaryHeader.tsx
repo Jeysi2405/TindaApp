@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticSelect } from '../utils/haptics';
 import { AnimatedPop } from './Motion';
@@ -14,9 +15,6 @@ export interface DailySummaryHeaderProps {
   onPressSales?: () => void;
 }
 
-/**
- * Unified horizontal daily summary bar at the top of the Sell screen.
- */
 export function DailySummaryHeader({
   todayRevenue,
   todayTransactions,
@@ -24,6 +22,8 @@ export function DailySummaryHeader({
   onPressLowStock,
   onPressSales,
 }: DailySummaryHeaderProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const hasLowStock = lowStockCount > 0;
 
   return (
@@ -113,81 +113,83 @@ export function DailySummaryHeader({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    backgroundColor: DARK_THEME.background,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: DARK_THEME.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    overflow: 'hidden',
-  },
-  segment: {
-    flex: 1,
-    minHeight: 54,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    justifyContent: 'center',
-  },
-  segmentWide: {
-    flex: 1.45,
-  },
-  segmentPressed: {
-    backgroundColor: DARK_THEME.surfaceElevated,
-  },
-  divider: {
-    width: 1,
-    height: 28,
-    backgroundColor: DARK_THEME.border,
-  },
-  label: {
-    fontSize: 10,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textMuted,
-    letterSpacing: 0.6,
-  },
-  valueRevenue: {
-    fontSize: 16,
-    fontFamily: FONTS.extraBold,
-    color: DARK_THEME.accentBright,
-    marginTop: 2,
-  },
-  value: {
-    fontSize: 16,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
-    marginTop: 2,
-  },
-  lowValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  dotWarn: {
-    backgroundColor: DARK_THEME.warnText,
-  },
-  dotOk: {
-    backgroundColor: DARK_THEME.okText,
-  },
-  valueWarn: {
-    color: DARK_THEME.warnText,
-    marginTop: 0,
-  },
-  valueOk: {
-    color: DARK_THEME.okText,
-    marginTop: 0,
-  },
-});
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
+    wrapper: {
+      backgroundColor: theme.background,
+      paddingHorizontal: 12,
+      paddingTop: 10,
+      paddingBottom: 6,
+    },
+    strip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.border,
+      overflow: 'hidden',
+    },
+    segment: {
+      flex: 1,
+      minHeight: 52,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      justifyContent: 'center',
+    },
+    segmentWide: {
+      flex: 1.45,
+    },
+    segmentPressed: {
+      backgroundColor: theme.surfaceElevated,
+    },
+    divider: {
+      width: 1,
+      height: 28,
+      backgroundColor: theme.border,
+    },
+    label: {
+      fontSize: 10,
+      fontFamily: FONTS.semiBold,
+      color: theme.textMuted,
+      letterSpacing: 0.6,
+    },
+    valueRevenue: {
+      fontSize: 15.5,
+      fontFamily: FONTS.extraBold,
+      color: theme.accentBright,
+      marginTop: 2,
+    },
+    value: {
+      fontSize: 15.5,
+      fontFamily: FONTS.bold,
+      color: theme.textPrimary,
+      marginTop: 2,
+    },
+    lowValueRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 2,
+    },
+    statusDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    dotWarn: {
+      backgroundColor: theme.warnSolid,
+    },
+    dotOk: {
+      backgroundColor: theme.okSolid,
+    },
+    valueWarn: {
+      color: theme.warnText,
+      marginTop: 0,
+    },
+    valueOk: {
+      color: theme.okText,
+      marginTop: 0,
+    },
+  });
+}

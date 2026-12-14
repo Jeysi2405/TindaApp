@@ -23,7 +23,11 @@ import {
   androidLiteRtBackend,
   triggerImmediateBackgroundForecastAsync,
 } from '../services/nativeLiteRtBridge';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import {
+  FLOATING_TAB_CLEARANCE,
+  type ThemeColors,
+} from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { RestockSuggestion, RestockUrgency } from '../types/models';
 import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
@@ -59,6 +63,8 @@ export function RestockScreen({
   onDataMutated,
 }: RestockScreenProps) {
   const db = useSQLiteContext();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [suggestions, setSuggestions] = useState<RestockSuggestion[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
@@ -312,9 +318,9 @@ export function RestockScreen({
             onRefresh={() => {
               handleRefresh().catch(() => {});
             }}
-            tintColor={DARK_THEME.accentBright}
-            colors={[DARK_THEME.accent]}
-            progressBackgroundColor={DARK_THEME.surface}
+            tintColor={theme.accentBright}
+            colors={[theme.accent]}
+            progressBackgroundColor={theme.surface}
           />
         }
         renderItem={({ item }) => {
@@ -469,13 +475,14 @@ export function RestockScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
   },
   topSection: {
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 8,
@@ -484,10 +491,10 @@ const styles = StyleSheet.create({
   summaryStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     overflow: 'hidden',
   },
   summarySegment: {
@@ -503,32 +510,32 @@ const styles = StyleSheet.create({
   summaryDivider: {
     width: 1,
     height: 28,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
   },
   summaryLabel: {
     fontSize: 10,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
     letterSpacing: 0.6,
   },
   summaryValue: {
     fontSize: 16,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     marginTop: 2,
   },
   summaryCostValue: {
     fontSize: 16,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.brandOrange,
+    color: theme.brandOrange,
     marginTop: 2,
   },
   segmentedTrack: {
     flexDirection: 'row',
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 3,
     gap: 3,
   },
@@ -541,15 +548,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   segmentBtnActive: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
   },
   segmentText: {
     fontSize: 12.5,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   segmentTextActive: {
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     fontFamily: FONTS.bold,
   },
   listContent: {
@@ -559,10 +566,10 @@ const styles = StyleSheet.create({
     paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
   card: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 13,
     gap: 7,
   },
@@ -582,14 +589,14 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 14.5,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     lineHeight: 20,
     flexShrink: 1,
   },
   mlBadge: {
-    backgroundColor: DARK_THEME.mlBg,
+    backgroundColor: theme.mlBg,
     borderWidth: 1,
-    borderColor: DARK_THEME.mlBorder,
+    borderColor: theme.mlBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
@@ -597,7 +604,7 @@ const styles = StyleSheet.create({
   mlBadgeText: {
     fontSize: 9.5,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.mlText,
+    color: theme.mlText,
     letterSpacing: 0.5,
   },
   urgencyInline: {
@@ -612,37 +619,37 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   dotCritical: {
-    backgroundColor: DARK_THEME.dangerSolid,
+    backgroundColor: theme.dangerSolid,
   },
   dotHigh: {
-    backgroundColor: DARK_THEME.warnSolid,
+    backgroundColor: theme.warnSolid,
   },
   dotMedium: {
-    backgroundColor: DARK_THEME.infoText,
+    backgroundColor: theme.infoText,
   },
   dotOk: {
-    backgroundColor: DARK_THEME.okSolid,
+    backgroundColor: theme.okSolid,
   },
   urgencyLabel: {
     fontSize: 11.5,
     fontFamily: FONTS.semiBold,
   },
   urgencyTextCritical: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
   },
   urgencyTextHigh: {
-    color: DARK_THEME.warnText,
+    color: theme.warnText,
   },
   urgencyTextMedium: {
-    color: DARK_THEME.infoText,
+    color: theme.infoText,
   },
   urgencyTextOk: {
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   metricsLine: {
     fontSize: 12.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   actionRow: {
     flexDirection: 'row',
@@ -660,15 +667,15 @@ const styles = StyleSheet.create({
   buyQty: {
     fontSize: 14.5,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   buyQtyUrgent: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
   },
   buyCost: {
     fontSize: 13,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   restockPill: {
     minHeight: 44,
@@ -678,13 +685,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   restockPillUrgent: {
-    backgroundColor: DARK_THEME.dangerSolid,
+    backgroundColor: theme.dangerSolid,
   },
   restockPillStandard: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: theme.accentDeep,
   },
   restockPillDisabled: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
   },
   restockPillText: {
     color: '#FFFFFF',
@@ -694,7 +701,7 @@ const styles = StyleSheet.create({
   stockedNote: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.okText,
+    color: theme.okText,
     marginTop: 2,
   },
   emptyBox: {
@@ -706,12 +713,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   emptyText: {
     fontSize: 13,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     textAlign: 'center',
   },
   toastWrap: {
@@ -725,16 +732,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingLeft: 14,
     paddingRight: 8,
     paddingVertical: 10,
     elevation: 10,
-    shadowColor: '#020617',
-    shadowOpacity: 0.45,
+    shadowColor: theme.shadow,
+    shadowOpacity: theme.isDark ? 0.5 : 0.14,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
   },
@@ -742,7 +749,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   undoBtn: {
     minHeight: 36,
@@ -752,11 +759,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   undoBtnPressed: {
-    backgroundColor: DARK_THEME.accentTranslucent,
+    backgroundColor: theme.accentTranslucent,
   },
   undoText: {
     fontSize: 13,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
-});
+  });
+}

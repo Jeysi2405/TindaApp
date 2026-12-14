@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Platform,
@@ -8,7 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticSelect } from '../utils/haptics';
 import { AnimatedPop } from './Motion';
@@ -30,7 +31,7 @@ const TABS: readonly {
 }[] = [
   {
     key: 'pos',
-    label: 'Sell',
+    label: 'POS',
     icon: 'storefront-outline',
     activeIcon: 'storefront',
   },
@@ -64,11 +65,15 @@ function FloatingTabItem({
   tab,
   isActive,
   badgeCount,
+  theme,
+  styles,
   onPress,
 }: {
   tab: (typeof TABS)[number];
   isActive: boolean;
   badgeCount: number;
+  theme: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
   onPress: () => void;
 }) {
   const [scaleAnim] = useState(() => new Animated.Value(1));
@@ -90,7 +95,7 @@ function FloatingTabItem({
     ]).start();
   }, [isActive, pillAnim, scaleAnim]);
 
-  const tintColor = isActive ? '#FFFFFF' : DARK_THEME.tabInactive;
+  const tintColor = isActive ? '#FFFFFF' : theme.tabInactive;
 
   return (
     <Pressable
@@ -186,6 +191,9 @@ export function TabBar({
   lowStockCount,
   restockAlertCount,
 }: TabBarProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   return (
     <View style={styles.wrapper} pointerEvents="box-none">
       <View style={styles.floatingBar}>
@@ -204,6 +212,8 @@ export function TabBar({
               tab={tab}
               isActive={isActive}
               badgeCount={badgeCount}
+              theme={theme}
+              styles={styles}
               onPress={() => onSelectTab(tab.key)}
             />
           );
@@ -213,93 +223,95 @@ export function TabBar({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: Platform.OS === 'ios' ? 20 : 14,
-  },
-  floatingBar: {
-    flexDirection: 'row',
-    backgroundColor: DARK_THEME.tabSurface,
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    gap: 3,
-    elevation: 14,
-    shadowColor: '#020617',
-    shadowOpacity: 0.55,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-  },
-  tabButton: {
-    flex: 1,
-    minHeight: 54,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  activePillBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: DARK_THEME.accentDeep,
-    borderWidth: 1,
-    borderColor: DARK_THEME.accent,
-    borderRadius: 22,
-  },
-  itemContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  iconWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: {
-    fontSize: 10,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.tabInactive,
-    letterSpacing: 0.1,
-  },
-  labelActive: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-  },
-  badge: {
-    position: 'absolute',
-    top: -5,
-    right: -11,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: DARK_THEME.tabSurface,
-  },
-  badgeLowStock: {
-    backgroundColor: DARK_THEME.brandAmber,
-  },
-  badgeRestock: {
-    backgroundColor: DARK_THEME.dangerSolid,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontFamily: FONTS.extraBold,
-  },
-  badgeTextDark: {
-    color: '#0F172A',
-  },
-});
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
+    wrapper: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      bottom: Platform.OS === 'ios' ? 20 : 14,
+    },
+    floatingBar: {
+      flexDirection: 'row',
+      backgroundColor: theme.tabSurface,
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: theme.border,
+      paddingHorizontal: 6,
+      paddingVertical: 6,
+      gap: 3,
+      elevation: 14,
+      shadowColor: theme.shadow,
+      shadowOpacity: theme.isDark ? 0.6 : 0.14,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
+    },
+    tabButton: {
+      flex: 1,
+      minHeight: 54,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    activePillBg: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.accentDeep,
+      borderWidth: 1,
+      borderColor: theme.accent,
+      borderRadius: 22,
+    },
+    itemContent: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+    },
+    iconWrap: {
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    label: {
+      fontSize: 10,
+      fontFamily: FONTS.semiBold,
+      color: theme.tabInactive,
+      letterSpacing: 0.1,
+    },
+    labelActive: {
+      color: '#FFFFFF',
+      fontFamily: FONTS.bold,
+    },
+    badge: {
+      position: 'absolute',
+      top: -5,
+      right: -11,
+      minWidth: 16,
+      height: 16,
+      borderRadius: 8,
+      paddingHorizontal: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: theme.tabSurface,
+    },
+    badgeLowStock: {
+      backgroundColor: '#F59E0B',
+    },
+    badgeRestock: {
+      backgroundColor: theme.dangerSolid,
+    },
+    badgeText: {
+      color: '#FFFFFF',
+      fontSize: 9,
+      fontFamily: FONTS.extraBold,
+    },
+    badgeTextDark: {
+      color: '#0F172A',
+    },
+  });
+}

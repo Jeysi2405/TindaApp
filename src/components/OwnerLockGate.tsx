@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import { FLOATING_TAB_CLEARANCE, type ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticError, hapticSuccess } from '../utils/haptics';
 import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
@@ -31,6 +32,8 @@ export function OwnerLockGate({
   onBiometricUnlock,
   onUnlocked,
 }: OwnerLockGateProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [entered, setEntered] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -165,31 +168,32 @@ export function OwnerLockGate({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   flexOne: {
     flex: 1,
   },
   container: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
     justifyContent: 'center',
     padding: 16,
     paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   card: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 22,
     padding: 20,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     gap: 12,
   },
   badge: {
-    backgroundColor: DARK_THEME.accentTranslucent,
+    backgroundColor: theme.accentTranslucent,
     borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
-    color: DARK_THEME.accentBright,
+    borderColor: theme.accentBorder,
+    color: theme.accentBright,
     fontSize: 10,
     fontFamily: FONTS.extraBold,
     letterSpacing: 0.8,
@@ -201,13 +205,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     textAlign: 'center',
   },
   dotsRow: {
@@ -220,15 +224,15 @@ const styles = StyleSheet.create({
     height: 15,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: theme.borderStrong,
     backgroundColor: 'transparent',
   },
   dotFilled: {
-    borderColor: DARK_THEME.accentBright,
-    backgroundColor: DARK_THEME.accentBright,
+    borderColor: theme.accent,
+    backgroundColor: theme.accent,
   },
   errorText: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
     fontSize: 12,
     fontFamily: FONTS.semiBold,
     textAlign: 'center',
@@ -246,24 +250,24 @@ const styles = StyleSheet.create({
   keyBtn: {
     minHeight: 56,
     borderRadius: 14,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyBtnUtility: {
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: theme.surfaceSubtle,
   },
   keyText: {
     fontSize: 21,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   keyUtilityText: {
     fontSize: 13,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   bioWrap: {
     width: '100%',
@@ -273,7 +277,7 @@ const styles = StyleSheet.create({
   bioBtn: {
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -282,4 +286,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: FONTS.bold,
   },
-});
+  });
+}

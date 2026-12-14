@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,7 +12,8 @@ import {
   View,
 } from 'react-native';
 import type { CreateProductInput } from '../services';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticError, hapticSelect } from '../utils/haptics';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -40,6 +41,8 @@ export function AddProductModal({
   onClose,
   onCreateProduct,
 }: AddProductModalProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
   const [category, setCategory] = useState('Beverages');
@@ -176,7 +179,7 @@ export function AddProductModal({
               <MaterialCommunityIcons
                 name="close"
                 size={24}
-                color={DARK_THEME.textPrimary}
+                color={theme.textPrimary}
               />
             </Pressable>
           </View>
@@ -191,7 +194,7 @@ export function AddProductModal({
               <TextInput
                 style={styles.input}
                 placeholder="e.g. Bear Brand 33g"
-                placeholderTextColor={DARK_THEME.textMuted}
+                placeholderTextColor={theme.textMuted}
                 value={name}
                 onChangeText={(v) => {
                   setName(v);
@@ -206,7 +209,7 @@ export function AddProductModal({
                 <TextInput
                   style={[styles.input, styles.barcodeInput]}
                   placeholder="Scan or enter code"
-                  placeholderTextColor={DARK_THEME.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   keyboardType="number-pad"
                   value={barcode}
                   onChangeText={(v) => {
@@ -225,7 +228,7 @@ export function AddProductModal({
                   <MaterialCommunityIcons
                     name="barcode-scan"
                     size={22}
-                    color={DARK_THEME.textPrimary}
+                    color={theme.textPrimary}
                   />
                 </ScalePressable>
               </View>
@@ -291,7 +294,7 @@ export function AddProductModal({
                   <TextInput
                     style={styles.input}
                     placeholder="Enter custom category"
-                    placeholderTextColor={DARK_THEME.textMuted}
+                    placeholderTextColor={theme.textMuted}
                     value={customCategoryText}
                     onChangeText={(v) => {
                       setCustomCategoryText(v);
@@ -310,7 +313,7 @@ export function AddProductModal({
                   style={styles.input}
                   keyboardType="decimal-pad"
                   placeholder="15.00"
-                  placeholderTextColor={DARK_THEME.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   value={unitPriceText}
                   onChangeText={(v) => {
                     setUnitPriceText(v);
@@ -324,7 +327,7 @@ export function AddProductModal({
                   style={styles.input}
                   keyboardType="decimal-pad"
                   placeholder="12.50"
-                  placeholderTextColor={DARK_THEME.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   value={costPriceText}
                   onChangeText={setCostPriceText}
                 />
@@ -338,7 +341,7 @@ export function AddProductModal({
                   style={styles.input}
                   keyboardType="number-pad"
                   placeholder="12"
-                  placeholderTextColor={DARK_THEME.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   value={initialStockText}
                   onChangeText={setInitialStockText}
                 />
@@ -349,7 +352,7 @@ export function AddProductModal({
                   style={styles.input}
                   keyboardType="number-pad"
                   placeholder="5"
-                  placeholderTextColor={DARK_THEME.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   value={thresholdText}
                   onChangeText={setThresholdText}
                 />
@@ -393,25 +396,26 @@ export function AddProductModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: DARK_THEME.backdrop,
+    backgroundColor: theme.backdrop,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     maxHeight: '90%',
   },
   handle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: DARK_THEME.handle,
+    backgroundColor: theme.handle,
     alignSelf: 'center',
     marginTop: 10,
   },
@@ -423,12 +427,12 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: DARK_THEME.border,
+    borderBottomColor: theme.border,
   },
   title: {
     fontSize: 18,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   closeIconBtn: {
     width: 48,
@@ -438,7 +442,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeIconBtnPressed: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
   },
   formBody: {
     padding: 18,
@@ -459,19 +463,19 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   input: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingHorizontal: 13,
     paddingVertical: 11,
     minHeight: 48,
     fontSize: 15,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
-    backgroundColor: DARK_THEME.background,
+    color: theme.textPrimary,
+    backgroundColor: theme.surfaceSubtle,
   },
   barcodeRow: {
     flexDirection: 'row',
@@ -482,9 +486,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scanBtn: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     borderRadius: 12,
     width: 48,
     height: 48,
@@ -499,30 +503,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 9,
     borderRadius: 999,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
+    borderWidth: 1,
+    borderColor: theme.border,
   },
   chipActive: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.accentBorder,
+    backgroundColor: theme.accentTranslucent,
+    borderColor: theme.accentBorder,
   },
   chipText: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   chipTextActive: {
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
     fontFamily: FONTS.semiBold,
   },
   errorText: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
     fontSize: 12,
     fontFamily: FONTS.semiBold,
     marginBottom: 8,
   },
   saveBtn: {
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     minHeight: 52,
     borderRadius: 14,
     alignItems: 'center',
@@ -530,7 +535,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveBtnDisabled: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     opacity: 0.6,
   },
   saveBtnText: {
@@ -538,4 +543,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: FONTS.bold,
   },
-});
+  });
+}

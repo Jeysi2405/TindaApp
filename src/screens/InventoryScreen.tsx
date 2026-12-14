@@ -26,7 +26,11 @@ import {
   restockProduct,
   type CreateProductInput,
 } from '../services';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import {
+  FLOATING_TAB_CLEARANCE,
+  type ThemeColors,
+} from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product, StockMovementReason } from '../types/models';
 import { hapticError, hapticSuccess } from '../utils/haptics';
@@ -37,7 +41,11 @@ export interface InventoryScreenProps {
   onDataMutated: () => void;
 }
 
-function RowDivider() {
+function RowDivider({
+  styles,
+}: {
+  styles: ReturnType<typeof createStyles>;
+}) {
   return (
     <View style={styles.dividerWrap}>
       <View style={styles.divider} />
@@ -51,6 +59,8 @@ export function InventoryScreen({
   onDataMutated,
 }: InventoryScreenProps) {
   const db = useSQLiteContext();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [products, setProducts] = useState<Product[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -240,12 +250,12 @@ export function InventoryScreen({
             <MaterialCommunityIcons
               name="magnify"
               size={20}
-              color={DARK_THEME.textMuted}
+              color={theme.textMuted}
             />
             <TextInput
               style={styles.searchInput}
               placeholder="Search items..."
-              placeholderTextColor={DARK_THEME.textMuted}
+              placeholderTextColor={theme.textMuted}
               value={search}
               onChangeText={setSearch}
               clearButtonMode="while-editing"
@@ -291,7 +301,7 @@ export function InventoryScreen({
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={RowDivider}
+        ItemSeparatorComponent={() => <RowDivider styles={styles} />}
         renderItem={({ item, index }) => {
           const isOut = item.current_stock <= 0;
           const isLow =
@@ -429,23 +439,24 @@ export function InventoryScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
   },
   topPanel: {
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 8,
     gap: 10,
   },
   healthCard: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 13,
     gap: 10,
   },
@@ -458,17 +469,17 @@ const styles = StyleSheet.create({
   healthEyebrow: {
     fontSize: 10,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
     letterSpacing: 0.7,
   },
   healthCount: {
     fontSize: 16,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     marginTop: 1,
   },
   addProductBtn: {
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     paddingHorizontal: 15,
     minHeight: 42,
     borderRadius: 11,
@@ -484,7 +495,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: 8,
     borderRadius: 999,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.surfaceSubtle,
     overflow: 'hidden',
     gap: 2,
   },
@@ -493,13 +504,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   segmentHealthy: {
-    backgroundColor: DARK_THEME.okSolid,
+    backgroundColor: theme.okSolid,
   },
   segmentLow: {
-    backgroundColor: DARK_THEME.warnSolid,
+    backgroundColor: theme.warnSolid,
   },
   segmentOut: {
-    backgroundColor: DARK_THEME.dangerSolid,
+    backgroundColor: theme.dangerSolid,
   },
   legendRow: {
     flexDirection: 'row',
@@ -519,7 +530,7 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 11.5,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   filterRow: {
     flexDirection: 'row',
@@ -531,9 +542,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     minHeight: 48,
@@ -543,37 +554,37 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   toggleBtn: {
     paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     justifyContent: 'center',
     minHeight: 48,
   },
   toggleBtnActive: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderColor: DARK_THEME.warnBorder,
+    backgroundColor: theme.warnBg,
+    borderColor: theme.warnBorder,
   },
   toggleText: {
     fontSize: 12,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   toggleTextActive: {
-    color: DARK_THEME.warnText,
+    color: theme.warnText,
     fontFamily: FONTS.bold,
   },
   statusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: DARK_THEME.okBg,
+    backgroundColor: theme.okBg,
     borderWidth: 1,
-    borderColor: DARK_THEME.okBorder,
+    borderColor: theme.okBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -583,12 +594,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   statusDismiss: {
     fontSize: 11,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   listContent: {
     paddingHorizontal: 12,
@@ -596,10 +607,10 @@ const styles = StyleSheet.create({
     paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
   groupRow: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 13,
     gap: 11,
@@ -615,14 +626,14 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 14,
   },
   dividerWrap: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
     marginLeft: 14,
   },
   rowHeader: {
@@ -638,23 +649,23 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 14.5,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     lineHeight: 20,
   },
   categoryLabel: {
     fontSize: 11.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   priceText: {
     fontSize: 12.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     marginTop: 2,
   },
   priceStrong: {
     fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   stockColumn: {
     alignItems: 'flex-end',
@@ -673,29 +684,29 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   dotOk: {
-    backgroundColor: DARK_THEME.okSolid,
+    backgroundColor: theme.okSolid,
   },
   dotLow: {
-    backgroundColor: DARK_THEME.warnSolid,
+    backgroundColor: theme.warnSolid,
   },
   dotOut: {
-    backgroundColor: DARK_THEME.dangerSolid,
+    backgroundColor: theme.dangerSolid,
   },
   stockNumber: {
     fontSize: 20,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   stockNumberLow: {
-    color: DARK_THEME.warnText,
+    color: theme.warnText,
   },
   stockNumberOut: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
   },
   stockCaption: {
     fontSize: 11,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
     marginTop: 1,
   },
   actionRow: {
@@ -706,15 +717,15 @@ const styles = StyleSheet.create({
     minWidth: 58,
     minHeight: 44,
     borderRadius: 10,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
   secondaryBtnText: {
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     fontSize: 13,
     fontFamily: FONTS.bold,
   },
@@ -724,15 +735,15 @@ const styles = StyleSheet.create({
   adjustBtn: {
     minHeight: 44,
     borderRadius: 10,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
   },
   adjustBtnText: {
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     fontSize: 13,
     fontFamily: FONTS.semiBold,
   },
@@ -742,9 +753,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     fontSize: 14,
     fontFamily: FONTS.medium,
     textAlign: 'center',
   },
-});
+  });
+}

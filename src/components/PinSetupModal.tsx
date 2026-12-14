@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticError } from '../utils/haptics';
 import { ScalePressable, ShakeView } from './Motion';
@@ -24,6 +25,8 @@ export function PinSetupModal({
   onEnablePin,
   onDisablePin,
 }: PinSetupModalProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [useBiometrics, setUseBiometrics] = useState(biometricAvailable);
@@ -103,7 +106,7 @@ export function PinSetupModal({
             secureTextEntry
             maxLength={6}
             placeholder="••••"
-            placeholderTextColor={DARK_THEME.textMuted}
+            placeholderTextColor={theme.textMuted}
             value={pin}
             onChangeText={(v) => {
               setPin(v.replace(/[^0-9]/g, ''));
@@ -120,7 +123,7 @@ export function PinSetupModal({
                 secureTextEntry
                 maxLength={6}
                 placeholder="••••"
-                placeholderTextColor={DARK_THEME.textMuted}
+                placeholderTextColor={theme.textMuted}
                 value={confirmPin}
                 onChangeText={(v) => {
                   setConfirmPin(v.replace(/[^0-9]/g, ''));
@@ -194,78 +197,79 @@ export function PinSetupModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   flexOne: {
     flex: 1,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: DARK_THEME.backdrop,
+    backgroundColor: theme.backdrop,
     justifyContent: 'center',
     padding: 20,
   },
   card: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 18,
     gap: 10,
   },
   title: {
     fontSize: 18,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   subtitle: {
     fontSize: 13,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     lineHeight: 19,
   },
   label: {
     fontSize: 11,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     textTransform: 'uppercase',
     marginTop: 4,
     letterSpacing: 0.4,
   },
   input: {
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 20,
     fontFamily: FONTS.extraBold,
     letterSpacing: 6,
-    color: DARK_THEME.textPrimary,
-    backgroundColor: DARK_THEME.background,
+    color: theme.textPrimary,
+    backgroundColor: theme.surfaceSubtle,
   },
   bioToggle: {
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     marginTop: 4,
   },
   bioToggleActive: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderColor: DARK_THEME.accent,
+    backgroundColor: theme.accentTranslucent,
+    borderColor: theme.accent,
   },
   bioToggleText: {
     fontSize: 13,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   bioToggleTextActive: {
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   errorText: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
     fontSize: 12,
     fontFamily: FONTS.semiBold,
   },
@@ -277,29 +281,29 @@ const styles = StyleSheet.create({
   cancelBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelText: {
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     fontSize: 14,
   },
   confirmBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disableBtn: {
-    backgroundColor: DARK_THEME.dangerSolid,
+    backgroundColor: theme.dangerSolid,
   },
   disabledBtn: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     opacity: 0.6,
   },
   confirmText: {
@@ -307,4 +311,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
   },
-});
+  });
+}

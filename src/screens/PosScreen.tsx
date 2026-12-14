@@ -1,6 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   FlatList,
@@ -17,8 +23,11 @@ import {
   CartCheckoutModal,
   DailySummaryHeader,
   FadeSlideIn,
+  OfficialReceiptModal,
   ProductCard,
   ScalePressable,
+  type OfficialReceiptData,
+  type PaymentMethod,
 } from '../components';
 import {
   formatPeso,
@@ -29,10 +38,14 @@ import {
   roundCurrency,
   type DailySalesSummary,
 } from '../services';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import {
+  FLOATING_TAB_CLEARANCE,
+  type ThemeColors,
+} from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { CartItem, Product } from '../types/models';
-import { hapticError, hapticSuccess } from '../utils/haptics';
+import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 
 export interface PosScreenProps {
   refreshSignal: number;
@@ -43,6 +56,8 @@ export interface PosScreenProps {
   onPressSalesSummary: () => void;
 }
 
+const ALL_ITEMS_LABEL = 'All Items';
+
 export function PosScreen({
   refreshSignal,
   todaySummary,
@@ -52,24 +67,34 @@ export function PosScreen({
   onPressSalesSummary,
 }: PosScreenProps) {
   const db = useSQLiteContext();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] =
+    useState<string>(ALL_ITEMS_LABEL);
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [receiptData, setReceiptData] = useState<OfficialReceiptData | null>(
+    null
+  );
   const [feedbackBanner, setFeedbackBanner] = useState<{
     text: string;
     tone: 'ok' | 'warn';
   } | null>(null);
+  const saleInFlightRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    const categoryQuery =
+      selectedCategory === ALL_ITEMS_LABEL ? 'All' : selectedCategory;
     Promise.all([
       listProducts(db, {
         search,
-        category: selectedCategory,
+        category: categoryQuery,
       }),
       listCategories(db),
     ])
@@ -129,21 +154,6 @@ export function PosScreen({
     });
   }, []);
 
-  const handleDecrementFromCard = useCallback((product: Product) => {
-    setCart((prev) => {
-      const currentQty = prev[product.id] ?? 0;
-      if (currentQty <= 1) {
-        const next = { ...prev };
-        delete next[product.id];
-        return next;
-      }
-      return {
-        ...prev,
-        [product.id]: currentQty - 1,
-      };
-    });
-  }, []);
-
   const handleUpdateCartQuantity = useCallback(
     (productId: string, delta: number) => {
       setCart((prev) => {
@@ -167,6 +177,14 @@ export function PosScreen({
     },
     [allProductsMap]
   );
+
+  const handleRemoveCartItem = useCallback((productId: string) => {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+  }, []);
 
   const handleBarcodeDetected = useCallback(
     async (barcode: string) => {
@@ -232,28 +250,37 @@ export function PosScreen({
   }, [cartItems]);
 
   const handleCompleteSale = useCallback(
-    async (cashReceived: number) => {
-      const result = await recordSale(db, {
-        items: cartItems.map((item) => ({
+    async (cashReceived: number, paymentMethod: PaymentMethod) => {
+      if (saleInFlightRef.current) return;
+      saleInFlightRef.current = true;
+      try {
+        const snapshotItems = cartItems.map((item) => ({
           productId: item.product.id,
+          productName: item.product.name,
           quantity: item.quantity,
-        })),
-        cashReceived,
-      });
+          unitPrice: item.product.unit_price,
+        }));
 
-      setCart({});
-      onDataMutated();
-      hapticSuccess();
-      setFeedbackBanner({
-        text: `Saved · Total ${formatPeso(result.sale.total_amount)} · Change ${formatPeso(result.sale.change_amount)}`,
-        tone: 'ok',
-      });
-      Alert.alert(
-        'Sale Done',
-        `Total: ${formatPeso(result.sale.total_amount)}\nCash: ${formatPeso(
-          result.sale.cash_received
-        )}\nChange: ${formatPeso(result.sale.change_amount)}`
-      );
+        const result = await recordSale(db, {
+          items: cartItems.map((item) => ({
+            productId: item.product.id,
+            quantity: item.quantity,
+          })),
+          cashReceived,
+        });
+
+        setCart({});
+        setCheckoutOpen(false);
+        onDataMutated();
+        hapticSuccess();
+        setReceiptData({
+          sale: result.sale,
+          items: snapshotItems,
+          paymentMethod,
+        });
+      } finally {
+        saleInFlightRef.current = false;
+      }
     },
     [db, cartItems, onDataMutated]
   );
@@ -268,41 +295,59 @@ export function PosScreen({
         onPressSales={onPressSalesSummary}
       />
 
+      {/* Search with inline barcode scan icon + Category filter chips */}
       <View style={styles.controls}>
-        <View style={styles.searchRow}>
-          <View style={styles.searchInputWrap}>
-            <MaterialCommunityIcons
-              name="magnify"
-              size={20}
-              color={DARK_THEME.textMuted}
-            />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search items..."
-              placeholderTextColor={DARK_THEME.textMuted}
-              value={search}
-              onChangeText={(text) => {
-                setSearch(text);
-                setFeedbackBanner(null);
-              }}
-              clearButtonMode="while-editing"
-            />
-          </View>
-
-          <ScalePressable
-            scaleTo={0.94}
-            haptic="tap"
-            contentStyle={styles.scanBtn}
-            onPress={() => setScannerOpen(true)}
+        <View style={styles.searchBar}>
+          <MaterialCommunityIcons
+            name="magnify"
+            size={20}
+            color={theme.textMuted}
+          />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search product name or SKU..."
+            placeholderTextColor={theme.textMuted}
+            value={search}
+            onChangeText={(text) => {
+              setSearch(text);
+              setFeedbackBanner(null);
+            }}
+            clearButtonMode="while-editing"
+          />
+          {search.length > 0 ? (
+            <Pressable
+              style={styles.clearSearchBtn}
+              onPress={() => setSearch('')}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <MaterialCommunityIcons
+                name="close-circle"
+                size={18}
+                color={theme.textMuted}
+              />
+            </Pressable>
+          ) : null}
+          <View style={styles.inlineDivider} />
+          <Pressable
+            style={({ pressed }) => [
+              styles.inlineScanBtn,
+              pressed && styles.inlineScanBtnPressed,
+            ]}
+            onPress={() => {
+              hapticSelect();
+              setScannerOpen(true);
+            }}
             accessibilityRole="button"
             accessibilityLabel="Scan barcode"
           >
             <MaterialCommunityIcons
               name="barcode-scan"
-              size={22}
-              color={DARK_THEME.textPrimary}
+              size={21}
+              color={theme.accentBright}
             />
-          </ScalePressable>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -310,7 +355,7 @@ export function PosScreen({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryList}
         >
-          {['All', ...categories].map((category) => {
+          {[ALL_ITEMS_LABEL, ...categories].map((category) => {
             const active = selectedCategory === category;
             return (
               <ScalePressable
@@ -358,6 +403,7 @@ export function PosScreen({
         ) : null}
       </View>
 
+      {/* 2-Column TindaMind Product Grid */}
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
@@ -373,61 +419,62 @@ export function PosScreen({
             product={item}
             cartQuantity={cart[item.id] ?? 0}
             onPress={handleAddToCart}
-            onDecrement={handleDecrementFromCard}
           />
         )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>No items found</Text>
             <Text style={styles.emptySubtitle}>
-              Try another word or tap All.
+              Try another keyword or tap All Items.
             </Text>
           </View>
         }
       />
 
+      {/* Sticky Bottom Cart Summary Bar above floating nav bar */}
       {cartStats.count > 0 ? (
         <FadeSlideIn offsetY={24} duration={200} style={styles.cartDockWrap}>
-          <View style={styles.cartDock}>
-            <View style={styles.cartDockTop}>
-              <Text style={styles.cartDockSummary} numberOfLines={1}>
-                {cartStats.count}{' '}
-                {cartStats.count === 1 ? 'item' : 'items'} ·{' '}
-                {formatPeso(cartStats.total)}
-              </Text>
-              <ScalePressable
-                scaleTo={0.93}
-                haptic="tap"
-                contentStyle={styles.clearMiniBtn}
-                onPress={() => setCart({})}
-                hitSlop={6}
+          <Pressable
+            style={styles.cartDock}
+            onPress={() => {
+              hapticSelect();
+              setCheckoutOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Open current order with ${cartStats.count} items, subtotal ${formatPeso(cartStats.total)}`}
+          >
+            <View style={styles.cartDockLeft}>
+              <AnimatedPop
+                triggerKey={cartStats.count}
+                peakScale={1.2}
+                style={styles.countBadge}
               >
-                <Text style={styles.clearMiniText}>Clear</Text>
-              </ScalePressable>
+                <Text style={styles.countBadgeText}>{cartStats.count}</Text>
+              </AnimatedPop>
+              <View style={styles.cartDockMeta}>
+                <Text style={styles.cartDockLabel} numberOfLines={1}>
+                  Current Order · {cartStats.count}{' '}
+                  {cartStats.count === 1 ? 'item' : 'items'}
+                </Text>
+                <Text style={styles.cartDockSubtotal} numberOfLines={1}>
+                  Subtotal {formatPeso(cartStats.total)}
+                </Text>
+              </View>
             </View>
 
             <ScalePressable
-              scaleTo={0.97}
+              scaleTo={0.96}
               haptic="medium"
-              contentStyle={styles.cartBar}
+              contentStyle={styles.payBtn}
               onPress={() => setCheckoutOpen(true)}
               accessibilityRole="button"
+              accessibilityLabel={`Pay ${formatPeso(cartStats.total)}`}
             >
-              <View style={styles.cartBarLeft}>
-                <AnimatedPop
-                  triggerKey={cartStats.count}
-                  peakScale={1.22}
-                  style={styles.countPill}
-                >
-                  <Text style={styles.countPillText}>{cartStats.count}</Text>
-                </AnimatedPop>
-                <Text style={styles.cartBarLabel}>Checkout</Text>
-              </View>
-              <Text style={styles.cartBarTotal}>
-                {formatPeso(cartStats.total)}
+              <Text style={styles.payBtnText}>
+                Pay {formatPeso(cartStats.total)}
               </Text>
             </ScalePressable>
-          </View>
+          </Pressable>
         </FadeSlideIn>
       ) : null}
 
@@ -436,11 +483,18 @@ export function PosScreen({
         items={cartItems}
         onClose={() => setCheckoutOpen(false)}
         onUpdateQuantity={handleUpdateCartQuantity}
+        onRemoveItem={handleRemoveCartItem}
         onClearCart={() => {
           setCart({});
           setCheckoutOpen(false);
         }}
         onCompleteSale={handleCompleteSale}
+      />
+
+      <OfficialReceiptModal
+        visible={receiptData !== null}
+        receipt={receiptData}
+        onNewOrder={() => setReceiptData(null)}
       />
 
       <BarcodeScannerModal
@@ -457,217 +511,216 @@ export function PosScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: DARK_THEME.background,
-  },
-  controls: {
-    backgroundColor: DARK_THEME.background,
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  searchInputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    minHeight: 48,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 10,
-    fontSize: 14,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
-  },
-  scanBtn: {
-    backgroundColor: DARK_THEME.surfaceElevated,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    borderRadius: 12,
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryList: {
-    gap: 6,
-    paddingRight: 8,
-  },
-  chip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-  },
-  chipActive: {
-    backgroundColor: DARK_THEME.accentDeep,
-    borderColor: DARK_THEME.accent,
-  },
-  chipText: {
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-  },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    gap: 8,
-  },
-  bannerOk: {
-    backgroundColor: DARK_THEME.okBg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.okBorder,
-  },
-  bannerWarn: {
-    backgroundColor: DARK_THEME.warnBg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.warnBorder,
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-  },
-  bannerTextOk: {
-    color: DARK_THEME.okText,
-  },
-  bannerTextWarn: {
-    color: DARK_THEME.warnText,
-  },
-  bannerDismiss: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
-  },
-  gridContent: {
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: FLOATING_TAB_CLEARANCE,
-    gap: 9,
-  },
-  gridContentWithCart: {
-    paddingBottom: 204,
-  },
-  gridRow: {
-    gap: 9,
-  },
-  emptyBox: {
-    paddingVertical: 48,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
-  },
-  cartDockWrap: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 92,
-  },
-  cartDock: {
-    backgroundColor: DARK_THEME.surface,
-    borderRadius: 18,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    gap: 8,
-    elevation: 12,
-    shadowColor: '#020617',
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  cartDockTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-  },
-  cartDockSummary: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-  },
-  clearMiniBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: DARK_THEME.dangerBg,
-  },
-  clearMiniText: {
-    color: DARK_THEME.dangerText,
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-  },
-  cartBar: {
-    backgroundColor: DARK_THEME.accent,
-    borderRadius: 13,
-    paddingHorizontal: 16,
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cartBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  countPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    minWidth: 28,
-    height: 28,
-    borderRadius: 14,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countPillText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: FONTS.extraBold,
-  },
-  cartBarLabel: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontFamily: FONTS.extraBold,
-  },
-  cartBarTotal: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontFamily: FONTS.extraBold,
-  },
-});
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    controls: {
+      backgroundColor: theme.background,
+      paddingHorizontal: 12,
+      paddingTop: 2,
+      paddingBottom: 8,
+      gap: 8,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+      paddingLeft: 12,
+      paddingRight: 4,
+      minHeight: 48,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 10,
+      fontSize: 13.5,
+      fontFamily: FONTS.medium,
+      color: theme.textPrimary,
+    },
+    clearSearchBtn: {
+      padding: 4,
+    },
+    inlineDivider: {
+      width: 1,
+      height: 24,
+      backgroundColor: theme.border,
+    },
+    inlineScanBtn: {
+      width: 42,
+      height: 40,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    inlineScanBtnPressed: {
+      backgroundColor: theme.surfaceElevated,
+    },
+    categoryList: {
+      gap: 6,
+      paddingRight: 8,
+    },
+    chip: {
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    chipActive: {
+      backgroundColor: theme.accentDeep,
+      borderColor: theme.accent,
+    },
+    chipText: {
+      fontSize: 12,
+      fontFamily: FONTS.medium,
+      color: theme.textSecondary,
+    },
+    chipTextActive: {
+      color: '#FFFFFF',
+      fontFamily: FONTS.bold,
+    },
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      gap: 8,
+    },
+    bannerOk: {
+      backgroundColor: theme.okBg,
+      borderWidth: 1,
+      borderColor: theme.okBorder,
+    },
+    bannerWarn: {
+      backgroundColor: theme.warnBg,
+      borderWidth: 1,
+      borderColor: theme.warnBorder,
+    },
+    bannerText: {
+      flex: 1,
+      fontSize: 12,
+      fontFamily: FONTS.semiBold,
+    },
+    bannerTextOk: {
+      color: theme.okText,
+    },
+    bannerTextWarn: {
+      color: theme.warnText,
+    },
+    bannerDismiss: {
+      fontSize: 11,
+      fontFamily: FONTS.bold,
+      color: theme.textSecondary,
+    },
+    gridContent: {
+      paddingHorizontal: 12,
+      paddingTop: 2,
+      paddingBottom: FLOATING_TAB_CLEARANCE,
+      gap: 10,
+    },
+    gridContentWithCart: {
+      paddingBottom: FLOATING_TAB_CLEARANCE + 84,
+    },
+    gridRow: {
+      gap: 10,
+    },
+    emptyBox: {
+      paddingVertical: 48,
+      alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      fontSize: 15,
+      fontFamily: FONTS.bold,
+      color: theme.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      fontFamily: FONTS.regular,
+      color: theme.textSecondary,
+    },
+    cartDockWrap: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      bottom: 88,
+    },
+    cartDock: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      backgroundColor: theme.surface,
+      borderRadius: 16,
+      paddingVertical: 8,
+      paddingLeft: 12,
+      paddingRight: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      elevation: 10,
+      shadowColor: theme.shadow,
+      shadowOpacity: theme.isDark ? 0.55 : 0.14,
+      shadowRadius: 14,
+      shadowOffset: { width: 0, height: 6 },
+    },
+    cartDockLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minWidth: 0,
+    },
+    countBadge: {
+      minWidth: 30,
+      height: 30,
+      borderRadius: 10,
+      backgroundColor: theme.accentTranslucent,
+      borderWidth: 1,
+      borderColor: theme.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 6,
+    },
+    countBadgeText: {
+      fontSize: 13,
+      fontFamily: FONTS.extraBold,
+      color: theme.accentBright,
+    },
+    cartDockMeta: {
+      flex: 1,
+      gap: 1,
+    },
+    cartDockLabel: {
+      fontSize: 12,
+      fontFamily: FONTS.bold,
+      color: theme.textPrimary,
+    },
+    cartDockSubtotal: {
+      fontSize: 11,
+      fontFamily: FONTS.medium,
+      color: theme.textSecondary,
+    },
+    payBtn: {
+      backgroundColor: theme.accent,
+      minHeight: 46,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    payBtnText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontFamily: FONTS.extraBold,
+    },
+  });
+}

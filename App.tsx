@@ -15,8 +15,7 @@ import {
   type SQLiteDatabase,
 } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import * as SystemUI from 'expo-system-ui';
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -62,7 +61,8 @@ import {
   scheduleBackgroundForecastAsync,
   triggerImmediateBackgroundForecastAsync,
 } from './src/services/nativeLiteRtBridge';
-import { DARK_THEME } from './src/theme/colors';
+import { PITCH_BLACK_THEME, type ThemeColors } from './src/theme/colors';
+import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
 import { FONTS } from './src/theme/typography';
 import { hapticMedium, hapticSelect } from './src/utils/haptics';
 
@@ -89,7 +89,7 @@ const PROTECTED_TABS: ReadonlySet<AppTab> = new Set([
 ]);
 
 const TAB_TITLES: Record<AppTab, string> = {
-  pos: 'Sell',
+  pos: 'Point of Sale',
   inventory: 'Stock',
   restock: 'Restock',
   ledger: 'Sales',
@@ -98,6 +98,9 @@ const TAB_TITLES: Record<AppTab, string> = {
 
 function TindaAppShell() {
   const db = useSQLiteContext();
+  const { theme, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [lockRefreshSignal, setLockRefreshSignal] = useState(0);
@@ -123,14 +126,6 @@ function TindaAppShell() {
     label: 'Biometrics',
   });
   const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
-
-  // Enforce TindaMind deep navy-slate system chrome
-  useEffect(() => {
-    SystemUI.setBackgroundColorAsync(DARK_THEME.background).catch(() => {});
-    if (Platform.OS === 'android') {
-      NavigationBar.setStyle('dark');
-    }
-  }, []);
 
   // Schedule offline periodic Android WorkManager forecast refresh once on launch
   useEffect(() => {
@@ -251,14 +246,35 @@ function TindaAppShell() {
           <Text style={styles.mlHeaderPillText}>ML</Text>
         </View>
       ) : (
-        <View
-          style={styles.statusPill}
-          accessibilityLabel="Offline ready"
-        >
+        <View style={styles.statusPill} accessibilityLabel="Offline ready">
           <View style={styles.statusDot} />
           <Text style={styles.statusText}>Offline</Text>
         </View>
       )}
+
+      {/* Quick Pitch Black Dark / Light theme toggle in POS header */}
+      {activeTab === 'pos' ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.headerIconBtn,
+            pressed && styles.headerIconBtnPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            toggleTheme();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isDark ? 'Switch to Light theme' : 'Switch to Pitch Black Dark theme'
+          }
+        >
+          <MaterialCommunityIcons
+            name={isDark ? 'weather-sunny' : 'weather-night'}
+            size={20}
+            color={isDark ? theme.brandAmber : theme.textPrimary}
+          />
+        </Pressable>
+      ) : null}
 
       {lowStockCount > 0 && activeTab !== 'inventory' ? (
         <Pressable
@@ -276,7 +292,7 @@ function TindaAppShell() {
           <MaterialCommunityIcons
             name="bell-outline"
             size={20}
-            color={DARK_THEME.textSecondary}
+            color={theme.textSecondary}
           />
           <View style={styles.alertDot} />
         </Pressable>
@@ -297,12 +313,12 @@ function TindaAppShell() {
           accessibilityLabel="Refresh restock list"
         >
           {restockRefreshing ? (
-            <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+            <ActivityIndicator size="small" color={theme.accentBright} />
           ) : (
             <MaterialCommunityIcons
               name="refresh"
               size={21}
-              color={DARK_THEME.textPrimary}
+              color={theme.textPrimary}
             />
           )}
         </Pressable>
@@ -324,7 +340,7 @@ function TindaAppShell() {
           <MaterialCommunityIcons
             name="lock-outline"
             size={20}
-            color={DARK_THEME.accentBright}
+            color={theme.accentBright}
           />
         </Pressable>
       ) : null}
@@ -333,9 +349,10 @@ function TindaAppShell() {
 
   return (
     <View style={styles.safeArea}>
-      <StatusBar style="light" />
-      <NavigationBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <NavigationBar style={isDark ? 'dark' : 'light'} />
       <HeaderBar
+        screenTitle={activeTab === 'pos' ? 'Point of Sale' : undefined}
         sectionTitle={activeTab === 'pos' ? undefined : TAB_TITLES[activeTab]}
         rightAction={renderHeaderRightActions()}
       />
@@ -405,9 +422,9 @@ function TindaAppShell() {
 
 function LoadingFallback() {
   return (
-    <View style={styles.loadingContainer}>
-      <ActivityIndicator size="large" color={DARK_THEME.accent} />
-      <Text style={styles.loadingText}>Loading...</Text>
+    <View style={staticStyles.loadingContainer}>
+      <ActivityIndicator size="large" color={PITCH_BLACK_THEME.accent} />
+      <Text style={staticStyles.loadingText}>Loading...</Text>
     </View>
   );
 }
@@ -428,7 +445,7 @@ export default function App() {
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) {
-    return <View style={styles.splashHold} />;
+    return <View style={staticStyles.splashHold} />;
   }
 
   return (
@@ -438,90 +455,22 @@ export default function App() {
         onInit={handleInitDatabase}
         useSuspense
       >
-        <TindaAppShell />
+        <ThemeProvider>
+          <TindaAppShell />
+        </ThemeProvider>
       </SQLiteProvider>
     </Suspense>
   );
 }
 
-const styles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   splashHold: {
     flex: 1,
-    backgroundColor: DARK_THEME.surfaceSubtle,
-  },
-  safeArea: {
-    flex: 1,
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    paddingTop: TOP_INSET,
-  },
-  body: {
-    flex: 1,
-    backgroundColor: DARK_THEME.background,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: DARK_THEME.accent,
-  },
-  statusText: {
-    fontSize: 11,
-    fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-  },
-  mlHeaderPill: {
-    backgroundColor: DARK_THEME.mlBg,
-    borderWidth: 1,
-    borderColor: DARK_THEME.mlBorder,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  mlHeaderPillText: {
-    fontSize: 10.5,
-    fontFamily: FONTS.extraBold,
-    color: DARK_THEME.mlText,
-    letterSpacing: 0.6,
-  },
-  headerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DARK_THEME.surface,
-    borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  headerIconBtnPressed: {
-    backgroundColor: DARK_THEME.surfaceElevated,
-  },
-  alertDot: {
-    position: 'absolute',
-    top: 8,
-    right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: DARK_THEME.dangerSolid,
-    borderWidth: 1.5,
-    borderColor: DARK_THEME.surface,
+    backgroundColor: PITCH_BLACK_THEME.background,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: PITCH_BLACK_THEME.background,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
@@ -529,6 +478,81 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.accentBright,
+    color: PITCH_BLACK_THEME.accentBright,
   },
 });
+
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.surface,
+      paddingTop: TOP_INSET,
+    },
+    body: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: theme.isDark ? theme.surface : theme.surfaceSubtle,
+      borderWidth: 1,
+      borderColor: theme.border,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    statusDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.accent,
+    },
+    statusText: {
+      fontSize: 11,
+      fontFamily: FONTS.semiBold,
+      color: theme.textSecondary,
+    },
+    mlHeaderPill: {
+      backgroundColor: theme.mlBg,
+      borderWidth: 1,
+      borderColor: theme.mlBorder,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    mlHeaderPillText: {
+      fontSize: 10.5,
+      fontFamily: FONTS.extraBold,
+      color: theme.mlText,
+      letterSpacing: 0.6,
+    },
+    headerIconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.isDark ? theme.surface : theme.surfaceSubtle,
+      borderWidth: 1,
+      borderColor: theme.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    headerIconBtnPressed: {
+      backgroundColor: theme.surfaceElevated,
+    },
+    alertDot: {
+      position: 'absolute',
+      top: 8,
+      right: 9,
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: theme.dangerSolid,
+      borderWidth: 1.5,
+      borderColor: theme.isDark ? theme.surface : theme.surfaceSubtle,
+    },
+  });
+}

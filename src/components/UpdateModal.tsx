@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -16,7 +16,8 @@ import {
   subscribeApkDownloadProgress,
   type ApkDownloadProgressEvent,
 } from '../services/nativeLiteRtBridge';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { UpdateCheckResult } from '../types/models';
 import { hapticError, hapticSuccess } from '../utils/haptics';
@@ -49,6 +50,8 @@ function formatSpeed(bytesPerSecond: number): string {
  * 60fps pulsing radar indicator displayed while checking for updates.
  */
 export function PulsingRadarIcon({ size = 22 }: { size?: number }) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [ringAnim] = useState(() => new Animated.Value(0));
   const [coreAnim] = useState(() => new Animated.Value(0));
 
@@ -149,6 +152,8 @@ function UpdateModalSheet({
   updateInfo: UpdateCheckResult;
   onClose: () => void;
 }) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [phase, setPhase] = useState<UpdatePhase>('available');
   const [progress, setProgress] = useState<ApkDownloadProgressEvent>(() => ({
     bytesDownloaded: 0,
@@ -529,32 +534,33 @@ function UpdateModalSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   radarContainer: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   radarRing: {
     position: 'absolute',
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
   },
   radarCore: {
-    backgroundColor: DARK_THEME.accentBright,
+    backgroundColor: theme.accentBright,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: DARK_THEME.backdrop,
+    backgroundColor: theme.backdrop,
     justifyContent: 'flex-end',
   },
   scrim: {
     flex: 1,
   },
   sheet: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingHorizontal: 20,
     paddingBottom: 28,
     gap: 14,
@@ -563,7 +569,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: DARK_THEME.handle,
+    backgroundColor: theme.handle,
     alignSelf: 'center',
     marginTop: 10,
   },
@@ -575,9 +581,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   versionBadge: {
-    backgroundColor: DARK_THEME.accentTranslucent,
+    backgroundColor: theme.accentTranslucent,
     borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
+    borderColor: theme.accentBorder,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -588,25 +594,25 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: FONTS.extraBold,
     letterSpacing: 0.9,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   versionBadgeTitle: {
     fontSize: 17,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 9,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
   },
   closeText: {
     fontSize: 12,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   metaRow: {
     flexDirection: 'row',
@@ -616,41 +622,41 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   metaSize: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   changelogBox: {
     maxHeight: 160,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.surfaceSubtle,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
   },
   changelogLabel: {
     fontSize: 10,
     fontFamily: FONTS.bold,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     marginBottom: 6,
   },
   changelogText: {
     fontSize: 13,
     fontFamily: FONTS.regular,
     lineHeight: 20,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   fullWidthWrap: {
     alignSelf: 'stretch',
     marginTop: 6,
   },
   primaryBtn: {
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     minHeight: 50,
     borderRadius: 13,
     alignItems: 'center',
@@ -674,19 +680,19 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 22,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   progressSpeed: {
     fontSize: 12,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   progressTrack: {
     height: 12,
     borderRadius: 999,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: theme.surfaceSubtle,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -697,7 +703,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     borderRadius: 999,
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
   },
   shimmerBeam: {
     position: 'absolute',
@@ -710,7 +716,7 @@ const styles = StyleSheet.create({
   progressBytes: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     textAlign: 'right',
   },
   readySection: {
@@ -730,13 +736,13 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: DARK_THEME.accentTranslucent,
+    backgroundColor: theme.accentTranslucent,
   },
   checkCircle: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: theme.accentDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -749,12 +755,12 @@ const styles = StyleSheet.create({
   readyTitle: {
     fontSize: 17,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   readySubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -765,7 +771,8 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
     lineHeight: 20,
   },
-});
+  });
+}

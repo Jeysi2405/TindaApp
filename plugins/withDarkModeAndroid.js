@@ -28,7 +28,7 @@ module.exports = function withDarkModeAndroid(config) {
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimaryDark',
-      value: '#0F172A',
+      value: '#000000',
     });
     cfg.modResults = xml;
     return cfg;
@@ -45,9 +45,9 @@ module.exports = function withDarkModeAndroid(config) {
 
     const parent = AndroidConfig.Styles.getAppThemeGroup();
     const entries = [
-      { name: 'android:windowBackground', value: '#0F172A' },
-      { name: 'android:statusBarColor', value: '#0F172A' },
-      { name: 'android:navigationBarColor', value: '#0F172A' },
+      { name: 'android:windowBackground', value: '#000000' },
+      { name: 'android:statusBarColor', value: '#000000' },
+      { name: 'android:navigationBarColor', value: '#000000' },
       { name: 'android:windowLightStatusBar', value: 'false' },
       { name: 'android:windowLightNavigationBar', value: 'false', targetApi: '27' },
       { name: 'colorPrimary', value: '#10B981' },

@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FadeSlideIn } from '../components';
 import {
@@ -9,7 +9,11 @@ import {
   listStockMovements,
   type DailySalesSummary,
 } from '../services';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import {
+  FLOATING_TAB_CLEARANCE,
+  type ThemeColors,
+} from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type {
   SaleWithItems,
@@ -43,7 +47,11 @@ function formatShortTime(iso: string): string {
   });
 }
 
-function RowDivider() {
+function RowDivider({
+  styles,
+}: {
+  styles: ReturnType<typeof createStyles>;
+}) {
   return (
     <View style={styles.dividerWrap}>
       <View style={styles.divider} />
@@ -53,6 +61,8 @@ function RowDivider() {
 
 export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
   const db = useSQLiteContext();
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [section, setSection] = useState<LedgerSection>('sales');
   const [summary, setSummary] = useState<DailySalesSummary>({
     salesCount: 0,
@@ -170,7 +180,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={RowDivider}
+            ItemSeparatorComponent={() => <RowDivider styles={styles} />}
             renderItem={({ item, index }) => {
               const isFirst = index === 0;
               const isLast = index === sales.length - 1;
@@ -217,7 +227,7 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={RowDivider}
+            ItemSeparatorComponent={() => <RowDivider styles={styles} />}
             renderItem={({ item, index }) => {
               const positive = item.delta_quantity > 0;
               const isFirst = index === 0;
@@ -268,16 +278,17 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
   },
   flexOne: {
     flex: 1,
   },
   topSection: {
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
     paddingHorizontal: 12,
     paddingTop: 10,
     paddingBottom: 8,
@@ -286,10 +297,10 @@ const styles = StyleSheet.create({
   summaryStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     overflow: 'hidden',
   },
   summarySegment: {
@@ -306,33 +317,33 @@ const styles = StyleSheet.create({
   summaryDivider: {
     width: 1,
     height: 36,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
   },
   summaryLabel: {
     fontSize: 10,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
     letterSpacing: 0.6,
   },
   summaryValue: {
     fontSize: 18,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   profitValue: {
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   summarySub: {
     fontSize: 11,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   segmentedTrack: {
     flexDirection: 'row',
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 3,
     gap: 3,
   },
@@ -345,15 +356,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   segmentBtnActive: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
   },
   segmentText: {
     fontSize: 12.5,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   segmentTextActive: {
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     fontFamily: FONTS.bold,
   },
   listContent: {
@@ -362,10 +373,10 @@ const styles = StyleSheet.create({
     paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
   groupRow: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 4,
@@ -381,14 +392,14 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 14,
   },
   dividerWrap: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
     marginLeft: 14,
   },
   saleHeaderRow: {
@@ -400,12 +411,12 @@ const styles = StyleSheet.create({
   saleTotal: {
     fontSize: 15,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   metaText: {
     fontSize: 11.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   itemsList: {
     gap: 2,
@@ -414,7 +425,7 @@ const styles = StyleSheet.create({
   lineText: {
     fontSize: 12.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     lineHeight: 18,
   },
   movementRow: {
@@ -431,7 +442,7 @@ const styles = StyleSheet.create({
   movementName: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     lineHeight: 19,
   },
   deltaText: {
@@ -441,19 +452,20 @@ const styles = StyleSheet.create({
     minWidth: 42,
   },
   deltaTextPositive: {
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   deltaTextNegative: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
   },
   emptyBox: {
     paddingVertical: 48,
     alignItems: 'center',
   },
   emptyText: {
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     fontSize: 14,
     fontFamily: FONTS.medium,
     textAlign: 'center',
   },
-});
+  });
+}

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DARK_THEME } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product, StockMovementReason } from '../types/models';
 import { hapticError } from '../utils/haptics';
@@ -28,6 +29,8 @@ export function StockDeltaModal({
   onClose,
   onApplyDelta,
 }: StockDeltaModalProps) {
+  const { theme } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [reason, setReason] =
     useState<Exclude<StockMovementReason, 'SALE'>>(initialReason);
   const [deltaText, setDeltaText] = useState(
@@ -155,7 +158,7 @@ export function StockDeltaModal({
               setErrorMessage(null);
             }}
             placeholder={reason === 'RESTOCK' ? '10' : '-1'}
-            placeholderTextColor={DARK_THEME.textMuted}
+            placeholderTextColor={theme.textMuted}
           />
 
           <View style={styles.presetsRow}>
@@ -236,28 +239,29 @@ export function StockDeltaModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   flexOne: {
     flex: 1,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: DARK_THEME.backdrop,
+    backgroundColor: theme.backdrop,
     justifyContent: 'center',
     padding: 20,
   },
   card: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 18,
     gap: 12,
   },
   title: {
     fontSize: 18,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   metaBlock: {
     gap: 2,
@@ -265,12 +269,12 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   productMeta: {
     fontSize: 11.5,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   modeRow: {
     flexDirection: 'row',
@@ -280,37 +284,37 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
   },
   modeBtnActive: {
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderColor: DARK_THEME.accent,
+    backgroundColor: theme.accentTranslucent,
+    borderColor: theme.accent,
   },
   modeText: {
     fontSize: 12,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   modeTextActive: {
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   label: {
     fontSize: 12,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
     fontFamily: FONTS.semiBold,
   },
   input: {
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
-    backgroundColor: DARK_THEME.background,
+    borderColor: theme.border,
+    backgroundColor: theme.surfaceSubtle,
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
     fontSize: 18,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   presetsRow: {
     flexDirection: 'row',
@@ -319,45 +323,45 @@ const styles = StyleSheet.create({
   presetChip: {
     paddingVertical: 9,
     borderRadius: 9,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
   },
   presetText: {
     fontSize: 13,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   previewBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.surfaceSubtle,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     padding: 13,
     borderRadius: 12,
   },
   previewText: {
     fontSize: 13,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   previewArrow: {
     fontSize: 16,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   bold: {
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   negativePreview: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
   },
   errorText: {
-    color: DARK_THEME.dangerText,
+    color: theme.dangerText,
     fontSize: 12,
     fontFamily: FONTS.semiBold,
   },
@@ -369,26 +373,26 @@ const styles = StyleSheet.create({
   cancelBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelText: {
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
     fontSize: 14,
   },
   submitBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnDisabled: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     opacity: 0.6,
   },
   submitText: {
@@ -396,4 +400,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
   },
-});
+  });
+}

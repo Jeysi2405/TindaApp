@@ -75,6 +75,10 @@ export {
   type SaleLineInput,
 } from './salesService';
 export {
+  getSavedThemeMode,
+  saveThemeMode,
+} from './themePreferenceService';
+export {
   APP_VERSION,
   DEFAULT_GITHUB_REPO,
   DEFAULT_RELEASES_LIST_URL,

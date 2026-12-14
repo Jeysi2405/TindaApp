@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -50,7 +50,11 @@ import {
   triggerImmediateBackgroundForecastAsync,
   type BackgroundForecastStatus,
 } from '../services/nativeLiteRtBridge';
-import { DARK_THEME, FLOATING_TAB_CLEARANCE } from '../theme/colors';
+import {
+  FLOATING_TAB_CLEARANCE,
+  type ThemeColors,
+} from '../theme/colors';
+import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { UpdateCheckResult } from '../types/models';
 import {
@@ -98,14 +102,21 @@ function formatUpdateMessage(result: UpdateCheckResult): string {
 
 function BareRowIcon({
   name,
-  color = DARK_THEME.textSecondary,
+  color,
+  styles,
 }: {
   name: IconName;
   color?: string;
+  styles: ReturnType<typeof createStyles>;
 }) {
+  const { theme } = useAppTheme();
   return (
     <View style={styles.iconSlot}>
-      <MaterialCommunityIcons name={name} size={22} color={color} />
+      <MaterialCommunityIcons
+        name={name}
+        size={22}
+        color={color ?? theme.textSecondary}
+      />
     </View>
   );
 }
@@ -114,11 +125,13 @@ function SpringSheet({
   visible,
   dismissible = true,
   onClose,
+  styles,
   children,
 }: {
   visible: boolean;
   dismissible?: boolean;
   onClose: () => void;
+  styles: ReturnType<typeof createStyles>;
   children: React.ReactNode;
 }) {
   const [backdropOpacity] = useState(() => new Animated.Value(0));
@@ -178,6 +191,8 @@ export function SettingsScreen({
   onLockNow,
 }: SettingsScreenProps) {
   const db = useSQLiteContext();
+  const { theme, mode, setThemeMode } = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [workerStatus, setWorkerStatus] =
     useState<BackgroundForecastStatus | null>(null);
   const [issueCount, setIssueCount] = useState(0);
@@ -455,6 +470,88 @@ export function SettingsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      {/* APPEARANCE */}
+      <View style={styles.section}>
+        <Text style={styles.sectionHeader}>APPEARANCE</Text>
+        <View style={styles.group}>
+          <View style={styles.themeRow}>
+            <View style={styles.themeRowTop}>
+              <BareRowIcon
+                name={mode === 'dark' ? 'weather-night' : 'weather-sunny'}
+                color={mode === 'dark' ? theme.brandAmber : theme.accent}
+                styles={styles}
+              />
+              <View style={styles.rowTextBlock}>
+                <Text style={styles.rowTitle}>Theme</Text>
+                <Text style={styles.rowSubtitle}>
+                  {mode === 'dark' ? 'Pitch Black Dark' : 'Light Mode'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.themeSegmentTrack}>
+              <Pressable
+                style={[
+                  styles.themeSegmentBtn,
+                  mode === 'dark' && styles.themeSegmentBtnActive,
+                ]}
+                onPress={() => {
+                  if (mode !== 'dark') {
+                    hapticSelect();
+                    setThemeMode('dark');
+                  }
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === 'dark' }}
+              >
+                <MaterialCommunityIcons
+                  name="weather-night"
+                  size={15}
+                  color={mode === 'dark' ? '#FFFFFF' : theme.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.themeSegmentText,
+                    mode === 'dark' && styles.themeSegmentTextActive,
+                  ]}
+                >
+                  Pitch Black
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.themeSegmentBtn,
+                  mode === 'light' && styles.themeSegmentBtnActive,
+                ]}
+                onPress={() => {
+                  if (mode !== 'light') {
+                    hapticSelect();
+                    setThemeMode('light');
+                  }
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === 'light' }}
+              >
+                <MaterialCommunityIcons
+                  name="weather-sunny"
+                  size={15}
+                  color={mode === 'light' ? '#FFFFFF' : theme.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.themeSegmentText,
+                    mode === 'light' && styles.themeSegmentTextActive,
+                  ]}
+                >
+                  Light
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
+
       {/* OWNER LOCK */}
       <View style={styles.section}>
         <Text style={styles.sectionHeader}>OWNER LOCK</Text>
@@ -469,7 +566,7 @@ export function SettingsScreen({
             accessibilityState={{ checked: lockStatus.enabled }}
             accessibilityLabel="Owner PIN"
           >
-            <BareRowIcon name="lock-outline" />
+            <BareRowIcon name="lock-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Owner PIN</Text>
             </View>
@@ -480,15 +577,15 @@ export function SettingsScreen({
                 setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
               }}
               trackColor={{
-                false: DARK_THEME.border,
-                true: DARK_THEME.accentDeep,
+                false: theme.borderStrong,
+                true: theme.accentDeep,
               }}
               thumbColor={
                 lockStatus.enabled
-                  ? DARK_THEME.accentBright
-                  : DARK_THEME.textSecondary
+                  ? theme.accentBright
+                  : theme.textSecondary
               }
-              ios_backgroundColor={DARK_THEME.border}
+              ios_backgroundColor={theme.borderStrong}
               accessibilityLabel="Owner PIN"
             />
           </Pressable>
@@ -508,7 +605,7 @@ export function SettingsScreen({
                 accessibilityState={{ checked: lockStatus.biometricEnabled }}
                 accessibilityLabel={biometrics.label}
               >
-                <BareRowIcon name="fingerprint" />
+                <BareRowIcon name="fingerprint" styles={styles} />
                 <View style={styles.rowTextBlock}>
                   <Text style={styles.rowTitle}>{biometrics.label}</Text>
                 </View>
@@ -518,15 +615,15 @@ export function SettingsScreen({
                     handleToggleBiometrics().catch(() => {});
                   }}
                   trackColor={{
-                    false: DARK_THEME.border,
-                    true: DARK_THEME.accentDeep,
+                    false: theme.borderStrong,
+                    true: theme.accentDeep,
                   }}
                   thumbColor={
                     lockStatus.biometricEnabled
-                      ? DARK_THEME.accentBright
-                      : DARK_THEME.textSecondary
+                      ? theme.accentBright
+                      : theme.textSecondary
                   }
-                  ios_backgroundColor={DARK_THEME.border}
+                  ios_backgroundColor={theme.borderStrong}
                   accessibilityLabel={biometrics.label}
                 />
               </Pressable>
@@ -549,7 +646,8 @@ export function SettingsScreen({
               >
                 <BareRowIcon
                   name="shield-lock-outline"
-                  color={DARK_THEME.accentBright}
+                  color={theme.accentBright}
+                  styles={styles}
                 />
                 <View style={styles.rowTextBlock}>
                   <Text style={styles.accentRowTitle}>Lock Now</Text>
@@ -557,7 +655,7 @@ export function SettingsScreen({
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}
-                  color={DARK_THEME.accentBright}
+                  color={theme.accentBright}
                 />
               </Pressable>
             </>
@@ -577,7 +675,7 @@ export function SettingsScreen({
             }}
             accessibilityRole="button"
           >
-            <BareRowIcon name="content-save-outline" />
+            <BareRowIcon name="content-save-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Save Backup</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -589,7 +687,7 @@ export function SettingsScreen({
             <MaterialCommunityIcons
               name="chevron-right"
               size={20}
-              color={DARK_THEME.textMuted}
+              color={theme.textMuted}
             />
           </Pressable>
         </View>
@@ -611,7 +709,7 @@ export function SettingsScreen({
             }}
             accessibilityRole="button"
           >
-            <BareRowIcon name="download-circle-outline" />
+            <BareRowIcon name="download-circle-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Check for Updates</Text>
             </View>
@@ -623,7 +721,7 @@ export function SettingsScreen({
                 <MaterialCommunityIcons
                   name="chevron-right"
                   size={20}
-                  color={DARK_THEME.textMuted}
+                  color={theme.textMuted}
                 />
               </View>
             )}
@@ -673,7 +771,7 @@ export function SettingsScreen({
             }}
             accessibilityRole="button"
           >
-            <BareRowIcon name="refresh" />
+            <BareRowIcon name="refresh" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>Update Restock Tips</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -683,12 +781,12 @@ export function SettingsScreen({
               </Text>
             </View>
             {refreshingTips ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+              <ActivityIndicator size="small" color={theme.accentBright} />
             ) : (
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={20}
-                color={DARK_THEME.textMuted}
+                color={theme.textMuted}
               />
             )}
           </Pressable>
@@ -703,7 +801,7 @@ export function SettingsScreen({
             }}
             accessibilityRole="button"
           >
-            <BareRowIcon name="information-outline" />
+            <BareRowIcon name="information-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.rowTitle}>System & Diagnostics</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -715,7 +813,7 @@ export function SettingsScreen({
             <MaterialCommunityIcons
               name="chevron-right"
               size={20}
-              color={DARK_THEME.textMuted}
+              color={theme.textMuted}
             />
           </Pressable>
         </View>
@@ -744,6 +842,7 @@ export function SettingsScreen({
         visible={backupSheetVisible}
         dismissible={exportingType === null}
         onClose={() => setBackupSheetVisible(false)}
+        styles={styles}
       >
         <View style={styles.sheetHeader}>
           <View>
@@ -781,18 +880,18 @@ export function SettingsScreen({
               handleExportFullBackup().catch(() => {});
             }}
           >
-            <BareRowIcon name="database-export-outline" />
+            <BareRowIcon name="database-export-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.sheetRowTitle}>Full Backup (.db)</Text>
               <Text style={styles.rowSubtitle}>Complete store copy</Text>
             </View>
             {exportingType === 'db' ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+              <ActivityIndicator size="small" color={theme.accentBright} />
             ) : (
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={20}
-                color={DARK_THEME.textMuted}
+                color={theme.textMuted}
               />
             )}
           </Pressable>
@@ -810,18 +909,18 @@ export function SettingsScreen({
               handleExportCsvBackup().catch(() => {});
             }}
           >
-            <BareRowIcon name="file-delimited-outline" />
+            <BareRowIcon name="file-delimited-outline" styles={styles} />
             <View style={styles.rowTextBlock}>
               <Text style={styles.sheetRowTitle}>Spreadsheet (.csv)</Text>
               <Text style={styles.rowSubtitle}>For Excel or Sheets</Text>
             </View>
             {exportingType === 'csv' ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+              <ActivityIndicator size="small" color={theme.accentBright} />
             ) : (
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={20}
-                color={DARK_THEME.textMuted}
+                color={theme.textMuted}
               />
             )}
           </Pressable>
@@ -832,6 +931,7 @@ export function SettingsScreen({
       <SpringSheet
         visible={aboutVisible}
         onClose={() => setAboutVisible(false)}
+        styles={styles}
       >
         <View style={styles.sheetHeader}>
           <View>
@@ -887,12 +987,12 @@ export function SettingsScreen({
               {loadingSample ? 'Adding sample sales...' : 'Load Sample Sales'}
             </Text>
             {loadingSample ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+              <ActivityIndicator size="small" color={theme.accentBright} />
             ) : (
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={20}
-                color={DARK_THEME.accentBright}
+                color={theme.accentBright}
               />
             )}
           </Pressable>
@@ -902,13 +1002,14 @@ export function SettingsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(theme: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: theme.background,
   },
   content: {
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: 16,
     paddingBottom: FLOATING_TAB_CLEARANCE + 20,
     gap: 20,
@@ -921,14 +1022,54 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: FONTS.semiBold,
     letterSpacing: 0.8,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   group: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     overflow: 'hidden',
+  },
+  themeRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  themeRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  themeSegmentTrack: {
+    flexDirection: 'row',
+    backgroundColor: theme.surfaceSubtle,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 3,
+    gap: 4,
+  },
+  themeSegmentBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  themeSegmentBtnActive: {
+    backgroundColor: theme.accentDeep,
+  },
+  themeSegmentText: {
+    fontSize: 12.5,
+    fontFamily: FONTS.semiBold,
+    color: theme.textSecondary,
+  },
+  themeSegmentTextActive: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
   },
   row: {
     minHeight: 56,
@@ -939,7 +1080,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   rowPressed: {
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
   },
   iconSlot: {
     width: 24,
@@ -954,17 +1095,17 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 15,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   accentRowTitle: {
     fontSize: 15,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   rowSubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
   },
   rightAccessory: {
     flexDirection: 'row',
@@ -974,16 +1115,16 @@ const styles = StyleSheet.create({
   rightValue: {
     fontSize: 13,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
     marginLeft: 52,
   },
   dividerPlain: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: DARK_THEME.border,
+    backgroundColor: theme.border,
     marginHorizontal: 16,
   },
   inlineStatusBar: {
@@ -998,35 +1139,35 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   statusAccent: {
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   statusOk: {
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   statusMuted: {
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: DARK_THEME.backdrop,
+    backgroundColor: theme.backdrop,
     justifyContent: 'flex-end',
   },
   sheetScrim: {
     flex: 1,
   },
   sheet: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: theme.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: DARK_THEME.border,
+    borderColor: theme.border,
     paddingBottom: 28,
   },
   sheetHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: DARK_THEME.handle,
+    backgroundColor: theme.handle,
     alignSelf: 'center',
     marginTop: 10,
     marginBottom: 6,
@@ -1038,43 +1179,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: DARK_THEME.border,
+    borderBottomColor: theme.border,
   },
   sheetTitle: {
     fontSize: 17,
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   sheetSubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textMuted,
+    color: theme.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 9,
-    backgroundColor: DARK_THEME.surfaceElevated,
+    backgroundColor: theme.surfaceElevated,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: theme.borderStrong,
   },
   closeText: {
     fontSize: 12,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   lastBackupRow: {
     paddingHorizontal: 18,
     paddingVertical: 9,
-    backgroundColor: DARK_THEME.accentTranslucent,
+    backgroundColor: theme.accentTranslucent,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: DARK_THEME.accentBorder,
+    borderBottomColor: theme.accentBorder,
   },
   lastBackupText: {
     fontSize: 12,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
   sheetBody: {
     paddingTop: 4,
@@ -1091,7 +1232,7 @@ const styles = StyleSheet.create({
   sheetRowTitle: {
     fontSize: 15,
     fontFamily: FONTS.medium,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   infoRow: {
     minHeight: 52,
@@ -1105,26 +1246,27 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 14,
     fontFamily: FONTS.regular,
-    color: DARK_THEME.textSecondary,
+    color: theme.textSecondary,
   },
   infoValue: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textPrimary,
+    color: theme.textPrimary,
   },
   infoValueOk: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.okText,
+    color: theme.okText,
   },
   infoValueWarn: {
     fontSize: 14,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.warnText,
+    color: theme.warnText,
   },
   accentActionText: {
     fontSize: 15,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.accentBright,
+    color: theme.accentBright,
   },
-});
+  });
+}
