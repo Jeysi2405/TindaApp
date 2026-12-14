@@ -22,7 +22,7 @@ import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { hapticSelect } from '../utils/haptics';
-import { ScalePressable } from './Motion';
+import { ScalePressable, useReducedMotion } from './Motion';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -68,13 +68,16 @@ function BottomSheetContent({
 }: BottomSheetProps) {
   const { theme } = useAppTheme();
   const { height: windowHeight } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
 
-  const [backdropOpacity] = useState(() => new Animated.Value(0));
-  const [slideY] = useState(() => new Animated.Value(320));
+  const [backdropOpacity] = useState(
+    () => new Animated.Value(reducedMotion ? 1 : 0)
+  );
+  const [slideY] = useState(() => new Animated.Value(reducedMotion ? 0 : 320));
   const [dragY] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -95,6 +98,11 @@ function BottomSheetContent({
   }, []);
 
   useEffect(() => {
+    if (reducedMotion) {
+      backdropOpacity.setValue(1);
+      slideY.setValue(0);
+      return;
+    }
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 1,
@@ -110,12 +118,17 @@ function BottomSheetContent({
         useNativeDriver: true,
       }),
     ]).start();
-  }, [backdropOpacity, slideY]);
+  }, [backdropOpacity, reducedMotion, slideY]);
 
   const animateDismiss = useCallback(() => {
     if (!dismissible || isClosing) return;
     setIsClosing(true);
     Keyboard.dismiss();
+
+    if (reducedMotion) {
+      onClose();
+      return;
+    }
 
     Animated.parallel([
       Animated.timing(backdropOpacity, {
@@ -133,7 +146,7 @@ function BottomSheetContent({
     ]).start(() => {
       onClose();
     });
-  }, [backdropOpacity, dismissible, isClosing, onClose, slideY]);
+  }, [backdropOpacity, dismissible, isClosing, onClose, reducedMotion, slideY]);
 
   const panResponder = useMemo(
     () =>

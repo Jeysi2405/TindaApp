@@ -115,7 +115,7 @@ export function ProductCard({
         </View>
 
         <ScalePressable
-          scaleTo={0.9}
+          scaleTo={0.96}
           haptic="tap"
           disabled={isOutOfStock || atMaxStock}
           onPress={() => onPress(product)}

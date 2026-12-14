@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product, StockMovementReason } from '../types/models';
-import { hapticError, hapticSelect } from '../utils/haptics';
+import { hapticError } from '../utils/haptics';
 import {
   BottomSheet,
   SheetDivider,
@@ -12,6 +12,10 @@ import {
   SheetQuietButton,
 } from './BottomSheet';
 import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
+import {
+  SlidingSegmentedControl,
+  type SegmentedOption,
+} from './SlidingSegmentedControl';
 
 export interface StockDeltaModalProps {
   visible: boolean;
@@ -27,6 +31,12 @@ export interface StockDeltaModalProps {
 
 const RESTOCK_PRESETS = [5, 10, 12, 24] as const;
 const ADJUST_PRESETS = [-5, -1, 1, 5] as const;
+const MODE_OPTIONS: readonly SegmentedOption<
+  Exclude<StockMovementReason, 'SALE'>
+>[] = [
+  { key: 'RESTOCK', label: 'Add Stock' },
+  { key: 'ADJUSTMENT', label: 'Fix Count' },
+];
 
 export function StockDeltaModal({
   visible,
@@ -141,55 +151,17 @@ export function StockDeltaModal({
 
         <SheetDivider />
 
-        {/* Flat 2-way mode segmented toggle */}
-        <View style={styles.modeTrack}>
-          <Pressable
-            style={[
-              styles.modeTab,
-              reason === 'RESTOCK' && styles.modeTabActive,
-            ]}
-            onPress={() => {
-              hapticSelect();
-              setReason('RESTOCK');
-              setDeltaText('10');
-              setErrorMessage(null);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: reason === 'RESTOCK' }}
-          >
-            <Text
-              style={[
-                styles.modeText,
-                reason === 'RESTOCK' && styles.modeTextActive,
-              ]}
-            >
-              Add Stock
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.modeTab,
-              reason === 'ADJUSTMENT' && styles.modeTabActive,
-            ]}
-            onPress={() => {
-              hapticSelect();
-              setReason('ADJUSTMENT');
-              setDeltaText('-1');
-              setErrorMessage(null);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: reason === 'ADJUSTMENT' }}
-          >
-            <Text
-              style={[
-                styles.modeText,
-                reason === 'ADJUSTMENT' && styles.modeTextActive,
-              ]}
-            >
-              Fix Count
-            </Text>
-          </Pressable>
-        </View>
+        {/* Smooth sliding 2-way mode segmented toggle */}
+        <SlidingSegmentedControl
+          options={MODE_OPTIONS}
+          selectedKey={reason}
+          variant="sheet"
+          onSelect={(next) => {
+            setReason(next);
+            setDeltaText(next === 'RESTOCK' ? '10' : '-1');
+            setErrorMessage(null);
+          }}
+        />
 
         {/* Clean filled numeric input */}
         <View style={styles.field}>

@@ -35,6 +35,9 @@ export interface ThemeColors {
 
   // Tab bar
   tabSurface: string;
+  tabBorder: string;
+  tabActive: string;
+  tabActiveIndicator: string;
   tabInactive: string;
 
   // Semantic status
@@ -106,8 +109,11 @@ export const PITCH_BLACK_THEME: ThemeColors = {
   textMuted: '#64748B',
   textOnAccent: '#FFFFFF',
 
-  tabSurface: '#111111',
-  tabInactive: '#94A3B8',
+  tabSurface: '#121212',
+  tabBorder: '#242424',
+  tabActive: '#10B981',
+  tabActiveIndicator: 'rgba(16, 185, 129, 0.12)',
+  tabInactive: '#71717A',
 
   okSolid: '#10B981',
   okBg: 'rgba(16, 185, 129, 0.16)',
@@ -176,6 +182,9 @@ export const LIGHT_THEME: ThemeColors = {
   textOnAccent: '#FFFFFF',
 
   tabSurface: '#FFFFFF',
+  tabBorder: '#E2E8F0',
+  tabActive: '#059669',
+  tabActiveIndicator: 'rgba(5, 150, 105, 0.10)',
   tabInactive: '#64748B',
 
   okSolid: '#10B981',
@@ -251,5 +260,5 @@ export function getCategoryDotColor(category: string): string {
   return CATEGORY_DOT_PALETTE[hash % CATEGORY_DOT_PALETTE.length];
 }
 
-/** Bottom scroll clearance (~96dp) so content never hides behind the floating nav bar. */
-export const FLOATING_TAB_CLEARANCE = 96;
+/** Bottom scroll clearance (~100dp) so content never hides behind the floating nav bar. */
+export const FLOATING_TAB_CLEARANCE = 100;

@@ -24,6 +24,7 @@ import {
   SheetDivider,
   SheetPrimaryButton,
 } from './BottomSheet';
+import { useReducedMotion } from './Motion';
 
 export interface UpdateModalProps {
   visible: boolean;
@@ -53,11 +54,13 @@ function formatSpeed(bytesPerSecond: number): string {
  */
 export function PulsingRadarIcon({ size = 20 }: { size?: number }) {
   const { theme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [ringAnim] = useState(() => new Animated.Value(0));
   const [coreAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
+    if (reducedMotion) return;
     const ringLoop = Animated.loop(
       Animated.timing(ringAnim, {
         toValue: 1,
@@ -89,7 +92,7 @@ export function PulsingRadarIcon({ size = 20 }: { size?: number }) {
       ringLoop.stop();
       coreLoop.stop();
     };
-  }, [coreAnim, ringAnim]);
+  }, [coreAnim, reducedMotion, ringAnim]);
 
   const ringScale = ringAnim.interpolate({
     inputRange: [0, 1],

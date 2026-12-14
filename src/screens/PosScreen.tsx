@@ -8,6 +8,8 @@ import React, {
   useState,
 } from 'react';
 import {
+  Animated,
+  Easing,
   FlatList,
   Pressable,
   ScrollView,
@@ -17,14 +19,18 @@ import {
   View,
 } from 'react-native';
 import {
+  AnimatedCurrency,
   AnimatedPop,
   BarcodeScannerModal,
   CartCheckoutModal,
   DailySummaryHeader,
-  FadeSlideIn,
+  FloatingToast,
   OfficialReceiptModal,
   ProductCard,
   ScalePressable,
+  triggerLayoutAnimation,
+  useReducedMotion,
+  type FloatingToastData,
   type OfficialReceiptData,
   type PaymentMethod,
 } from '../components';
@@ -67,6 +73,7 @@ export function PosScreen({
 }: PosScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -80,11 +87,33 @@ export function PosScreen({
   const [receiptData, setReceiptData] = useState<OfficialReceiptData | null>(
     null
   );
-  const [feedbackBanner, setFeedbackBanner] = useState<{
-    text: string;
-    tone: 'ok' | 'warn';
-  } | null>(null);
+  const [toast, setToast] = useState<FloatingToastData | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saleInFlightRef = useRef(false);
+
+  const [cartDockAnim] = useState(() => new Animated.Value(0));
+
+  const showToast = useCallback(
+    (text: string, tone: 'ok' | 'warn' = 'ok', durationMs = 2800) => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: Date.now(), text, tone });
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,23 +164,26 @@ export function PosScreen({
     };
   }, [db, refreshSignal]);
 
-  const handleAddToCart = useCallback((product: Product) => {
-    setCart((prev) => {
-      const currentQty = prev[product.id] ?? 0;
-      if (currentQty >= product.current_stock) {
-        hapticError();
-        setFeedbackBanner({
-          text: `Only ${product.current_stock} left for ${product.name}.`,
-          tone: 'warn',
-        });
-        return prev;
-      }
-      return {
-        ...prev,
-        [product.id]: currentQty + 1,
-      };
-    });
-  }, []);
+  const handleAddToCart = useCallback(
+    (product: Product) => {
+      setCart((prev) => {
+        const currentQty = prev[product.id] ?? 0;
+        if (currentQty >= product.current_stock) {
+          hapticError();
+          showToast(
+            `Only ${product.current_stock} left for ${product.name}.`,
+            'warn'
+          );
+          return prev;
+        }
+        return {
+          ...prev,
+          [product.id]: currentQty + 1,
+        };
+      });
+    },
+    [showToast]
+  );
 
   const handleUpdateCartQuantity = useCallback(
     (productId: string, delta: number) => {
@@ -193,38 +225,29 @@ export function PosScreen({
         if (!matched) {
           hapticError();
           setSearch(barcode);
-          setFeedbackBanner({
-            text: `No item found for "${barcode}".`,
-            tone: 'warn',
-          });
+          showToast(`No item found for "${barcode}".`, 'warn');
           return;
         }
 
         if (matched.current_stock <= 0) {
           hapticError();
-          setFeedbackBanner({
-            text: `${matched.name} is out of stock.`,
-            tone: 'warn',
-          });
+          showToast(`${matched.name} is out of stock.`, 'warn');
           return;
         }
 
         hapticSuccess();
         handleAddToCart(matched);
-        setFeedbackBanner({
-          text: `Added ${matched.name} (${formatPeso(matched.unit_price)})`,
-          tone: 'ok',
-        });
+        showToast(
+          `Added ${matched.name} (${formatPeso(matched.unit_price)})`,
+          'ok'
+        );
       } catch (err) {
         console.error('Barcode lookup failed:', err);
         hapticError();
-        setFeedbackBanner({
-          text: 'Could not read that barcode.',
-          tone: 'warn',
-        });
+        showToast('Could not read that barcode.', 'warn');
       }
     },
-    [db, handleAddToCart]
+    [db, handleAddToCart, showToast]
   );
 
   const cartItems: CartItem[] = useMemo(() => {
@@ -247,6 +270,23 @@ export function PosScreen({
     }
     return { count, total };
   }, [cartItems]);
+
+  const hasCartItems = cartStats.count > 0;
+  useEffect(() => {
+    const target = hasCartItems ? 1 : 0;
+    if (reducedMotion) {
+      cartDockAnim.setValue(target);
+      return;
+    }
+    Animated.timing(cartDockAnim, {
+      toValue: target,
+      duration: hasCartItems ? 200 : 150,
+      easing: hasCartItems
+        ? Easing.out(Easing.cubic)
+        : Easing.in(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [cartDockAnim, hasCartItems, reducedMotion]);
 
   const handleCompleteSale = useCallback(
     async (cashReceived: number, paymentMethod: PaymentMethod) => {
@@ -309,7 +349,6 @@ export function PosScreen({
             value={search}
             onChangeText={(text) => {
               setSearch(text);
-              setFeedbackBanner(null);
             }}
             clearButtonMode="while-editing"
           />
@@ -359,10 +398,13 @@ export function PosScreen({
             return (
               <ScalePressable
                 key={category}
-                scaleTo={0.94}
+                scaleTo={0.96}
                 haptic="select"
                 contentStyle={[styles.chip, active && styles.chipActive]}
-                onPress={() => setSelectedCategory(category)}
+                onPress={() => {
+                  triggerLayoutAnimation(160);
+                  setSelectedCategory(category);
+                }}
               >
                 <Text
                   style={[styles.chipText, active && styles.chipTextActive]}
@@ -373,33 +415,6 @@ export function PosScreen({
             );
           })}
         </ScrollView>
-
-        {feedbackBanner ? (
-          <FadeSlideIn offsetY={-6} duration={160}>
-            <Pressable
-              style={[
-                styles.banner,
-                feedbackBanner.tone === 'ok'
-                  ? styles.bannerOk
-                  : styles.bannerWarn,
-              ]}
-              onPress={() => setFeedbackBanner(null)}
-            >
-              <Text
-                style={[
-                  styles.bannerText,
-                  feedbackBanner.tone === 'ok'
-                    ? styles.bannerTextOk
-                    : styles.bannerTextWarn,
-                ]}
-                numberOfLines={2}
-              >
-                {feedbackBanner.text}
-              </Text>
-              <Text style={styles.bannerDismiss}>OK</Text>
-            </Pressable>
-          </FadeSlideIn>
-        ) : null}
       </View>
 
       {/* 2-Column TindaMind Product Grid */}
@@ -431,51 +446,85 @@ export function PosScreen({
       />
 
       {/* Sticky Bottom Cart Summary Bar above floating nav bar */}
-      {cartStats.count > 0 ? (
-        <FadeSlideIn offsetY={24} duration={200} style={styles.cartDockWrap}>
-          <Pressable
-            style={styles.cartDock}
-            onPress={() => {
-              hapticSelect();
-              setCheckoutOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Open current order with ${cartStats.count} items, subtotal ${formatPeso(cartStats.total)}`}
-          >
-            <View style={styles.cartDockLeft}>
-              <AnimatedPop
-                triggerKey={cartStats.count}
-                peakScale={1.2}
-                style={styles.countBadge}
-              >
-                <Text style={styles.countBadgeText}>{cartStats.count}</Text>
-              </AnimatedPop>
-              <View style={styles.cartDockMeta}>
-                <Text style={styles.cartDockLabel} numberOfLines={1}>
-                  Current Order · {cartStats.count}{' '}
-                  {cartStats.count === 1 ? 'item' : 'items'}
-                </Text>
-                <Text style={styles.cartDockSubtotal} numberOfLines={1}>
-                  Subtotal {formatPeso(cartStats.total)}
-                </Text>
-              </View>
+      <Animated.View
+        pointerEvents={hasCartItems ? 'box-none' : 'none'}
+        style={[
+          styles.cartDockWrap,
+          {
+            opacity: cartDockAnim,
+            transform: [
+              {
+                translateY: cartDockAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [28, 0],
+                }),
+              },
+              {
+                scale: cartDockAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.96, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Pressable
+          style={styles.cartDock}
+          onPress={() => {
+            hapticSelect();
+            setCheckoutOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Open current order with ${cartStats.count} items, subtotal ${formatPeso(cartStats.total)}`}
+        >
+          <View style={styles.cartDockLeft}>
+            <AnimatedPop
+              triggerKey={cartStats.count}
+              peakScale={1.16}
+              style={styles.countBadge}
+            >
+              <Text style={styles.countBadgeText}>{cartStats.count}</Text>
+            </AnimatedPop>
+            <View style={styles.cartDockMeta}>
+              <Text style={styles.cartDockLabel} numberOfLines={1}>
+                Current Order · {cartStats.count}{' '}
+                {cartStats.count === 1 ? 'item' : 'items'}
+              </Text>
+              <AnimatedCurrency
+                value={cartStats.total}
+                prefix="Subtotal "
+                style={styles.cartDockSubtotal}
+                numberOfLines={1}
+              />
             </View>
+          </View>
 
+          <AnimatedPop triggerKey={cartStats.total} peakScale={1.04}>
             <ScalePressable
-              scaleTo={0.96}
+              scaleTo={0.97}
               haptic="medium"
               contentStyle={styles.payBtn}
               onPress={() => setCheckoutOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Pay ${formatPeso(cartStats.total)}`}
             >
-              <Text style={styles.payBtnText}>
-                Pay {formatPeso(cartStats.total)}
-              </Text>
+              <AnimatedCurrency
+                value={cartStats.total}
+                prefix="Pay "
+                style={styles.payBtnText}
+                numberOfLines={1}
+              />
             </ScalePressable>
-          </Pressable>
-        </FadeSlideIn>
-      ) : null}
+          </AnimatedPop>
+        </Pressable>
+      </Animated.View>
+
+      <FloatingToast
+        toast={toast}
+        onDismiss={() => setToast(null)}
+        extraBottomOffset={hasCartItems ? 74 : 0}
+      />
 
       <CartCheckoutModal
         visible={checkoutOpen}
@@ -649,9 +698,9 @@ function createStyles(theme: ThemeColors) {
     },
     cartDockWrap: {
       position: 'absolute',
-      left: 12,
-      right: 12,
-      bottom: 88,
+      left: 14,
+      right: 14,
+      bottom: FLOATING_TAB_CLEARANCE - 8,
     },
     cartDock: {
       flexDirection: 'row',

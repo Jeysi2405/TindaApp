@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
@@ -13,6 +12,7 @@ import {
   SheetPrimaryButton,
   SheetQuietButton,
 } from './BottomSheet';
+import { AnimatedCheckmark } from './Motion';
 
 export type PaymentMethod = 'CASH' | 'QR_EWALLET';
 
@@ -152,11 +152,7 @@ export function OfficialReceiptModal({
           {formatPeso(receipt.sale.total_amount)}
         </Text>
         <View style={styles.paidRow}>
-          <MaterialCommunityIcons
-            name="check-circle-outline"
-            size={18}
-            color={theme.sheetAccent}
-          />
+          <AnimatedCheckmark size={20} color={theme.sheetAccent} />
           <Text style={styles.paidText}>Paid · {methodLabel}</Text>
         </View>
       </View>

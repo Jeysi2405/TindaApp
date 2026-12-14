@@ -1,6 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,9 +18,11 @@ import {
 import {
   AddProductModal,
   AnimatedPop,
-  FadeSlideIn,
+  FloatingToast,
   ScalePressable,
   StockDeltaModal,
+  triggerLayoutAnimation,
+  type FloatingToastData,
 } from '../components';
 import {
   applyStockDelta,
@@ -69,7 +77,30 @@ export function InventoryScreen({
   const [modalReason, setModalReason] =
     useState<Exclude<StockMovementReason, 'SALE'>>('RESTOCK');
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<FloatingToastData | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback(
+    (text: string, tone: 'ok' | 'error' = 'ok') => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: Date.now(), text, tone });
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 3200);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,19 +157,22 @@ export function InventoryScreen({
     async (product: Product, quantity: number) => {
       try {
         const res = await restockProduct(db, product.id, quantity);
+        triggerLayoutAnimation(170);
         onDataMutated();
         hapticSuccess();
-        setStatusMessage(
-          `Added +${quantity} ${product.name} · Now ${res.updatedStock} left`
+        showToast(
+          `Added +${quantity} ${product.name} · Now ${res.updatedStock} left`,
+          'ok'
         );
       } catch (err) {
         hapticError();
-        setStatusMessage(
-          err instanceof Error ? err.message : 'Could not add stock.'
+        showToast(
+          err instanceof Error ? err.message : 'Could not add stock.',
+          'error'
         );
       }
     },
-    [db, onDataMutated]
+    [db, onDataMutated, showToast]
   );
 
   const handleApplyDelta = useCallback(
@@ -152,25 +186,25 @@ export function InventoryScreen({
         deltaQuantity,
         reason,
       });
+      triggerLayoutAnimation(170);
       onDataMutated();
       hapticSuccess();
       const label =
         deltaQuantity > 0 ? `Added +${deltaQuantity}` : `Updated ${deltaQuantity}`;
-      setStatusMessage(`${label} · Now ${res.updatedStock} left`);
+      showToast(`${label} · Now ${res.updatedStock} left`, 'ok');
     },
-    [db, onDataMutated]
+    [db, onDataMutated, showToast]
   );
 
   const handleCreateProduct = useCallback(
     async (input: CreateProductInput) => {
       const created = await createProduct(db, input);
+      triggerLayoutAnimation(180);
       onDataMutated();
       hapticSuccess();
-      setStatusMessage(
-        `Added ${created.name} · ${formatPeso(created.unit_price)}`
-      );
+      showToast(`Added ${created.name} · ${formatPeso(created.unit_price)}`, 'ok');
     },
-    [db, onDataMutated]
+    [db, onDataMutated, showToast]
   );
 
   return (
@@ -260,13 +294,16 @@ export function InventoryScreen({
             />
           </View>
           <ScalePressable
-            scaleTo={0.94}
+            scaleTo={0.96}
             haptic="select"
             contentStyle={[
               styles.toggleBtn,
               lowStockOnly && styles.toggleBtnActive,
             ]}
-            onPress={() => setLowStockOnly((v) => !v)}
+            onPress={() => {
+              triggerLayoutAnimation(170);
+              setLowStockOnly((v) => !v);
+            }}
           >
             <Text
               style={[
@@ -278,20 +315,6 @@ export function InventoryScreen({
             </Text>
           </ScalePressable>
         </View>
-
-        {statusMessage ? (
-          <FadeSlideIn offsetY={-6} duration={160}>
-            <Pressable
-              style={styles.statusBanner}
-              onPress={() => setStatusMessage(null)}
-            >
-              <Text style={styles.statusBannerText} numberOfLines={2}>
-                {statusMessage}
-              </Text>
-              <Text style={styles.statusDismiss}>OK</Text>
-            </Pressable>
-          </FadeSlideIn>
-        ) : null}
       </View>
 
       <FlatList
@@ -433,6 +456,8 @@ export function InventoryScreen({
         onClose={() => setAddModalOpen(false)}
         onCreateProduct={handleCreateProduct}
       />
+
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
     </View>
   );
 }

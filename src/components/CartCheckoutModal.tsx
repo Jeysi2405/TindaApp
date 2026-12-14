@@ -18,9 +18,19 @@ import {
   SheetDivider,
   SheetPrimaryButton,
 } from './BottomSheet';
-import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
+import {
+  AnimatedCurrency,
+  AnimatedPop,
+  ScalePressable,
+  ShakeView,
+  triggerLayoutAnimation,
+} from './Motion';
 import type { PaymentMethod } from './OfficialReceiptModal';
 import { QrPaymentModal } from './QrPaymentModal';
+import {
+  SlidingSegmentedControl,
+  type SegmentedOption,
+} from './SlidingSegmentedControl';
 
 export interface CartCheckoutModalProps {
   visible: boolean;
@@ -36,6 +46,10 @@ export interface CartCheckoutModalProps {
 }
 
 const QUICK_BILLS = [20, 50, 100, 200, 500, 1000] as const;
+const PAYMENT_OPTIONS: readonly SegmentedOption<PaymentMethod>[] = [
+  { key: 'CASH', label: 'Cash', icon: 'cash' },
+  { key: 'QR_EWALLET', label: 'QR / E-Wallet', icon: 'qrcode' },
+];
 
 export function CartCheckoutModal({
   visible,
@@ -196,10 +210,15 @@ export function CartCheckoutModal({
 
                   <View style={styles.stepperCluster}>
                     <ScalePressable
-                      scaleTo={0.92}
+                      scaleTo={0.96}
                       haptic="tap"
                       contentStyle={styles.stepperBtn}
-                      onPress={() => onUpdateQuantity(item.product.id, -1)}
+                      onPress={() => {
+                        if (item.quantity <= 1) {
+                          triggerLayoutAnimation(160);
+                        }
+                        onUpdateQuantity(item.product.id, -1);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel={`Decrease ${item.product.name}`}
                     >
@@ -210,12 +229,12 @@ export function CartCheckoutModal({
                       />
                     </ScalePressable>
 
-                    <AnimatedPop triggerKey={item.quantity} peakScale={1.18}>
+                    <AnimatedPop triggerKey={item.quantity} peakScale={1.14}>
                       <Text style={styles.qtyText}>{item.quantity}</Text>
                     </AnimatedPop>
 
                     <ScalePressable
-                      scaleTo={0.92}
+                      scaleTo={0.96}
                       haptic="tap"
                       contentStyle={[
                         styles.stepperBtn,
@@ -240,6 +259,7 @@ export function CartCheckoutModal({
                       ]}
                       onPress={() => {
                         hapticSelect();
+                        triggerLayoutAnimation(160);
                         onRemoveItem(item.product.id);
                       }}
                       accessibilityRole="button"
@@ -265,75 +285,20 @@ export function CartCheckoutModal({
         <ShakeView shakeKey={shakeKey} style={styles.checkoutBlock}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total Due</Text>
-            <Text style={styles.totalAmount}>{formatPeso(totalAmount)}</Text>
+            <AnimatedCurrency value={totalAmount} style={styles.totalAmount} />
           </View>
 
-          {/* Flat 2-way payment selector */}
-          <View style={styles.methodTrack}>
-            <Pressable
-              style={[
-                styles.methodTab,
-                paymentMethod === 'CASH' && styles.methodTabActive,
-              ]}
-              onPress={() => {
-                hapticSelect();
-                setPaymentMethod('CASH');
-                setErrorMessage(null);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: paymentMethod === 'CASH' }}
-            >
-              <MaterialCommunityIcons
-                name="cash"
-                size={20}
-                color={
-                  paymentMethod === 'CASH'
-                    ? theme.textPrimary
-                    : theme.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.methodLabel,
-                  paymentMethod === 'CASH' && styles.methodLabelActive,
-                ]}
-              >
-                Cash
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.methodTab,
-                paymentMethod === 'QR_EWALLET' && styles.methodTabActive,
-              ]}
-              onPress={() => {
-                hapticSelect();
-                setPaymentMethod('QR_EWALLET');
-                setErrorMessage(null);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: paymentMethod === 'QR_EWALLET' }}
-            >
-              <MaterialCommunityIcons
-                name="qrcode"
-                size={19}
-                color={
-                  paymentMethod === 'QR_EWALLET'
-                    ? theme.textPrimary
-                    : theme.textSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.methodLabel,
-                  paymentMethod === 'QR_EWALLET' && styles.methodLabelActive,
-                ]}
-              >
-                QR / E-Wallet
-              </Text>
-            </Pressable>
-          </View>
+          {/* Smooth sliding 2-way payment selector */}
+          <SlidingSegmentedControl
+            options={PAYMENT_OPTIONS}
+            selectedKey={paymentMethod}
+            variant="sheet"
+            onSelect={(next) => {
+              triggerLayoutAnimation(160);
+              setPaymentMethod(next);
+              setErrorMessage(null);
+            }}
+          />
 
           {paymentMethod === 'CASH' ? (
             <View style={styles.cashSection}>
@@ -356,7 +321,7 @@ export function CartCheckoutModal({
               {/* Compact flat quick-cash chips */}
               <View style={styles.quickRow}>
                 <ScalePressable
-                  scaleTo={0.94}
+                  scaleTo={0.96}
                   haptic="select"
                   contentStyle={[styles.quickChip, styles.quickChipExact]}
                   onPress={() => {
@@ -370,7 +335,7 @@ export function CartCheckoutModal({
                 {QUICK_BILLS.map((bill) => (
                   <ScalePressable
                     key={bill}
-                    scaleTo={0.94}
+                    scaleTo={0.96}
                     haptic="select"
                     contentStyle={styles.quickChip}
                     onPress={() => {
@@ -385,21 +350,18 @@ export function CartCheckoutModal({
 
               <SheetDivider />
 
-              {/* Flat oversized Change Due readout */}
+              {/* Flat oversized Change Due readout with animated numeric transition */}
               <View style={styles.changeRow}>
                 <Text style={styles.changeLabel}>
                   {changeAmount >= 0 ? 'Change Due' : 'Short'}
                 </Text>
-                <AnimatedPop triggerKey={changeAmount} peakScale={1.06}>
-                  <Text
-                    style={[
-                      styles.changeValue,
-                      changeAmount < 0 && styles.changeValueShort,
-                    ]}
-                  >
-                    {formatPeso(Math.abs(changeAmount))}
-                  </Text>
-                </AnimatedPop>
+                <AnimatedCurrency
+                  value={Math.abs(changeAmount)}
+                  style={[
+                    styles.changeValue,
+                    changeAmount < 0 && styles.changeValueShort,
+                  ]}
+                />
               </View>
 
               {errorMessage ? (

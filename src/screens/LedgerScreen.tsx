@@ -1,7 +1,11 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FadeSlideIn } from '../components';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import {
+  FadeSlideIn,
+  SlidingSegmentedControl,
+  type SegmentedOption,
+} from '../components';
 import {
   formatPeso,
   getTodaySalesSummary,
@@ -20,7 +24,6 @@ import type {
   StockMovementReason,
   StockMovementWithProduct,
 } from '../types/models';
-import { hapticSelect } from '../utils/haptics';
 
 export interface LedgerScreenProps {
   refreshSignal: number;
@@ -95,6 +98,14 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
     };
   }, [db, refreshSignal]);
 
+  const sectionOptions = useMemo<readonly SegmentedOption<LedgerSection>[]>(
+    () => [
+      { key: 'sales', label: `Sales (${sales.length})` },
+      { key: 'movements', label: `Stock Log (${movements.length})` },
+    ],
+    [movements.length, sales.length]
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.topSection}>
@@ -132,40 +143,12 @@ export function LedgerScreen({ refreshSignal }: LedgerScreenProps) {
           </View>
         </View>
 
-        {/* Unified 2-option segmented tab bar (Jakob's Law) */}
-        <View style={styles.segmentedTrack}>
-          {(
-            [
-              { key: 'sales', label: `Sales (${sales.length})` },
-              { key: 'movements', label: `Stock Log (${movements.length})` },
-            ] as const
-          ).map((tab) => {
-            const active = section === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
-                onPress={() => {
-                  if (!active) {
-                    hapticSelect();
-                    setSection(tab.key);
-                  }
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    active && styles.segmentTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {/* Smooth 60fps sliding segmented tab bar */}
+        <SlidingSegmentedControl
+          options={sectionOptions}
+          selectedKey={section}
+          onSelect={setSection}
+        />
       </View>
 
       <FadeSlideIn

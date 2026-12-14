@@ -15,10 +15,19 @@ import {
   type SQLiteDatabase,
 } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   AppState,
+  Easing,
   Platform,
   Pressable,
   StatusBar as RNStatusBar,
@@ -31,6 +40,7 @@ import {
   HeaderBar,
   OwnerLockGate,
   TabBar,
+  useReducedMotion,
   type AppTab,
 } from './src/components';
 import { DATABASE_NAME, initializeDatabase } from './src/db';
@@ -92,14 +102,31 @@ const TAB_TITLES: Record<AppTab, string> = {
   pos: 'Point of Sale',
   inventory: 'Stock',
   restock: 'Restock',
-  ledger: 'Sales',
+  ledger: 'Ledger',
   settings: 'Settings',
 };
 
 function TindaAppShell() {
   const db = useSQLiteContext();
   const { theme, isDark, toggleTheme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  // Smooth 180ms crossfade when toggling Pitch Black Dark / Light theme
+  const [themeFade] = useState(() => new Animated.Value(1));
+  const prevDarkRef = useRef(isDark);
+  useEffect(() => {
+    if (prevDarkRef.current === isDark) return;
+    prevDarkRef.current = isDark;
+    if (reducedMotion) return;
+    themeFade.setValue(0.84);
+    Animated.timing(themeFade, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [isDark, reducedMotion, themeFade]);
 
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [refreshSignal, setRefreshSignal] = useState(0);
@@ -348,7 +375,7 @@ function TindaAppShell() {
   );
 
   return (
-    <View style={styles.safeArea}>
+    <Animated.View style={[styles.safeArea, { opacity: themeFade }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <NavigationBar style={isDark ? 'dark' : 'light'} />
       <HeaderBar
@@ -360,8 +387,8 @@ function TindaAppShell() {
       <FadeSlideIn
         key={`${activeTab}-${isLocked ? 'locked' : 'open'}`}
         style={styles.body}
-        offsetY={6}
-        duration={160}
+        offsetY={5}
+        duration={180}
       >
         {isLocked ? (
           <OwnerLockGate
@@ -416,7 +443,7 @@ function TindaAppShell() {
         lowStockCount={lowStockCount}
         restockAlertCount={restockAlertCount}
       />
-    </View>
+    </Animated.View>
   );
 }
 

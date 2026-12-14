@@ -14,12 +14,16 @@ import {
   BottomSheet,
   ConfirmSheet,
   FadeSlideIn,
+  FloatingToast,
   PinSetupModal,
   PulsingRadarIcon,
   SheetActionRow,
   SheetDivider,
   SheetInfoRow,
+  SlidingSegmentedControl,
   UpdateModal,
+  type FloatingToastData,
+  type SegmentedOption,
 } from '../components';
 import {
   APP_VERSION,
@@ -54,6 +58,7 @@ import {
 import {
   FLOATING_TAB_CLEARANCE,
   type ThemeColors,
+  type ThemeMode,
 } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
@@ -74,11 +79,10 @@ export interface SettingsScreenProps {
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-interface ToastMessage {
-  id: number;
-  text: string;
-  tone: 'ok' | 'error';
-}
+const THEME_OPTIONS: readonly SegmentedOption<ThemeMode>[] = [
+  { key: 'dark', label: 'Pitch Black', icon: 'weather-night' },
+  { key: 'light', label: 'Light', icon: 'weather-sunny' },
+];
 
 function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return 'Not yet';
@@ -170,7 +174,7 @@ export function SettingsScreen({
   const [loadingSample, setLoadingSample] = useState(false);
   const [exportingType, setExportingType] = useState<'db' | 'csv' | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [toast, setToast] = useState<FloatingToastData | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback(
@@ -441,65 +445,12 @@ export function SettingsScreen({
                 </View>
               </View>
 
-              <View style={styles.themeSegmentTrack}>
-                <Pressable
-                  style={[
-                    styles.themeSegmentBtn,
-                    mode === 'dark' && styles.themeSegmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    if (mode !== 'dark') {
-                      hapticSelect();
-                      setThemeMode('dark');
-                    }
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: mode === 'dark' }}
-                >
-                  <MaterialCommunityIcons
-                    name="weather-night"
-                    size={15}
-                    color={mode === 'dark' ? '#FFFFFF' : theme.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.themeSegmentText,
-                      mode === 'dark' && styles.themeSegmentTextActive,
-                    ]}
-                  >
-                    Pitch Black
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.themeSegmentBtn,
-                    mode === 'light' && styles.themeSegmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    if (mode !== 'light') {
-                      hapticSelect();
-                      setThemeMode('light');
-                    }
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: mode === 'light' }}
-                >
-                  <MaterialCommunityIcons
-                    name="weather-sunny"
-                    size={15}
-                    color={mode === 'light' ? '#FFFFFF' : theme.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.themeSegmentText,
-                      mode === 'light' && styles.themeSegmentTextActive,
-                    ]}
-                  >
-                    Light
-                  </Text>
-                </Pressable>
-              </View>
+              <SlidingSegmentedControl
+                options={THEME_OPTIONS}
+                selectedKey={mode}
+                accentThumb
+                onSelect={setThemeMode}
+              />
             </View>
           </View>
         </View>
@@ -773,34 +724,8 @@ export function SettingsScreen({
         </View>
       </ScrollView>
 
-      {/* Non-blocking status toast */}
-      {toast ? (
-        <FadeSlideIn
-          key={toast.id}
-          offsetY={16}
-          duration={180}
-          style={styles.toastWrap}
-        >
-          <Pressable
-            style={styles.toast}
-            onPress={() => setToast(null)}
-            accessibilityRole="alert"
-          >
-            <MaterialCommunityIcons
-              name={
-                toast.tone === 'error'
-                  ? 'alert-circle-outline'
-                  : 'check-circle-outline'
-              }
-              size={20}
-              color={toast.tone === 'error' ? theme.dangerText : theme.okText}
-            />
-            <Text style={styles.toastText} numberOfLines={2}>
-              {toast.text}
-            </Text>
-          </Pressable>
-        </FadeSlideIn>
-      ) : null}
+      {/* Sleek slide-up / fade-out status toast above nav bar */}
+      <FloatingToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Owner PIN Bottom Sheet */}
       <PinSetupModal

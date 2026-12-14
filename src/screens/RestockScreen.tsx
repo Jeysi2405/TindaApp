@@ -3,13 +3,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { AnimatedPop, FadeSlideIn, ScalePressable } from '../components';
+import {
+  AnimatedPop,
+  FloatingToast,
+  ScalePressable,
+  SlidingSegmentedControl,
+  triggerLayoutAnimation,
+  type FloatingToastData,
+  type SegmentedOption,
+} from '../components';
 import {
   applyStockDelta,
   formatPeso,
@@ -181,6 +188,7 @@ export function RestockScreen({
           restockQty
         );
         const updatedList = await listCachedRestockSuggestions(db);
+        triggerLayoutAnimation(180);
         setSuggestions(updatedList);
         onDataMutated();
         hapticSuccess();
@@ -219,6 +227,7 @@ export function RestockScreen({
       const fresh = await refreshDemandForecasts(db, {
         backend: androidLiteRtBackend,
       });
+      triggerLayoutAnimation(180);
       setSuggestions(fresh.suggestions);
       onDataMutated();
       hapticSelect();
@@ -234,6 +243,30 @@ export function RestockScreen({
       setUndoing(false);
     }
   }, [db, onDataMutated, showToast, toast, undoing]);
+
+  const tabOptions = useMemo<readonly SegmentedOption<'buy' | 'all'>[]>(
+    () => [
+      { key: 'buy', label: `To Buy (${stats.itemsNeedingRestock})` },
+      { key: 'all', label: `All Items (${suggestions.length})` },
+    ],
+    [stats.itemsNeedingRestock, suggestions.length]
+  );
+
+  const floatingToastData = useMemo<FloatingToastData | null>(() => {
+    if (!toast) return null;
+    return {
+      id: toast.id,
+      text: toast.text,
+      tone: 'ok',
+      actionLabel: toast.undo ? 'Undo' : undefined,
+      actionLoading: undoing,
+      onAction: toast.undo
+        ? () => {
+            handleUndoRestock().catch(() => {});
+          }
+        : undefined,
+    };
+  }, [handleUndoRestock, toast, undoing]);
 
   return (
     <View style={styles.container}>
@@ -269,44 +302,15 @@ export function RestockScreen({
           </View>
         </View>
 
-        {/* Clean 2-option segmented control (Jakob's Law) */}
-        <View style={styles.segmentedTrack}>
-          <Pressable
-            style={[styles.segmentBtn, !showAll && styles.segmentBtnActive]}
-            onPress={() => {
-              if (showAll) {
-                hapticSelect();
-                setShowAll(false);
-              }
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: !showAll }}
-          >
-            <Text
-              style={[styles.segmentText, !showAll && styles.segmentTextActive]}
-            >
-              To Buy ({stats.itemsNeedingRestock})
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.segmentBtn, showAll && styles.segmentBtnActive]}
-            onPress={() => {
-              if (!showAll) {
-                hapticSelect();
-                setShowAll(true);
-              }
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: showAll }}
-          >
-            <Text
-              style={[styles.segmentText, showAll && styles.segmentTextActive]}
-            >
-              All Items ({suggestions.length})
-            </Text>
-          </Pressable>
-        </View>
+        {/* Smooth 60fps sliding 2-option segmented control */}
+        <SlidingSegmentedControl
+          options={tabOptions}
+          selectedKey={showAll ? 'all' : 'buy'}
+          onSelect={(key) => {
+            triggerLayoutAnimation(170);
+            setShowAll(key === 'all');
+          }}
+        />
       </View>
 
       <FlatList
@@ -442,37 +446,11 @@ export function RestockScreen({
         }
       />
 
-      {/* Non-shifting floating bottom snackbar/toast */}
-      {toast ? (
-        <FadeSlideIn
-          key={toast.id}
-          offsetY={16}
-          duration={180}
-          style={styles.toastWrap}
-        >
-          <View style={styles.toast}>
-            <Text style={styles.toastText} numberOfLines={2}>
-              {toast.text}
-            </Text>
-            {toast.undo ? (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.undoBtn,
-                  pressed && styles.undoBtnPressed,
-                ]}
-                disabled={undoing}
-                onPress={() => {
-                  handleUndoRestock().catch(() => {});
-                }}
-              >
-                <Text style={styles.undoText}>
-                  {undoing ? '...' : 'Undo'}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </FadeSlideIn>
-      ) : null}
+      {/* Sleek slide-up / fade-out floating toast above nav bar */}
+      <FloatingToast
+        toast={floatingToastData}
+        onDismiss={() => setToast(null)}
+      />
     </View>
   );
 }

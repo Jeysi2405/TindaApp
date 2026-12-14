@@ -24,15 +24,29 @@ export {
   DailySummaryHeader,
   type DailySummaryHeaderProps,
 } from './DailySummaryHeader';
+export {
+  FloatingToast,
+  type FloatingToastData,
+  type FloatingToastProps,
+} from './FloatingToast';
 export { HeaderBar, type HeaderBarProps } from './HeaderBar';
 export {
+  AnimatedCheckmark,
+  AnimatedCurrency,
   AnimatedPop,
   FadeSlideIn,
   ScalePressable,
   ShakeView,
+  triggerLayoutAnimation,
+  useReducedMotion,
   type HapticKind,
   type ScalePressableProps,
 } from './Motion';
+export {
+  SlidingSegmentedControl,
+  type SegmentedOption,
+  type SlidingSegmentedControlProps,
+} from './SlidingSegmentedControl';
 export {
   OfficialReceiptModal,
   type OfficialReceiptData,
