@@ -2,15 +2,15 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E0B09",
+    "backgroundColor": "#0F172A",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0E0B09"
+      "backgroundColor": "#121A26"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,11 +18,11 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 9,
+      "versionCode": 10,
       "userInterfaceStyle": "dark",
-      "backgroundColor": "#0E0B09",
+      "backgroundColor": "#0F172A",
       "adaptiveIcon": {
-        "backgroundColor": "#FF6316",
+        "backgroundColor": "#121A26",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

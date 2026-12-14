@@ -217,8 +217,18 @@ export function CartCheckoutModal({
               ))}
             </View>
 
-            <View style={styles.changeRow}>
-              <Text style={styles.changeLabel}>Change</Text>
+            <View
+              style={[
+                styles.changeRow,
+                changeAmount < 0 ? styles.changeRowShort : styles.changeRowOk,
+              ]}
+            >
+              <View>
+                <Text style={styles.changeLabel}>CHANGE</Text>
+                <Text style={styles.changeSub}>
+                  {changeAmount >= 0 ? 'Return to customer' : 'Cash still needed'}
+                </Text>
+              </View>
               <AnimatedPop triggerKey={changeAmount} peakScale={1.08}>
                 <Text
                   style={[
@@ -271,7 +281,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     maxHeight: '88%',
     paddingBottom: 24,
   },
@@ -419,14 +429,14 @@ const styles = StyleSheet.create({
   },
   cashInput: {
     borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     borderRadius: 12,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 18,
     fontFamily: FONTS.bold,
     color: DARK_THEME.textPrimary,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: DARK_THEME.background,
   },
   quickRow: {
     flexDirection: 'row',
@@ -459,20 +469,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: DARK_THEME.background,
     borderWidth: 1,
     borderColor: DARK_THEME.border,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+  changeRowOk: {
+    borderColor: DARK_THEME.okBorder,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+  },
+  changeRowShort: {
+    borderColor: DARK_THEME.dangerBorder,
+    backgroundColor: 'rgba(225, 29, 72, 0.08)',
   },
   changeLabel: {
-    fontSize: 13,
-    fontFamily: FONTS.semiBold,
+    fontSize: 10.5,
+    fontFamily: FONTS.bold,
     color: DARK_THEME.textSecondary,
+    letterSpacing: 0.7,
+  },
+  changeSub: {
+    fontSize: 11,
+    fontFamily: FONTS.regular,
+    color: DARK_THEME.textMuted,
+    marginTop: 1,
   },
   changeValue: {
-    fontSize: 18,
+    fontSize: 22,
     fontFamily: FONTS.extraBold,
     color: DARK_THEME.okText,
   },
@@ -485,7 +510,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.semiBold,
   },
   confirmBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accent,
     minHeight: 52,
     borderRadius: 14,
     alignItems: 'center',

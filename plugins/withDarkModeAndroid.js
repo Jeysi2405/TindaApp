@@ -7,27 +7,28 @@ const {
 } = require('expo/config-plugins');
 
 /**
- * Forces Dark Mode across Android system chrome, AppCompat night mode,
- * splash screen colors, and status/navigation bars regardless of OS settings.
+ * Forces TindaMind Dark Navy-Slate Mode across Android system chrome,
+ * AppCompat night mode, splash screen colors, and status/navigation bars
+ * regardless of OS settings.
  */
 module.exports = function withDarkModeAndroid(config) {
   config = withAndroidColors(config, (cfg) => {
     let xml = cfg.modResults;
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'splashscreen_background',
-      value: '#0E0B09',
+      value: '#121A26',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'iconBackground',
-      value: '#FF6316',
+      value: '#121A26',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimary',
-      value: '#FF6316',
+      value: '#10B981',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimaryDark',
-      value: '#0E0B09',
+      value: '#0F172A',
     });
     cfg.modResults = xml;
     return cfg;
@@ -44,13 +45,13 @@ module.exports = function withDarkModeAndroid(config) {
 
     const parent = AndroidConfig.Styles.getAppThemeGroup();
     const entries = [
-      { name: 'android:windowBackground', value: '#0E0B09' },
-      { name: 'android:statusBarColor', value: '#0E0B09' },
-      { name: 'android:navigationBarColor', value: '#0E0B09' },
+      { name: 'android:windowBackground', value: '#0F172A' },
+      { name: 'android:statusBarColor', value: '#0F172A' },
+      { name: 'android:navigationBarColor', value: '#0F172A' },
       { name: 'android:windowLightStatusBar', value: 'false' },
       { name: 'android:windowLightNavigationBar', value: 'false', targetApi: '27' },
-      { name: 'colorPrimary', value: '#FF6316' },
-      { name: 'colorAccent', value: '#FF6316' },
+      { name: 'colorPrimary', value: '#10B981' },
+      { name: 'colorAccent', value: '#10B981' },
     ];
     for (const entry of entries) {
       xml = AndroidConfig.Styles.assignStylesValue(xml, {

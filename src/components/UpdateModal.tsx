@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 20,
     paddingBottom: 28,
     gap: 14,
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   },
   changelogBox: {
     maxHeight: 160,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: DARK_THEME.background,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
@@ -650,7 +650,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   primaryBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accent,
     minHeight: 50,
     borderRadius: 13,
     alignItems: 'center',

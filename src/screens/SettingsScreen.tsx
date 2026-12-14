@@ -455,9 +455,9 @@ export function SettingsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* LOCK */}
+      {/* OWNER LOCK */}
       <View style={styles.section}>
-        <Text style={styles.sectionHeader}>LOCK</Text>
+        <Text style={styles.sectionHeader}>OWNER LOCK</Text>
         <View style={styles.group}>
           <Pressable
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -480,7 +480,7 @@ export function SettingsScreen({
                 setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
               }}
               trackColor={{
-                false: DARK_THEME.borderStrong,
+                false: DARK_THEME.border,
                 true: DARK_THEME.accentDeep,
               }}
               thumbColor={
@@ -488,7 +488,7 @@ export function SettingsScreen({
                   ? DARK_THEME.accentBright
                   : DARK_THEME.textSecondary
               }
-              ios_backgroundColor={DARK_THEME.borderStrong}
+              ios_backgroundColor={DARK_THEME.border}
               accessibilityLabel="Owner PIN"
             />
           </Pressable>
@@ -518,7 +518,7 @@ export function SettingsScreen({
                     handleToggleBiometrics().catch(() => {});
                   }}
                   trackColor={{
-                    false: DARK_THEME.borderStrong,
+                    false: DARK_THEME.border,
                     true: DARK_THEME.accentDeep,
                   }}
                   thumbColor={
@@ -526,7 +526,7 @@ export function SettingsScreen({
                       ? DARK_THEME.accentBright
                       : DARK_THEME.textSecondary
                   }
-                  ios_backgroundColor={DARK_THEME.borderStrong}
+                  ios_backgroundColor={DARK_THEME.border}
                   accessibilityLabel={biometrics.label}
                 />
               </Pressable>
@@ -565,9 +565,9 @@ export function SettingsScreen({
         </View>
       </View>
 
-      {/* STORE DATA */}
+      {/* BACKUP */}
       <View style={styles.section}>
-        <Text style={styles.sectionHeader}>STORE DATA</Text>
+        <Text style={styles.sectionHeader}>BACKUP</Text>
         <View style={styles.group}>
           <Pressable
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -592,46 +592,12 @@ export function SettingsScreen({
               color={DARK_THEME.textMuted}
             />
           </Pressable>
-
-          <View style={styles.divider} />
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.row,
-              pressed && !refreshingTips && styles.rowPressed,
-            ]}
-            disabled={refreshingTips}
-            onPress={() => {
-              hapticSelect();
-              handleRefreshRestockTips().catch(() => {});
-            }}
-            accessibilityRole="button"
-          >
-            <BareRowIcon name="refresh" />
-            <View style={styles.rowTextBlock}>
-              <Text style={styles.rowTitle}>Update Restock Tips</Text>
-              <Text style={styles.rowSubtitle} numberOfLines={1}>
-                {workerStatus?.lastCompletedAt
-                  ? `Updated ${formatShortDate(workerStatus.lastCompletedAt)}`
-                  : 'Not updated yet'}
-              </Text>
-            </View>
-            {refreshingTips ? (
-              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
-            ) : (
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={20}
-                color={DARK_THEME.textMuted}
-              />
-            )}
-          </Pressable>
         </View>
       </View>
 
-      {/* APP */}
+      {/* UPDATES */}
       <View style={styles.section}>
-        <Text style={styles.sectionHeader}>APP</Text>
+        <Text style={styles.sectionHeader}>UPDATES</Text>
         <View style={styles.group}>
           <Pressable
             style={({ pressed }) => [
@@ -688,6 +654,44 @@ export function SettingsScreen({
               </Pressable>
             </FadeSlideIn>
           ) : null}
+        </View>
+      </View>
+
+      {/* SYSTEM & DIAGNOSTICS */}
+      <View style={styles.section}>
+        <Text style={styles.sectionHeader}>SYSTEM & DIAGNOSTICS</Text>
+        <View style={styles.group}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.row,
+              pressed && !refreshingTips && styles.rowPressed,
+            ]}
+            disabled={refreshingTips}
+            onPress={() => {
+              hapticSelect();
+              handleRefreshRestockTips().catch(() => {});
+            }}
+            accessibilityRole="button"
+          >
+            <BareRowIcon name="refresh" />
+            <View style={styles.rowTextBlock}>
+              <Text style={styles.rowTitle}>Update Restock Tips</Text>
+              <Text style={styles.rowSubtitle} numberOfLines={1}>
+                {workerStatus?.lastCompletedAt
+                  ? `Updated ${formatShortDate(workerStatus.lastCompletedAt)}`
+                  : 'Not updated yet'}
+              </Text>
+            </View>
+            {refreshingTips ? (
+              <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+            ) : (
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={20}
+                color={DARK_THEME.textMuted}
+              />
+            )}
+          </Pressable>
 
           <View style={styles.divider} />
 
@@ -701,7 +705,12 @@ export function SettingsScreen({
           >
             <BareRowIcon name="information-outline" />
             <View style={styles.rowTextBlock}>
-              <Text style={styles.rowTitle}>App Info</Text>
+              <Text style={styles.rowTitle}>System & Diagnostics</Text>
+              <Text style={styles.rowSubtitle} numberOfLines={1}>
+                {issueCount === 0
+                  ? `All good · v${APP_VERSION}`
+                  : `${issueCount} stock check alerts`}
+              </Text>
             </View>
             <MaterialCommunityIcons
               name="chevron-right"
@@ -826,8 +835,8 @@ export function SettingsScreen({
       >
         <View style={styles.sheetHeader}>
           <View>
-            <Text style={styles.sheetTitle}>App Info</Text>
-            <Text style={styles.sheetSubtitle}>TindaApp</Text>
+            <Text style={styles.sheetTitle}>System & Diagnostics</Text>
+            <Text style={styles.sheetSubtitle}>TindaApp v{APP_VERSION}</Text>
           </View>
           <ScalePressable
             contentStyle={styles.closeBtn}
@@ -917,7 +926,7 @@ const styles = StyleSheet.create({
   group: {
     backgroundColor: DARK_THEME.surface,
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: DARK_THEME.border,
     overflow: 'hidden',
   },
@@ -1007,10 +1016,10 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: DARK_THEME.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.borderStrong,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingBottom: 28,
   },
   sheetHandle: {

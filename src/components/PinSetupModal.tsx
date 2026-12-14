@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surface,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     padding: 18,
     gap: 10,
   },
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.extraBold,
     letterSpacing: 6,
     color: DARK_THEME.textPrimary,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: DARK_THEME.background,
   },
   bioToggle: {
     borderRadius: 12,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   confirmBtn: {
     minHeight: 46,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

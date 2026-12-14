@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -37,6 +37,14 @@ export interface InventoryScreenProps {
   onDataMutated: () => void;
 }
 
+function RowDivider() {
+  return (
+    <View style={styles.dividerWrap}>
+      <View style={styles.divider} />
+    </View>
+  );
+}
+
 export function InventoryScreen({
   refreshSignal,
   initialLowStockOnly = false,
@@ -44,6 +52,7 @@ export function InventoryScreen({
 }: InventoryScreenProps) {
   const db = useSQLiteContext();
   const [products, setProducts] = useState<Product[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(initialLowStockOnly);
@@ -57,11 +66,13 @@ export function InventoryScreen({
     let cancelled = false;
     Promise.all([
       listProducts(db, { search, lowStockOnly }),
+      listProducts(db),
       listCategories(db),
     ])
-      .then(([rows, cats]) => {
+      .then(([filteredRows, everyProduct, cats]) => {
         if (!cancelled) {
-          setProducts(rows);
+          setProducts(filteredRows);
+          setAllProducts(everyProduct);
           setCategories(cats);
         }
       })
@@ -72,6 +83,27 @@ export function InventoryScreen({
       cancelled = true;
     };
   }, [db, search, lowStockOnly, refreshSignal]);
+
+  const skuHealth = useMemo(() => {
+    let healthy = 0;
+    let low = 0;
+    let out = 0;
+    for (const p of allProducts) {
+      if (p.current_stock <= 0) {
+        out += 1;
+      } else if (p.current_stock <= p.low_stock_threshold) {
+        low += 1;
+      } else {
+        healthy += 1;
+      }
+    }
+    return {
+      total: allProducts.length,
+      healthy,
+      low,
+      out,
+    };
+  }, [allProducts]);
 
   const handleOpenDeltaModal = (
     product: Product,
@@ -136,20 +168,71 @@ export function InventoryScreen({
   return (
     <View style={styles.container}>
       <View style={styles.topPanel}>
-        <View style={styles.headerRow}>
-          <Text style={styles.summaryText}>
-            {products.length} {products.length === 1 ? 'item' : 'items'}
-          </Text>
+        {/* TindaMind-style SKU Health Progress Bar card */}
+        <View style={styles.healthCard}>
+          <View style={styles.healthHeader}>
+            <View>
+              <Text style={styles.healthEyebrow}>SKU HEALTH</Text>
+              <Text style={styles.healthCount}>
+                {skuHealth.total} {skuHealth.total === 1 ? 'item' : 'items'}
+              </Text>
+            </View>
 
-          <ScalePressable
-            scaleTo={0.95}
-            haptic="tap"
-            contentStyle={styles.addProductBtn}
-            onPress={() => setAddModalOpen(true)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.addProductText}>+ Add Item</Text>
-          </ScalePressable>
+            <ScalePressable
+              scaleTo={0.95}
+              haptic="tap"
+              contentStyle={styles.addProductBtn}
+              onPress={() => setAddModalOpen(true)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.addProductText}>+ Add Item</Text>
+            </ScalePressable>
+          </View>
+
+          <View style={styles.healthBarTrack}>
+            {skuHealth.healthy > 0 ? (
+              <View
+                style={[
+                  styles.healthSegment,
+                  styles.segmentHealthy,
+                  { flex: skuHealth.healthy },
+                ]}
+              />
+            ) : null}
+            {skuHealth.low > 0 ? (
+              <View
+                style={[
+                  styles.healthSegment,
+                  styles.segmentLow,
+                  { flex: skuHealth.low },
+                ]}
+              />
+            ) : null}
+            {skuHealth.out > 0 ? (
+              <View
+                style={[
+                  styles.healthSegment,
+                  styles.segmentOut,
+                  { flex: skuHealth.out },
+                ]}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.legendRow}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotOk]} />
+              <Text style={styles.legendText}>{skuHealth.healthy} Healthy</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotLow]} />
+              <Text style={styles.legendText}>{skuHealth.low} Low</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotOut]} />
+              <Text style={styles.legendText}>{skuHealth.out} Out</Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.filterRow}>
@@ -208,12 +291,22 @@ export function InventoryScreen({
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => {
+        ItemSeparatorComponent={RowDivider}
+        renderItem={({ item, index }) => {
           const isOut = item.current_stock <= 0;
           const isLow =
             !isOut && item.current_stock <= item.low_stock_threshold;
+          const isFirst = index === 0;
+          const isLast = index === products.length - 1;
+
           return (
-            <View style={styles.rowCard}>
+            <View
+              style={[
+                styles.groupRow,
+                isFirst && styles.groupRowFirst,
+                isLast && styles.groupRowLast,
+              ]}
+            >
               <Pressable
                 style={styles.rowHeader}
                 onPress={() => handleOpenDeltaModal(item, 'RESTOCK')}
@@ -348,23 +441,37 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 10,
   },
-  headerRow: {
+  healthCard: {
+    backgroundColor: DARK_THEME.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
+    padding: 13,
+    gap: 10,
+  },
+  healthHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  summaryText: {
-    fontSize: 13,
+  healthEyebrow: {
+    fontSize: 10,
     fontFamily: FONTS.semiBold,
-    color: DARK_THEME.textSecondary,
-    paddingLeft: 2,
+    color: DARK_THEME.textMuted,
+    letterSpacing: 0.7,
+  },
+  healthCount: {
+    fontSize: 16,
+    fontFamily: FONTS.extraBold,
+    color: DARK_THEME.textPrimary,
+    marginTop: 1,
   },
   addProductBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
-    paddingHorizontal: 16,
-    minHeight: 44,
-    borderRadius: 12,
+    backgroundColor: DARK_THEME.accent,
+    paddingHorizontal: 15,
+    minHeight: 42,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -372,6 +479,47 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontFamily: FONTS.bold,
+  },
+  healthBarTrack: {
+    flexDirection: 'row',
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: DARK_THEME.background,
+    overflow: 'hidden',
+    gap: 2,
+  },
+  healthSegment: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  segmentHealthy: {
+    backgroundColor: DARK_THEME.okSolid,
+  },
+  segmentLow: {
+    backgroundColor: DARK_THEME.warnSolid,
+  },
+  segmentOut: {
+    backgroundColor: DARK_THEME.dangerSolid,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  legendText: {
+    fontSize: 11.5,
+    fontFamily: FONTS.medium,
+    color: DARK_THEME.textSecondary,
   },
   filterRow: {
     flexDirection: 'row',
@@ -384,7 +532,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: DARK_THEME.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: DARK_THEME.border,
     borderRadius: 12,
     paddingHorizontal: 12,
@@ -401,11 +549,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: DARK_THEME.surface,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     justifyContent: 'center',
     minHeight: 48,
   },
   toggleBtnActive: {
     backgroundColor: DARK_THEME.warnBg,
+    borderColor: DARK_THEME.warnBorder,
   },
   toggleText: {
     fontSize: 12,
@@ -421,7 +572,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: DARK_THEME.okBg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: DARK_THEME.okBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -442,14 +593,37 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 12,
     paddingTop: 4,
-    gap: 10,
-    paddingBottom: FLOATING_TAB_CLEARANCE,
+    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
   },
-  rowCard: {
+  groupRow: {
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 14,
-    padding: 13,
-    gap: 12,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: DARK_THEME.border,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 11,
+  },
+  groupRowFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+  },
+  groupRowLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+  },
+  dividerWrap: {
+    backgroundColor: DARK_THEME.surface,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: DARK_THEME.border,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: DARK_THEME.border,
+    marginLeft: 14,
   },
   rowHeader: {
     flexDirection: 'row',
@@ -480,7 +654,7 @@ const styles = StyleSheet.create({
   },
   priceStrong: {
     fontFamily: FONTS.bold,
-    color: DARK_THEME.textPrimary,
+    color: DARK_THEME.accentBright,
   },
   stockColumn: {
     alignItems: 'flex-end',
@@ -499,13 +673,13 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   dotOk: {
-    backgroundColor: DARK_THEME.okText,
+    backgroundColor: DARK_THEME.okSolid,
   },
   dotLow: {
-    backgroundColor: DARK_THEME.warnText,
+    backgroundColor: DARK_THEME.warnSolid,
   },
   dotOut: {
-    backgroundColor: DARK_THEME.dangerText,
+    backgroundColor: DARK_THEME.dangerSolid,
   },
   stockNumber: {
     fontSize: 20,
@@ -530,9 +704,11 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     minWidth: 58,
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: 10,
     backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
@@ -546,9 +722,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   adjustBtn: {
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: 10,
     backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,

@@ -401,10 +401,10 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: DARK_THEME.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.borderStrong,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: DARK_THEME.border,
     maxHeight: '90%',
   },
   handle: {
@@ -463,13 +463,15 @@ const styles = StyleSheet.create({
   },
   input: {
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 13,
     paddingVertical: 11,
     minHeight: 48,
     fontSize: 15,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textPrimary,
-    backgroundColor: DARK_THEME.surfaceSubtle,
+    backgroundColor: DARK_THEME.background,
   },
   barcodeRow: {
     flexDirection: 'row',
@@ -481,6 +483,8 @@ const styles = StyleSheet.create({
   },
   scanBtn: {
     backgroundColor: DARK_THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     borderRadius: 12,
     width: 48,
     height: 48,
@@ -518,7 +522,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   saveBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accent,
     minHeight: 52,
     borderRadius: 14,
     alignItems: 'center',

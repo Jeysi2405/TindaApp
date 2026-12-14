@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: DARK_THEME.border,
     overflow: 'hidden',
   },
@@ -143,9 +143,9 @@ const styles = StyleSheet.create({
     backgroundColor: DARK_THEME.surfaceElevated,
   },
   divider: {
-    width: StyleSheet.hairlineWidth,
+    width: 1,
     height: 28,
-    backgroundColor: DARK_THEME.borderStrong,
+    backgroundColor: DARK_THEME.border,
   },
   label: {
     fontSize: 10,

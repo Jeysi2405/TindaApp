@@ -6,26 +6,17 @@ import { FONTS } from '../theme/typography';
 const LOGO_MARK = require('../../assets/logo-mark.png');
 
 export interface HeaderBarProps {
+  /** Optional subtle context badge or section label shown next to the brand or actions. */
   sectionTitle?: string;
-  /** When true, renders a clean native left-aligned screen title without brand chrome or pills. */
-  nativeTitleOnly?: boolean;
-  /** Optional right-aligned header action (e.g. a 48dp icon button). */
+  /** Quick status & action icons on the right side of the top bar. */
   rightAction?: React.ReactNode;
 }
 
-export function HeaderBar({
-  sectionTitle,
-  nativeTitleOnly = false,
-  rightAction,
-}: HeaderBarProps) {
-  if (nativeTitleOnly && sectionTitle) {
-    return (
-      <View style={styles.nativeContainer}>
-        <Text style={styles.nativeTitle}>{sectionTitle}</Text>
-      </View>
-    );
-  }
-
+/**
+ * TindaMind-style top app bar with storefront emblem, two-tone wordmark
+ * ("Tinda" white + "App" emerald), and right-aligned quick status/action icons.
+ */
+export function HeaderBar({ sectionTitle, rightAction }: HeaderBarProps) {
   return (
     <View style={styles.container}>
       <View style={styles.brandRow}>
@@ -33,67 +24,74 @@ export function HeaderBar({
           source={LOGO_MARK}
           style={styles.logo}
           resizeMode="contain"
-          accessibilityLabel="TindaApp logo"
+          accessibilityLabel="TindaApp storefront logo"
         />
-        <Text style={styles.title}>TindaApp</Text>
+        <View style={styles.wordmarkBlock}>
+          <Text style={styles.wordmark} accessibilityRole="header">
+            <Text style={styles.wordmarkPrimary}>Tinda</Text>
+            <Text style={styles.wordmarkAccent}>App</Text>
+          </Text>
+          {sectionTitle ? (
+            <Text style={styles.sectionSub} numberOfLines={1}>
+              {sectionTitle}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
-      {rightAction ? (
-        rightAction
-      ) : sectionTitle ? (
-        <Text style={styles.sectionLabel}>{sectionTitle}</Text>
-      ) : null}
+      <View style={styles.rightRow}>{rightAction ?? null}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  nativeContainer: {
-    backgroundColor: DARK_THEME.background,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    justifyContent: 'center',
-  },
-  nativeTitle: {
-    color: DARK_THEME.textPrimary,
-    fontSize: 24,
-    fontFamily: FONTS.bold,
-    letterSpacing: -0.3,
-  },
   container: {
-    backgroundColor: DARK_THEME.surface,
+    backgroundColor: DARK_THEME.surfaceSubtle,
     minHeight: 56,
     paddingLeft: 16,
-    paddingRight: 10,
-    paddingVertical: 4,
+    paddingRight: 12,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     borderBottomColor: DARK_THEME.border,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flexShrink: 1,
   },
   logo: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
   },
-  title: {
-    color: DARK_THEME.textPrimary,
+  wordmarkBlock: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+  },
+  wordmark: {
     fontSize: 18,
     fontFamily: FONTS.extraBold,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
-  sectionLabel: {
-    color: DARK_THEME.textSecondary,
-    fontSize: 13,
-    fontFamily: FONTS.semiBold,
-    paddingRight: 6,
+  wordmarkPrimary: {
+    color: DARK_THEME.textPrimary,
+  },
+  wordmarkAccent: {
+    color: DARK_THEME.accent,
+  },
+  sectionSub: {
+    color: DARK_THEME.textMuted,
+    fontSize: 12,
+    fontFamily: FONTS.medium,
+  },
+  rightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 });

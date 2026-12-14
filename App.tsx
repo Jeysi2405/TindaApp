@@ -64,6 +64,7 @@ import {
 } from './src/services/nativeLiteRtBridge';
 import { DARK_THEME } from './src/theme/colors';
 import { FONTS } from './src/theme/typography';
+import { hapticMedium, hapticSelect } from './src/utils/haptics';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -123,7 +124,7 @@ function TindaAppShell() {
   });
   const [ownerSessionUnlocked, setOwnerSessionUnlocked] = useState(false);
 
-  // Enforce dark warm-charcoal system chrome
+  // Enforce TindaMind deep navy-slate system chrome
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(DARK_THEME.background).catch(() => {});
     if (Platform.OS === 'android') {
@@ -243,43 +244,108 @@ function TindaAppShell() {
     !ownerSessionUnlocked &&
     PROTECTED_TABS.has(activeTab);
 
+  const renderHeaderRightActions = () => (
+    <>
+      {activeTab === 'restock' && !isLocked ? (
+        <View style={styles.mlHeaderPill} accessibilityLabel="On-device ML enabled">
+          <Text style={styles.mlHeaderPillText}>ML</Text>
+        </View>
+      ) : (
+        <View
+          style={styles.statusPill}
+          accessibilityLabel="Offline ready"
+        >
+          <View style={styles.statusDot} />
+          <Text style={styles.statusText}>Offline</Text>
+        </View>
+      )}
+
+      {lowStockCount > 0 && activeTab !== 'inventory' ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.headerIconBtn,
+            pressed && styles.headerIconBtnPressed,
+          ]}
+          onPress={() => {
+            hapticSelect();
+            handleJumpToLowStock();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${lowStockCount} low stock alerts`}
+        >
+          <MaterialCommunityIcons
+            name="bell-outline"
+            size={20}
+            color={DARK_THEME.textSecondary}
+          />
+          <View style={styles.alertDot} />
+        </Pressable>
+      ) : null}
+
+      {activeTab === 'restock' && !isLocked ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.headerIconBtn,
+            pressed && styles.headerIconBtnPressed,
+          ]}
+          disabled={restockRefreshing}
+          onPress={() => {
+            hapticSelect();
+            setRestockRefreshNonce((n) => n + 1);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh restock list"
+        >
+          {restockRefreshing ? (
+            <ActivityIndicator size="small" color={DARK_THEME.accentBright} />
+          ) : (
+            <MaterialCommunityIcons
+              name="refresh"
+              size={21}
+              color={DARK_THEME.textPrimary}
+            />
+          )}
+        </Pressable>
+      ) : null}
+
+      {ownerLock.enabled && ownerSessionUnlocked ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.headerIconBtn,
+            pressed && styles.headerIconBtnPressed,
+          ]}
+          onPress={() => {
+            hapticMedium();
+            handleLockNow();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Lock owner tabs"
+        >
+          <MaterialCommunityIcons
+            name="lock-outline"
+            size={20}
+            color={DARK_THEME.accentBright}
+          />
+        </Pressable>
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.safeArea}>
       <StatusBar style="light" />
       <NavigationBar style="dark" />
       <HeaderBar
-        sectionTitle={activeTab === 'settings' ? TAB_TITLES.settings : undefined}
-        nativeTitleOnly={activeTab === 'settings'}
-        rightAction={
-          activeTab === 'restock' && !isLocked ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                pressed && styles.headerIconBtnPressed,
-              ]}
-              disabled={restockRefreshing}
-              onPress={() => setRestockRefreshNonce((n) => n + 1)}
-              accessibilityRole="button"
-              accessibilityLabel="Refresh restock list"
-            >
-              {restockRefreshing ? (
-                <ActivityIndicator
-                  size="small"
-                  color={DARK_THEME.accentBright}
-                />
-              ) : (
-                <MaterialCommunityIcons
-                  name="refresh"
-                  size={22}
-                  color={DARK_THEME.textPrimary}
-                />
-              )}
-            </Pressable>
-          ) : undefined
-        }
+        sectionTitle={activeTab === 'pos' ? undefined : TAB_TITLES[activeTab]}
+        rightAction={renderHeaderRightActions()}
       />
 
-      <FadeSlideIn key={`${activeTab}-${isLocked ? 'locked' : 'open'}`} style={styles.body} offsetY={6} duration={160}>
+      <FadeSlideIn
+        key={`${activeTab}-${isLocked ? 'locked' : 'open'}`}
+        style={styles.body}
+        offsetY={6}
+        duration={160}
+      >
         {isLocked ? (
           <OwnerLockGate
             screenLabel={TAB_TITLES[activeTab]}
@@ -381,26 +447,77 @@ export default function App() {
 const styles = StyleSheet.create({
   splashHold: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: DARK_THEME.surfaceSubtle,
   },
   safeArea: {
     flex: 1,
-    backgroundColor: DARK_THEME.background,
+    backgroundColor: DARK_THEME.surfaceSubtle,
     paddingTop: TOP_INSET,
   },
   body: {
     flex: 1,
     backgroundColor: DARK_THEME.background,
   },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: DARK_THEME.accent,
+  },
+  statusText: {
+    fontSize: 11,
+    fontFamily: FONTS.semiBold,
+    color: DARK_THEME.textSecondary,
+  },
+  mlHeaderPill: {
+    backgroundColor: DARK_THEME.mlBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.mlBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  mlHeaderPillText: {
+    fontSize: 10.5,
+    fontFamily: FONTS.extraBold,
+    color: DARK_THEME.mlText,
+    letterSpacing: 0.6,
+  },
   headerIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: DARK_THEME.surface,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   headerIconBtnPressed: {
     backgroundColor: DARK_THEME.surfaceElevated,
+  },
+  alertDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: DARK_THEME.dangerSolid,
+    borderWidth: 1.5,
+    borderColor: DARK_THEME.surface,
   },
   loadingContainer: {
     flex: 1,

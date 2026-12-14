@@ -46,7 +46,7 @@ interface ToastState {
 }
 
 const URGENCY_LABELS: Record<RestockUrgency, string> = {
-  CRITICAL: 'Buy Now',
+  CRITICAL: 'Urgent',
   HIGH: 'Low',
   MEDIUM: 'Soon',
   OK: 'OK',
@@ -165,24 +165,25 @@ export function RestockScreen({
 
   const handleMarkAsRestocked = useCallback(
     async (item: RestockSuggestion) => {
-      if (item.recommended_restock_qty <= 0) return;
+      const restockQty = Math.round(item.recommended_restock_qty);
+      if (restockQty <= 0) return;
       setRestockingId(item.product_id);
       try {
         const res = await markSuggestionAsRestocked(
           db,
           item.product_id,
-          item.recommended_restock_qty
+          restockQty
         );
         const updatedList = await listCachedRestockSuggestions(db);
         setSuggestions(updatedList);
         onDataMutated();
         hapticSuccess();
         showToast(
-          `Added +${item.recommended_restock_qty} ${item.product_name} (${res.updatedStock} left)`,
+          `Restocked +${restockQty} ${item.product_name} (${res.updatedStock} left)`,
           {
             productId: item.product_id,
             productName: item.product_name,
-            quantity: item.recommended_restock_qty,
+            quantity: restockQty,
           }
         );
       } catch (err) {
@@ -320,13 +321,27 @@ export function RestockScreen({
           const isRestocking = restockingId === item.product_id;
           const roundedNeed = Math.round(item.predicted_7d_demand);
           const roundedDaily = Math.round(item.avg_daily_7d);
+          const roundedRestockQty = Math.round(item.recommended_restock_qty);
+          const isMlPredicted = item.model_source === 'LITERT';
+          const isUrgent =
+            item.urgency === 'CRITICAL' || item.urgency === 'HIGH';
 
           return (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Text style={styles.productName} numberOfLines={2}>
-                  {item.product_name}
-                </Text>
+                <View style={styles.titleCluster}>
+                  <Text style={styles.productName} numberOfLines={2}>
+                    {item.product_name}
+                  </Text>
+                  {isMlPredicted ? (
+                    <View
+                      style={styles.mlBadge}
+                      accessibilityLabel="AI predicted forecast"
+                    >
+                      <Text style={styles.mlBadgeText}>ML</Text>
+                    </View>
+                  ) : null}
+                </View>
 
                 <View style={styles.urgencyInline}>
                   <View
@@ -359,15 +374,20 @@ export function RestockScreen({
               </View>
 
               <Text style={styles.metricsLine}>
-                {item.current_stock} left · Need {roundedNeed} · ~{roundedDaily}
-                /day
+                {Math.round(item.current_stock)} left · Need {roundedNeed} · ~
+                {roundedDaily}/day
               </Text>
 
-              {item.recommended_restock_qty > 0 ? (
+              {roundedRestockQty > 0 ? (
                 <View style={styles.actionRow}>
                   <View style={styles.buyInfo}>
-                    <Text style={styles.buyQty}>
-                      +{item.recommended_restock_qty} pcs
+                    <Text
+                      style={[
+                        styles.buyQty,
+                        isUrgent && styles.buyQtyUrgent,
+                      ]}
+                    >
+                      +{roundedRestockQty} pcs
                     </Text>
                     <Text style={styles.buyCost}>
                       · {formatPeso(item.estimated_restock_cost)}
@@ -378,8 +398,11 @@ export function RestockScreen({
                     scaleTo={0.96}
                     haptic="medium"
                     contentStyle={[
-                      styles.addStockBtn,
-                      isRestocking && styles.addStockBtnDisabled,
+                      styles.restockPill,
+                      isUrgent
+                        ? styles.restockPillUrgent
+                        : styles.restockPillStandard,
+                      isRestocking && styles.restockPillDisabled,
                     ]}
                     disabled={isRestocking}
                     onPress={() => {
@@ -389,7 +412,7 @@ export function RestockScreen({
                     {isRestocking ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.addStockBtnText}>Add Stock</Text>
+                      <Text style={styles.restockPillText}>Restock</Text>
                     )}
                   </ScalePressable>
                 </View>
@@ -462,8 +485,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: DARK_THEME.border,
     overflow: 'hidden',
   },
@@ -478,9 +501,9 @@ const styles = StyleSheet.create({
     flex: 1.25,
   },
   summaryDivider: {
-    width: StyleSheet.hairlineWidth,
+    width: 1,
     height: 28,
-    backgroundColor: DARK_THEME.borderStrong,
+    backgroundColor: DARK_THEME.border,
   },
   summaryLabel: {
     fontSize: 10,
@@ -497,20 +520,22 @@ const styles = StyleSheet.create({
   summaryCostValue: {
     fontSize: 16,
     fontFamily: FONTS.extraBold,
-    color: DARK_THEME.accentBright,
+    color: DARK_THEME.brandOrange,
     marginTop: 2,
   },
   segmentedTrack: {
     flexDirection: 'row',
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     padding: 3,
     gap: 3,
   },
   segmentBtn: {
     flex: 1,
     minHeight: 40,
-    borderRadius: 8,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
@@ -536,6 +561,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: DARK_THEME.surface,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     padding: 13,
     gap: 7,
   },
@@ -545,12 +572,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  productName: {
+  titleCluster: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  productName: {
     fontSize: 14.5,
     fontFamily: FONTS.semiBold,
     color: DARK_THEME.textPrimary,
     lineHeight: 20,
+    flexShrink: 1,
+  },
+  mlBadge: {
+    backgroundColor: DARK_THEME.mlBg,
+    borderWidth: 1,
+    borderColor: DARK_THEME.mlBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  mlBadgeText: {
+    fontSize: 9.5,
+    fontFamily: FONTS.extraBold,
+    color: DARK_THEME.mlText,
+    letterSpacing: 0.5,
   },
   urgencyInline: {
     flexDirection: 'row',
@@ -564,16 +612,16 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   dotCritical: {
-    backgroundColor: DARK_THEME.dangerText,
+    backgroundColor: DARK_THEME.dangerSolid,
   },
   dotHigh: {
-    backgroundColor: DARK_THEME.warnText,
+    backgroundColor: DARK_THEME.warnSolid,
   },
   dotMedium: {
     backgroundColor: DARK_THEME.infoText,
   },
   dotOk: {
-    backgroundColor: DARK_THEME.okText,
+    backgroundColor: DARK_THEME.okSolid,
   },
   urgencyLabel: {
     fontSize: 11.5,
@@ -614,23 +662,31 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     color: DARK_THEME.accentBright,
   },
+  buyQtyUrgent: {
+    color: DARK_THEME.dangerText,
+  },
   buyCost: {
     fontSize: 13,
     fontFamily: FONTS.medium,
     color: DARK_THEME.textSecondary,
   },
-  addStockBtn: {
-    backgroundColor: DARK_THEME.accentDeep,
-    minHeight: 48,
+  restockPill: {
+    minHeight: 44,
     paddingHorizontal: 18,
-    borderRadius: 11,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addStockBtnDisabled: {
+  restockPillUrgent: {
+    backgroundColor: DARK_THEME.dangerSolid,
+  },
+  restockPillStandard: {
+    backgroundColor: DARK_THEME.accentDeep,
+  },
+  restockPillDisabled: {
     backgroundColor: DARK_THEME.surfaceElevated,
   },
-  addStockBtnText: {
+  restockPillText: {
     color: '#FFFFFF',
     fontSize: 13,
     fontFamily: FONTS.bold,
@@ -671,13 +727,13 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: DARK_THEME.surfaceElevated,
     borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: DARK_THEME.borderStrong,
+    borderWidth: 1,
+    borderColor: DARK_THEME.border,
     paddingLeft: 14,
     paddingRight: 8,
     paddingVertical: 10,
     elevation: 10,
-    shadowColor: '#000000',
+    shadowColor: '#020617',
     shadowOpacity: 0.45,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },

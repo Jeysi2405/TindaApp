@@ -129,16 +129,16 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     backgroundColor: DARK_THEME.surface,
-    borderRadius: 12,
-    padding: 11,
-    minHeight: 112,
+    borderRadius: 14,
+    padding: 12,
+    minHeight: 114,
     justifyContent: 'space-between',
     gap: 10,
   },
   cardSelected: {
     backgroundColor: DARK_THEME.surfaceElevated,
     borderWidth: 1,
-    borderColor: DARK_THEME.accentBorder,
+    borderColor: DARK_THEME.accent,
   },
   cardDisabled: {
     opacity: 0.45,
@@ -208,8 +208,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: DARK_THEME.surfaceSubtle,
-    borderRadius: 9,
+    backgroundColor: DARK_THEME.background,
+    borderRadius: 10,
     padding: 3,
   },
   stepperBtn: {

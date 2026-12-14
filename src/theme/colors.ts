@@ -1,54 +1,66 @@
 /**
- * TindaApp Dark Warm-Charcoal & Logo Orange Theme Tokens.
- * Sampled directly from the TindaApp orange storefront icon (#FF412B -> #FF6316 -> #FF8700).
+ * TindaMind-aligned Dark Design System for TindaApp.
+ * Deep navy-slate surfaces, emerald green primary CTAs & active nav,
+ * warm amber-orange AI/ML accents, and rose-crimson urgent restock alerts.
  */
 export const DARK_THEME = {
-  // Core surfaces (warm obsidian charcoal)
-  background: '#0E0B09',
-  surface: '#171310',
-  surfaceElevated: '#211B17',
-  surfaceSubtle: '#120E0C',
-  border: '#2C241E',
-  borderStrong: '#3D3129',
+  // Core surfaces (deep navy-slate & slate charcoal)
+  background: '#0F172A',
+  surfaceSubtle: '#121A26',
+  surface: '#16202E',
+  surfaceElevated: '#1E293B',
+  border: '#293548',
+  borderStrong: '#334155',
 
-  // Primary Logo Orange accents
-  accent: '#FF6316',
-  accentDeep: '#EA580C',
-  accentBright: '#FF8A3D',
-  accentWarm: '#FF4B2B',
-  accentTranslucent: 'rgba(255, 99, 22, 0.16)',
-  accentBorder: 'rgba(255, 138, 61, 0.36)',
+  // Primary Accent (Emerald Green — active nav pill, primary CTAs, positive status)
+  accent: '#10B981',
+  accentDeep: '#059669',
+  accentBright: '#34D399',
+  accentWarm: '#E11D48',
+  accentTranslucent: 'rgba(16, 185, 129, 0.16)',
+  accentBorder: 'rgba(16, 185, 129, 0.42)',
+
+  // Brand / AI Accent (Warm Amber-Orange — ML/AI badges & highlights)
+  brandAmber: '#F59E0B',
+  brandOrange: '#FB923C',
+  mlBg: 'rgba(245, 158, 11, 0.16)',
+  mlBorder: 'rgba(251, 146, 60, 0.42)',
+  mlText: '#FB923C',
 
   // Text
-  textPrimary: '#FAF7F5',
-  textSecondary: '#A89E96',
-  textMuted: '#756B63',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#94A3B8',
+  textMuted: '#64748B',
   textOnAccent: '#FFFFFF',
 
   // Tab bar
-  tabInactive: '#8F847B',
+  tabSurface: '#16202E',
+  tabInactive: '#94A3B8',
 
-  // Semantic badges (translucent dark-mode pills, distinct from primary orange)
+  // Semantic status
+  okSolid: '#10B981',
   okBg: 'rgba(16, 185, 129, 0.16)',
-  okBorder: 'rgba(52, 211, 153, 0.34)',
+  okBorder: 'rgba(16, 185, 129, 0.36)',
   okText: '#34D399',
 
+  warnSolid: '#F59E0B',
   warnBg: 'rgba(245, 158, 11, 0.16)',
-  warnBorder: 'rgba(251, 191, 36, 0.38)',
+  warnBorder: 'rgba(245, 158, 11, 0.38)',
   warnText: '#FBBF24',
 
-  dangerBg: 'rgba(244, 63, 94, 0.16)',
-  dangerBorder: 'rgba(251, 113, 133, 0.38)',
-  dangerText: '#FB7185',
   dangerSolid: '#E11D48',
+  dangerDeep: '#BE123C',
+  dangerBg: 'rgba(225, 29, 72, 0.16)',
+  dangerBorder: 'rgba(244, 63, 94, 0.40)',
+  dangerText: '#FB7185',
 
   infoBg: 'rgba(56, 189, 248, 0.14)',
-  infoBorder: 'rgba(56, 189, 248, 0.32)',
+  infoBorder: 'rgba(56, 189, 248, 0.34)',
   infoText: '#38BDF8',
 
   // Modals & sheets
-  backdrop: 'rgba(8, 5, 3, 0.78)',
-  handle: '#473B33',
+  backdrop: 'rgba(8, 13, 24, 0.80)',
+  handle: '#334155',
 } as const;
 
 /** Bottom scroll clearance so content never hides behind the floating tab bar. */

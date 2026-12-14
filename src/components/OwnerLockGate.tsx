@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 20,
     borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     alignItems: 'center',
     gap: 12,
   },
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
   bioBtn: {
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: DARK_THEME.accentDeep,
+    backgroundColor: DARK_THEME.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

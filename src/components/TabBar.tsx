@@ -26,12 +26,38 @@ const TABS: readonly {
   key: AppTab;
   label: string;
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  activeIcon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 }[] = [
-  { key: 'pos', label: 'Sell', icon: 'storefront-outline' },
-  { key: 'inventory', label: 'Stock', icon: 'cube-outline' },
-  { key: 'restock', label: 'Restock', icon: 'package-up' },
-  { key: 'ledger', label: 'Sales', icon: 'receipt-text-outline' },
-  { key: 'settings', label: 'Settings', icon: 'cog-outline' },
+  {
+    key: 'pos',
+    label: 'Sell',
+    icon: 'storefront-outline',
+    activeIcon: 'storefront',
+  },
+  {
+    key: 'inventory',
+    label: 'Stock',
+    icon: 'cube-outline',
+    activeIcon: 'cube',
+  },
+  {
+    key: 'restock',
+    label: 'Restock',
+    icon: 'package-up',
+    activeIcon: 'package-up',
+  },
+  {
+    key: 'ledger',
+    label: 'Sales',
+    icon: 'receipt-text-outline',
+    activeIcon: 'receipt-text',
+  },
+  {
+    key: 'settings',
+    label: 'Settings',
+    icon: 'cog-outline',
+    activeIcon: 'cog',
+  },
 ];
 
 function FloatingTabItem({
@@ -56,15 +82,15 @@ function FloatingTabItem({
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
-        toValue: isActive ? 1.05 : 1,
-        damping: 14,
-        stiffness: 230,
+        toValue: isActive ? 1.03 : 1,
+        damping: 15,
+        stiffness: 240,
         useNativeDriver: true,
       }),
     ]).start();
   }, [isActive, pillAnim, scaleAnim]);
 
-  const tintColor = isActive ? DARK_THEME.accentBright : DARK_THEME.tabInactive;
+  const tintColor = isActive ? '#FFFFFF' : DARK_THEME.tabInactive;
 
   return (
     <Pressable
@@ -85,9 +111,9 @@ function FloatingTabItem({
       }}
       onPressOut={() => {
         Animated.spring(scaleAnim, {
-          toValue: isActive ? 1.05 : 1,
-          damping: 14,
-          stiffness: 230,
+          toValue: isActive ? 1.03 : 1,
+          damping: 15,
+          stiffness: 240,
           useNativeDriver: true,
         }).start();
       }}
@@ -105,7 +131,7 @@ function FloatingTabItem({
               {
                 scale: pillAnim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0.82, 1],
+                  outputRange: [0.84, 1],
                 }),
               },
             ],
@@ -117,7 +143,7 @@ function FloatingTabItem({
       >
         <View style={styles.iconWrap}>
           <MaterialCommunityIcons
-            name={tab.icon}
+            name={isActive ? tab.activeIcon : tab.icon}
             size={21}
             color={tintColor}
           />
@@ -132,7 +158,12 @@ function FloatingTabItem({
                   : styles.badgeLowStock,
               ]}
             >
-              <Text style={styles.badgeText}>
+              <Text
+                style={[
+                  styles.badgeText,
+                  tab.key === 'inventory' && styles.badgeTextDark,
+                ]}
+              >
                 {badgeCount > 99 ? '99+' : badgeCount}
               </Text>
             </AnimatedPop>
@@ -185,29 +216,29 @@ export function TabBar({
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     bottom: Platform.OS === 'ios' ? 20 : 14,
   },
   floatingBar: {
     flexDirection: 'row',
-    backgroundColor: DARK_THEME.surface,
-    borderRadius: 30,
+    backgroundColor: DARK_THEME.tabSurface,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: DARK_THEME.borderStrong,
+    borderColor: DARK_THEME.border,
     paddingHorizontal: 6,
     paddingVertical: 6,
-    gap: 2,
+    gap: 3,
     elevation: 14,
-    shadowColor: '#000000',
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
+    shadowColor: '#020617',
+    shadowOpacity: 0.55,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
   },
   tabButton: {
     flex: 1,
     minHeight: 54,
-    borderRadius: 24,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -219,8 +250,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: DARK_THEME.accentTranslucent,
-    borderRadius: 24,
+    backgroundColor: DARK_THEME.accentDeep,
+    borderWidth: 1,
+    borderColor: DARK_THEME.accent,
+    borderRadius: 22,
   },
   itemContent: {
     alignItems: 'center',
@@ -239,12 +272,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   labelActive: {
-    color: DARK_THEME.accentBright,
+    color: '#FFFFFF',
     fontFamily: FONTS.bold,
   },
   badge: {
     position: 'absolute',
-    top: -4,
+    top: -5,
     right: -11,
     minWidth: 16,
     height: 16,
@@ -253,17 +286,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: DARK_THEME.surface,
+    borderColor: DARK_THEME.tabSurface,
   },
   badgeLowStock: {
-    backgroundColor: '#D97706',
+    backgroundColor: DARK_THEME.brandAmber,
   },
   badgeRestock: {
-    backgroundColor: DARK_THEME.accentWarm,
+    backgroundColor: DARK_THEME.dangerSolid,
   },
   badgeText: {
     color: '#FFFFFF',
     fontSize: 9,
     fontFamily: FONTS.extraBold,
+  },
+  badgeTextDark: {
+    color: '#0F172A',
   },
 });
