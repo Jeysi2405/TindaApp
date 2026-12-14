@@ -26,7 +26,6 @@ import { ScalePressable } from './Motion';
 export interface BarcodeScannerModalProps {
   visible: boolean;
   title?: string;
-  subtitle?: string;
   onClose: () => void;
   onBarcodeDetected: (barcode: string) => void;
 }
@@ -43,11 +42,11 @@ const RETAIL_BARCODE_TYPES: BarcodeType[] = [
 
 const TOP_INSET =
   Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 48;
+const BOTTOM_INSET = Platform.OS === 'ios' ? 30 : 20;
 
 export function BarcodeScannerModal({
   visible,
   title = 'Scan Barcode',
-  subtitle,
   onClose,
   onBarcodeDetected,
 }: BarcodeScannerModalProps) {
@@ -102,17 +101,14 @@ export function BarcodeScannerModal({
     <Modal
       visible={visible}
       animationType="slide"
+      statusBarTranslucent
       onRequestClose={handleClose}
     >
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
         <View style={styles.topBar}>
-          <View style={styles.topBarText}>
-            <Text style={styles.title}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
           <Pressable
             style={({ pressed }) => [
               styles.closeIconBtn,
@@ -127,8 +123,8 @@ export function BarcodeScannerModal({
           >
             <MaterialCommunityIcons
               name="close"
-              size={24}
-              color={theme.textPrimary}
+              size={22}
+              color={theme.textSecondary}
             />
           </Pressable>
         </View>
@@ -142,15 +138,15 @@ export function BarcodeScannerModal({
             <View style={styles.permissionBox}>
               <MaterialCommunityIcons
                 name="camera-outline"
-                size={44}
+                size={40}
                 color={theme.textSecondary}
               />
               <Text style={styles.permissionTitle}>Camera access needed</Text>
               <Text style={styles.permissionText}>
-                Allow camera access to scan barcodes, or enter a code below.
+                Allow camera access to scan, or type a code below.
               </Text>
               <ScalePressable
-                scaleTo={0.96}
+                scaleTo={0.97}
                 haptic="tap"
                 contentStyle={styles.grantBtn}
                 onPress={() => {
@@ -175,11 +171,10 @@ export function BarcodeScannerModal({
               />
               <View style={styles.reticleOverlay} pointerEvents="none">
                 <View style={styles.reticleBox} />
-                <Text style={styles.reticleHint}>Place barcode in box</Text>
               </View>
 
               <ScalePressable
-                scaleTo={0.94}
+                scaleTo={0.95}
                 haptic="select"
                 contentStyle={[
                   styles.torchBtn,
@@ -189,11 +184,11 @@ export function BarcodeScannerModal({
               >
                 <MaterialCommunityIcons
                   name={torchOn ? 'flashlight' : 'flashlight-off'}
-                  size={18}
+                  size={20}
                   color="#FFFFFF"
                 />
                 <Text style={styles.torchBtnText}>
-                  {torchOn ? 'Light On' : 'Light Off'}
+                  {torchOn ? 'Light On' : 'Light'}
                 </Text>
               </ScalePressable>
             </View>
@@ -201,7 +196,7 @@ export function BarcodeScannerModal({
         </View>
 
         <View style={styles.manualBox}>
-          <Text style={styles.manualLabel}>Enter barcode manually</Text>
+          <Text style={styles.manualLabel}>Enter code</Text>
           <View style={styles.manualRow}>
             <TextInput
               style={styles.manualInput}
@@ -214,7 +209,7 @@ export function BarcodeScannerModal({
               returnKeyType="done"
             />
             <ScalePressable
-              scaleTo={0.95}
+              scaleTo={0.96}
               haptic="tap"
               contentStyle={[
                 styles.manualSubmitBtn,
@@ -241,195 +236,167 @@ export function BarcodeScannerModal({
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 18,
-    paddingRight: 8,
-    paddingTop: TOP_INSET + 4,
-    paddingBottom: 8,
-    backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-  },
-  topBarText: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  title: {
-    color: theme.textPrimary,
-    fontSize: 19,
-    fontFamily: FONTS.bold,
-  },
-  subtitle: {
-    color: theme.textSecondary,
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    marginTop: 2,
-  },
-  closeIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeIconBtnPressed: {
-    backgroundColor: theme.surfaceElevated,
-  },
-  cameraArea: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  cameraContainer: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingBottom: 22,
-  },
-  reticleOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-  },
-  reticleBox: {
-    width: 260,
-    height: 150,
-    borderRadius: 16,
-    borderWidth: 2.5,
-    borderColor: theme.accent,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-  },
-  reticleHint: {
-    color: '#F8FAFC',
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-    overflow: 'hidden',
-  },
-  torchBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: 'rgba(17, 17, 17, 0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 999,
-    minHeight: 48,
-  },
-  torchBtnActive: {
-    backgroundColor: theme.accentDeep,
-    borderColor: theme.accent,
-  },
-  torchBtnText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.semiBold,
-    fontSize: 13,
-  },
-  permissionBox: {
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    gap: 10,
-  },
-  permissionTitle: {
-    color: theme.textPrimary,
-    fontSize: 18,
-    fontFamily: FONTS.bold,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  permissionText: {
-    color: theme.textSecondary,
-    fontSize: 13,
-    fontFamily: FONTS.regular,
-    textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 280,
-  },
-  grantBtn: {
-    backgroundColor: theme.accent,
-    paddingHorizontal: 24,
-    minHeight: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  grantBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: FONTS.bold,
-  },
-  manualBox: {
-    backgroundColor: theme.surface,
-    borderTopWidth: 1,
-    borderTopColor: theme.border,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
-    gap: 8,
-  },
-  manualLabel: {
-    color: theme.textSecondary,
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-  },
-  manualRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  manualInput: {
-    flex: 1,
-    backgroundColor: theme.surfaceSubtle,
-    color: theme.textPrimary,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    minHeight: 48,
-    fontSize: 15,
-    fontFamily: FONTS.semiBold,
-  },
-  manualSubmitBtn: {
-    backgroundColor: theme.accent,
-    borderRadius: 12,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  manualSubmitDisabled: {
-    backgroundColor: theme.surfaceElevated,
-  },
-  manualSubmitText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-    fontSize: 14,
-  },
-  manualSubmitTextDisabled: {
-    color: theme.textMuted,
-  },
+    screen: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingLeft: 20,
+      paddingRight: 8,
+      paddingTop: TOP_INSET + 4,
+      paddingBottom: 6,
+      backgroundColor: theme.sheetSurface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.sheetDivider,
+    },
+    title: {
+      flex: 1,
+      color: theme.textPrimary,
+      fontSize: 18,
+      fontFamily: FONTS.bold,
+      paddingRight: 8,
+    },
+    closeIconBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeIconBtnPressed: {
+      backgroundColor: theme.sheetInputBg,
+    },
+    cameraArea: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      overflow: 'hidden',
+    },
+    cameraContainer: {
+      flex: 1,
+      width: '100%',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      paddingBottom: 24,
+    },
+    reticleOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    reticleBox: {
+      width: 260,
+      height: 150,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: theme.sheetAccent,
+    },
+    torchBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      backgroundColor: 'rgba(18, 18, 18, 0.84)',
+      paddingHorizontal: 18,
+      minHeight: 46,
+      borderRadius: 999,
+    },
+    torchBtnActive: {
+      backgroundColor: theme.sheetAccent,
+    },
+    torchBtnText: {
+      color: '#FFFFFF',
+      fontFamily: FONTS.semiBold,
+      fontSize: 13.5,
+    },
+    permissionBox: {
+      paddingHorizontal: 32,
+      alignItems: 'center',
+      gap: 10,
+    },
+    permissionTitle: {
+      color: theme.textPrimary,
+      fontSize: 17,
+      fontFamily: FONTS.bold,
+      marginTop: 4,
+      textAlign: 'center',
+    },
+    permissionText: {
+      color: theme.textSecondary,
+      fontSize: 13.5,
+      fontFamily: FONTS.regular,
+      textAlign: 'center',
+      lineHeight: 20,
+      maxWidth: 260,
+    },
+    grantBtn: {
+      backgroundColor: theme.sheetAccent,
+      paddingHorizontal: 24,
+      minHeight: 48,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 6,
+    },
+    grantBtnText: {
+      color: '#FFFFFF',
+      fontSize: 14.5,
+      fontFamily: FONTS.bold,
+    },
+    manualBox: {
+      backgroundColor: theme.sheetSurface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.sheetDivider,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: BOTTOM_INSET,
+      gap: 8,
+    },
+    manualLabel: {
+      color: theme.textSecondary,
+      fontSize: 12,
+      fontFamily: FONTS.medium,
+    },
+    manualRow: {
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'center',
+    },
+    manualInput: {
+      flex: 1,
+      backgroundColor: theme.sheetInputBg,
+      color: theme.textPrimary,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      minHeight: 48,
+      fontSize: 15,
+      fontFamily: FONTS.semiBold,
+    },
+    manualSubmitBtn: {
+      backgroundColor: theme.sheetAccent,
+      borderRadius: 12,
+      paddingHorizontal: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+    },
+    manualSubmitDisabled: {
+      backgroundColor: theme.sheetInputBg,
+    },
+    manualSubmitText: {
+      color: '#FFFFFF',
+      fontFamily: FONTS.bold,
+      fontSize: 14.5,
+    },
+    manualSubmitTextDisabled: {
+      color: theme.textMuted,
+    },
   });
 }

@@ -8,7 +8,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -141,10 +140,10 @@ export function PosScreen({
       const currentQty = prev[product.id] ?? 0;
       if (currentQty >= product.current_stock) {
         hapticError();
-        Alert.alert(
-          'Not Enough Stock',
-          `Only ${product.current_stock} left for ${product.name}.`
-        );
+        setFeedbackBanner({
+          text: `Only ${product.current_stock} left for ${product.name}.`,
+          tone: 'warn',
+        });
         return prev;
       }
       return {

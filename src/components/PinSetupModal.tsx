@@ -1,10 +1,24 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo, useState } from 'react';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
-import { hapticError } from '../utils/haptics';
-import { ScalePressable, ShakeView } from './Motion';
+import { hapticError, hapticSelect } from '../utils/haptics';
+import {
+  BottomSheet,
+  SheetDivider,
+  SheetPrimaryButton,
+  SheetQuietButton,
+} from './BottomSheet';
+import { ShakeView } from './Motion';
 
 export interface PinSetupModalProps {
   visible: boolean;
@@ -53,7 +67,7 @@ export function PinSetupModal({
 
   const handleSubmit = async () => {
     if (!/^\d{4,6}$/.test(pin)) {
-      fail('Enter 4 to 6 numbers.');
+      fail('Enter 4 to 6 digits.');
       return;
     }
 
@@ -73,32 +87,42 @@ export function PinSetupModal({
       reset();
       onClose();
     } catch (err) {
-      fail(err instanceof Error ? err.message : 'Wrong PIN. Try again.');
+      fail(err instanceof Error ? err.message : 'Incorrect PIN.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}
-    >
-      <View style={styles.backdrop}>
-        <ShakeView shakeKey={shakeKey} style={styles.card}>
-          <Text style={styles.title}>
-            {mode === 'enable' ? 'Set Owner PIN' : 'Turn Off PIN'}
-          </Text>
-          <Text style={styles.subtitle}>
-            {mode === 'enable'
-              ? 'Locks Restock, Sales, and Settings. Selling stays open.'
-              : 'Enter your current PIN to turn it off.'}
-          </Text>
+  const isDisable = mode === 'disable';
 
+  return (
+    <BottomSheet
+      visible={visible}
+      title={isDisable ? 'Turn Off PIN' : 'Set Owner PIN'}
+      dismissible={!submitting}
+      onClose={handleClose}
+      footer={
+        <>
+          <SheetPrimaryButton
+            label={isDisable ? 'Turn Off PIN' : 'Enable PIN'}
+            tone={isDisable ? 'danger' : 'primary'}
+            loading={submitting}
+            onPress={() => {
+              handleSubmit().catch(() => {});
+            }}
+          />
+          <SheetQuietButton
+            label="Cancel"
+            disabled={submitting}
+            onPress={handleClose}
+          />
+        </>
+      }
+    >
+      <ShakeView shakeKey={shakeKey} style={styles.body}>
+        <View style={styles.field}>
           <Text style={styles.label}>
-            {mode === 'enable' ? 'New PIN (4–6 numbers)' : 'Current PIN'}
+            {isDisable ? 'Current PIN' : 'New PIN (4–6 digits)'}
           </Text>
           <TextInput
             style={styles.input}
@@ -113,9 +137,11 @@ export function PinSetupModal({
               setErrorText(null);
             }}
           />
+        </View>
 
-          {mode === 'enable' ? (
-            <>
+        {!isDisable ? (
+          <>
+            <View style={styles.field}>
               <Text style={styles.label}>Confirm PIN</Text>
               <TextInput
                 style={styles.input}
@@ -130,186 +156,97 @@ export function PinSetupModal({
                   setErrorText(null);
                 }}
               />
+            </View>
 
-              {biometricAvailable ? (
-                <ScalePressable
-                  scaleTo={0.97}
-                  haptic="select"
-                  contentStyle={[
-                    styles.bioToggle,
-                    useBiometrics && styles.bioToggleActive,
-                  ]}
-                  onPress={() => setUseBiometrics((v) => !v)}
+            {biometricAvailable ? (
+              <>
+                <SheetDivider />
+                <Pressable
+                  style={styles.bioRow}
+                  onPress={() => {
+                    hapticSelect();
+                    setUseBiometrics((v) => !v);
+                  }}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: useBiometrics }}
+                  accessibilityLabel={biometricLabel}
                 >
-                  <Text
-                    style={[
-                      styles.bioToggleText,
-                      useBiometrics && styles.bioToggleTextActive,
-                    ]}
-                  >
-                    {useBiometrics
-                      ? `✓ Also use ${biometricLabel}`
-                      : `Use ${biometricLabel}`}
-                  </Text>
-                </ScalePressable>
-              ) : null}
-            </>
-          ) : null}
+                  <MaterialCommunityIcons
+                    name="fingerprint"
+                    size={22}
+                    color={
+                      useBiometrics ? theme.sheetAccent : theme.textSecondary
+                    }
+                  />
+                  <Text style={styles.bioLabel}>Use {biometricLabel}</Text>
+                  <Switch
+                    value={useBiometrics}
+                    onValueChange={(next) => {
+                      hapticSelect();
+                      setUseBiometrics(next);
+                    }}
+                    trackColor={{
+                      false: theme.borderStrong,
+                      true: theme.accentDeep,
+                    }}
+                    thumbColor={
+                      useBiometrics ? theme.accentBright : theme.textSecondary
+                    }
+                    ios_backgroundColor={theme.borderStrong}
+                  />
+                </Pressable>
+              </>
+            ) : null}
+          </>
+        ) : null}
 
-          {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
-
-          <View style={styles.actions}>
-            <ScalePressable
-              scaleTo={0.96}
-              haptic="tap"
-              style={styles.flexOne}
-              contentStyle={styles.cancelBtn}
-              onPress={handleClose}
-            >
-              <Text style={styles.cancelText}>Cancel</Text>
-            </ScalePressable>
-            <ScalePressable
-              scaleTo={0.96}
-              haptic="medium"
-              style={styles.flexOne}
-              contentStyle={[
-                styles.confirmBtn,
-                mode === 'disable' && styles.disableBtn,
-                submitting && styles.disabledBtn,
-              ]}
-              disabled={submitting}
-              onPress={() => {
-                handleSubmit().catch(() => {});
-              }}
-            >
-              <Text style={styles.confirmText}>
-                {submitting
-                  ? 'Saving...'
-                  : mode === 'enable'
-                    ? 'Turn On'
-                    : 'Turn Off'}
-              </Text>
-            </ScalePressable>
-          </View>
-        </ShakeView>
-      </View>
-    </Modal>
+        {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
+      </ShakeView>
+    </BottomSheet>
   );
 }
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-  flexOne: {
-    flex: 1,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: theme.backdrop,
-    justifyContent: 'center',
-    padding: 20,
-  },
-  card: {
-    backgroundColor: theme.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 18,
-    gap: 10,
-  },
-  title: {
-    fontSize: 18,
-    fontFamily: FONTS.bold,
-    color: theme.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    fontFamily: FONTS.regular,
-    color: theme.textSecondary,
-    lineHeight: 19,
-  },
-  label: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: theme.textSecondary,
-    textTransform: 'uppercase',
-    marginTop: 4,
-    letterSpacing: 0.4,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 20,
-    fontFamily: FONTS.extraBold,
-    letterSpacing: 6,
-    color: theme.textPrimary,
-    backgroundColor: theme.surfaceSubtle,
-  },
-  bioToggle: {
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    backgroundColor: theme.surfaceElevated,
-    borderWidth: 1,
-    borderColor: theme.border,
-    marginTop: 4,
-  },
-  bioToggleActive: {
-    backgroundColor: theme.accentTranslucent,
-    borderColor: theme.accent,
-  },
-  bioToggleText: {
-    fontSize: 13,
-    fontFamily: FONTS.semiBold,
-    color: theme.textSecondary,
-  },
-  bioToggleTextActive: {
-    color: theme.accentBright,
-  },
-  errorText: {
-    color: theme.dangerText,
-    fontSize: 12,
-    fontFamily: FONTS.semiBold,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 6,
-  },
-  cancelBtn: {
-    minHeight: 46,
-    borderRadius: 12,
-    backgroundColor: theme.surfaceElevated,
-    borderWidth: 1,
-    borderColor: theme.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelText: {
-    fontFamily: FONTS.semiBold,
-    color: theme.textPrimary,
-    fontSize: 14,
-  },
-  confirmBtn: {
-    minHeight: 46,
-    borderRadius: 12,
-    backgroundColor: theme.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disableBtn: {
-    backgroundColor: theme.dangerSolid,
-  },
-  disabledBtn: {
-    backgroundColor: theme.surfaceElevated,
-    opacity: 0.6,
-  },
-  confirmText: {
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
-    fontSize: 14,
-  },
+    body: {
+      gap: 14,
+      paddingBottom: 4,
+    },
+    field: {
+      gap: 6,
+    },
+    label: {
+      fontSize: 12,
+      fontFamily: FONTS.medium,
+      color: theme.textSecondary,
+    },
+    input: {
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      minHeight: 52,
+      fontSize: 22,
+      fontFamily: FONTS.extraBold,
+      letterSpacing: 8,
+      color: theme.textPrimary,
+      backgroundColor: theme.sheetInputBg,
+    },
+    bioRow: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+    },
+    bioLabel: {
+      flex: 1,
+      fontSize: 15,
+      fontFamily: FONTS.medium,
+      color: theme.textPrimary,
+    },
+    errorText: {
+      color: theme.dangerText,
+      fontSize: 12.5,
+      fontFamily: FONTS.semiBold,
+    },
   });
 }

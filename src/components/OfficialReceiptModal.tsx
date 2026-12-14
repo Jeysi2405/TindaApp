@@ -1,24 +1,18 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import React, { useMemo } from 'react';
-import {
-  Alert,
-  Image,
-  Modal,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
 import { formatPeso, roundCurrency } from '../services/id';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Sale } from '../types/models';
-import { hapticSelect } from '../utils/haptics';
-import { ScalePressable } from './Motion';
-
-const LOGO_MARK = require('../../assets/logo-mark.png');
+import {
+  BottomSheet,
+  SheetDivider,
+  SheetInfoRow,
+  SheetPrimaryButton,
+  SheetQuietButton,
+} from './BottomSheet';
 
 export type PaymentMethod = 'CASH' | 'QR_EWALLET';
 
@@ -44,7 +38,7 @@ export interface OfficialReceiptModalProps {
 function formatTxnId(saleId: string): string {
   const cleaned = saleId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
   const suffix = cleaned.slice(-6) || '000001';
-  return `#TXN-${suffix}`;
+  return `TXN-${suffix}`;
 }
 
 function formatReceiptDateTime(iso: string): string {
@@ -100,8 +94,9 @@ export function OfficialReceiptModal({
 }: OfficialReceiptModalProps) {
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const [shareError, setShareError] = useState<string | null>(null);
 
-  if (!visible || !receipt) {
+  if (!receipt) {
     return null;
   }
 
@@ -111,350 +106,179 @@ export function OfficialReceiptModal({
     receipt.paymentMethod === 'QR_EWALLET' ? 'QR / E-Wallet' : 'Cash';
 
   const handlePrintReceipt = async () => {
-    hapticSelect();
+    setShareError(null);
     try {
       await Share.share({
         title: `Official Receipt ${txnId}`,
         message: buildPrintableReceiptText(receipt),
       });
     } catch (err) {
-      Alert.alert(
-        'Print / Share Unavailable',
-        err instanceof Error ? err.message : 'Could not open print sheet.'
+      setShareError(
+        err instanceof Error ? err.message : 'Could not open share sheet.'
       );
     }
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onNewOrder}
+      title="Official Receipt"
+      onClose={() => {
+        setShareError(null);
+        onNewOrder();
+      }}
+      footer={
+        <>
+          <SheetPrimaryButton
+            label="New Order"
+            onPress={() => {
+              setShareError(null);
+              onNewOrder();
+            }}
+          />
+          <SheetQuietButton
+            label="Print / Share Receipt"
+            icon="printer-outline"
+            onPress={() => {
+              handlePrintReceipt().catch(() => {});
+            }}
+          />
+        </>
+      }
     >
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          {/* Store Header */}
-          <View style={styles.storeHeader}>
-            <View style={styles.successRing}>
-              <Image
-                source={LOGO_MARK}
-                style={styles.logo}
-                resizeMode="contain"
-              />
-            </View>
-            <Text style={styles.storeName}>TindaApp Store</Text>
-            <View style={styles.receiptPill}>
-              <MaterialCommunityIcons
-                name="check-circle"
-                size={13}
-                color={theme.okText}
-              />
-              <Text style={styles.receiptPillText}>OFFICIAL RECEIPT</Text>
-            </View>
-          </View>
-
-          {/* Transaction Meta */}
-          <View style={styles.metaCard}>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Transaction ID</Text>
-              <Text style={styles.metaValueBold}>{txnId}</Text>
-            </View>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Date & Time</Text>
-              <Text style={styles.metaValue}>{dateLabel}</Text>
-            </View>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Payment Method</Text>
-              <Text style={styles.metaValueBold}>{methodLabel}</Text>
-            </View>
-          </View>
-
-          {/* Itemized List */}
-          <ScrollView
-            style={styles.itemsScroll}
-            showsVerticalScrollIndicator={false}
-          >
-            {receipt.items.map((item) => {
-              const lineTotal = roundCurrency(item.unitPrice * item.quantity);
-              return (
-                <View key={item.productId} style={styles.itemRow}>
-                  <View style={styles.itemLeft}>
-                    <Text style={styles.itemName} numberOfLines={1}>
-                      {item.quantity}× {item.productName}
-                    </Text>
-                    <Text style={styles.itemUnit}>
-                      {formatPeso(item.unitPrice)} each
-                    </Text>
-                  </View>
-                  <Text style={styles.itemTotal}>{formatPeso(lineTotal)}</Text>
-                </View>
-              );
-            })}
-          </ScrollView>
-
-          {/* Payment Summary */}
-          <View style={styles.summaryBox}>
-            {receipt.paymentMethod === 'CASH' ? (
-              <>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Cash Tendered</Text>
-                  <Text style={styles.summaryVal}>
-                    {formatPeso(receipt.sale.cash_received)}
-                  </Text>
-                </View>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Change Due</Text>
-                  <Text style={styles.summaryVal}>
-                    {formatPeso(receipt.sale.change_amount)}
-                  </Text>
-                </View>
-              </>
-            ) : null}
-
-            <View style={styles.totalDivider} />
-
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total Paid</Text>
-              <Text style={styles.totalValue}>
-                {formatPeso(receipt.sale.total_amount)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Actions */}
-          <View style={styles.actions}>
-            <ScalePressable
-              scaleTo={0.96}
-              haptic="tap"
-              style={styles.flexOne}
-              contentStyle={styles.printBtn}
-              onPress={() => {
-                handlePrintReceipt().catch(() => {});
-              }}
-            >
-              <MaterialCommunityIcons
-                name="printer-outline"
-                size={18}
-                color={theme.textPrimary}
-              />
-              <Text style={styles.printBtnText}>Print Receipt</Text>
-            </ScalePressable>
-
-            <ScalePressable
-              scaleTo={0.96}
-              haptic="medium"
-              style={styles.flexOne}
-              contentStyle={styles.newOrderBtn}
-              onPress={onNewOrder}
-            >
-              <Text style={styles.newOrderText}>New Order</Text>
-            </ScalePressable>
-          </View>
+      {/* Flat high-contrast total hero */}
+      <View style={styles.hero}>
+        <Text style={styles.heroTotal}>
+          {formatPeso(receipt.sale.total_amount)}
+        </Text>
+        <View style={styles.paidRow}>
+          <MaterialCommunityIcons
+            name="check-circle-outline"
+            size={18}
+            color={theme.sheetAccent}
+          />
+          <Text style={styles.paidText}>Paid · {methodLabel}</Text>
         </View>
       </View>
-    </Modal>
+
+      <SheetDivider />
+
+      {/* Flat receipt metadata */}
+      <View style={styles.section}>
+        <SheetInfoRow label="Receipt" value={txnId} />
+        <SheetDivider />
+        <SheetInfoRow label="Date" value={dateLabel} />
+      </View>
+
+      <SheetDivider />
+
+      {/* Scannable itemized receipt lines */}
+      <View style={styles.itemsSection}>
+        {receipt.items.map((item, idx) => {
+          const lineTotal = roundCurrency(item.unitPrice * item.quantity);
+          return (
+            <View key={item.productId}>
+              <View style={styles.itemRow}>
+                <View style={styles.itemLeft}>
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {item.quantity}× {item.productName}
+                  </Text>
+                  <Text style={styles.itemUnit}>
+                    {formatPeso(item.unitPrice)} each
+                  </Text>
+                </View>
+                <Text style={styles.itemTotal}>{formatPeso(lineTotal)}</Text>
+              </View>
+              {idx < receipt.items.length - 1 ? <SheetDivider /> : null}
+            </View>
+          );
+        })}
+      </View>
+
+      {receipt.paymentMethod === 'CASH' ? (
+        <>
+          <SheetDivider />
+          <View style={styles.section}>
+            <SheetInfoRow
+              label="Cash Tendered"
+              value={formatPeso(receipt.sale.cash_received)}
+            />
+            <SheetDivider />
+            <SheetInfoRow
+              label="Change Due"
+              value={formatPeso(receipt.sale.change_amount)}
+              valueTone="accent"
+            />
+          </View>
+        </>
+      ) : null}
+
+      {shareError ? <Text style={styles.errorText}>{shareError}</Text> : null}
+    </BottomSheet>
   );
 }
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    flexOne: {
-      flex: 1,
-    },
-    backdrop: {
-      flex: 1,
-      backgroundColor: theme.backdrop,
-      justifyContent: 'center',
-      padding: 18,
-    },
-    card: {
-      backgroundColor: theme.surface,
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: 18,
-      gap: 14,
-      maxHeight: '88%',
-    },
-    storeHeader: {
+    hero: {
       alignItems: 'center',
+      paddingTop: 4,
+      paddingBottom: 16,
       gap: 6,
     },
-    successRing: {
-      width: 48,
-      height: 48,
-      borderRadius: 14,
-      backgroundColor: theme.okBg,
-      borderWidth: 1,
-      borderColor: theme.okBorder,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    logo: {
-      width: 34,
-      height: 34,
-      borderRadius: 9,
-    },
-    storeName: {
-      fontSize: 18,
+    heroTotal: {
+      fontSize: 32,
       fontFamily: FONTS.extraBold,
       color: theme.textPrimary,
     },
-    receiptPill: {
+    paidRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      backgroundColor: theme.okBg,
-      borderWidth: 1,
-      borderColor: theme.okBorder,
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-      borderRadius: 999,
-    },
-    receiptPillText: {
-      fontSize: 10,
-      fontFamily: FONTS.extraBold,
-      color: theme.okText,
-      letterSpacing: 0.7,
-    },
-    metaCard: {
-      backgroundColor: theme.surfaceSubtle,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
       gap: 6,
     },
-    metaRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: 8,
+    paidText: {
+      fontSize: 13.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.sheetAccent,
     },
-    metaLabel: {
-      fontSize: 11.5,
-      fontFamily: FONTS.regular,
-      color: theme.textSecondary,
+    section: {
+      paddingVertical: 2,
     },
-    metaValue: {
-      fontSize: 11.5,
-      fontFamily: FONTS.medium,
-      color: theme.textPrimary,
-    },
-    metaValueBold: {
-      fontSize: 12,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    itemsScroll: {
-      maxHeight: 170,
+    itemsSection: {
+      paddingVertical: 2,
     },
     itemRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.border,
-      gap: 10,
+      paddingVertical: 10,
+      gap: 12,
     },
     itemLeft: {
       flex: 1,
-      gap: 1,
+      gap: 2,
     },
     itemName: {
-      fontSize: 13,
-      fontFamily: FONTS.semiBold,
+      fontSize: 14,
+      fontFamily: FONTS.medium,
       color: theme.textPrimary,
     },
     itemUnit: {
-      fontSize: 11,
-      fontFamily: FONTS.regular,
-      color: theme.textMuted,
-    },
-    itemTotal: {
-      fontSize: 13,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    summaryBox: {
-      backgroundColor: theme.surfaceSubtle,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: 12,
-      gap: 6,
-    },
-    summaryRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    summaryLabel: {
       fontSize: 12,
-      fontFamily: FONTS.medium,
+      fontFamily: FONTS.regular,
       color: theme.textSecondary,
     },
-    summaryVal: {
-      fontSize: 12.5,
-      fontFamily: FONTS.semiBold,
-      color: theme.textPrimary,
-    },
-    totalDivider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.borderStrong,
-      marginVertical: 2,
-    },
-    totalRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    totalLabel: {
+    itemTotal: {
       fontSize: 14,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
     },
-    totalValue: {
-      fontSize: 20,
-      fontFamily: FONTS.extraBold,
-      color: theme.accentBright,
-    },
-    actions: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    printBtn: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: theme.surfaceElevated,
-      borderWidth: 1,
-      borderColor: theme.border,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingHorizontal: 10,
-    },
-    printBtnText: {
-      fontSize: 13,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    newOrderBtn: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: theme.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 10,
-    },
-    newOrderText: {
-      fontSize: 13.5,
-      fontFamily: FONTS.extraBold,
-      color: '#FFFFFF',
+    errorText: {
+      color: theme.dangerText,
+      fontSize: 12.5,
+      fontFamily: FONTS.semiBold,
+      textAlign: 'center',
+      marginTop: 8,
     },
   });
 }

@@ -1,10 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +13,11 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { CartItem } from '../types/models';
 import { hapticError, hapticSelect } from '../utils/haptics';
+import {
+  BottomSheet,
+  SheetDivider,
+  SheetPrimaryButton,
+} from './BottomSheet';
 import { AnimatedPop, ScalePressable, ShakeView } from './Motion';
 import type { PaymentMethod } from './OfficialReceiptModal';
 import { QrPaymentModal } from './QrPaymentModal';
@@ -84,7 +86,7 @@ export function CartCheckoutModal({
     if (!canCheckoutCash) {
       hapticError();
       setShakeKey((k) => k + 1);
-      setErrorMessage('Cash tendered is less than Total Due.');
+      setErrorMessage('Enter cash equal to or above Total Due.');
       return;
     }
     inFlightRef.current = true;
@@ -123,356 +125,299 @@ export function CartCheckoutModal({
     }
   };
 
+  const primaryCta =
+    paymentMethod === 'CASH' ? (
+      <SheetPrimaryButton
+        label={`Complete Sale · ${formatPeso(totalAmount)}`}
+        disabled={!canCheckoutCash}
+        loading={submitting}
+        onPress={() => {
+          handleConfirmCash().catch(() => {});
+        }}
+      />
+    ) : (
+      <SheetPrimaryButton
+        label={`Show QR Code · ${formatPeso(totalAmount)}`}
+        disabled={items.length === 0 || submitting}
+        loading={submitting}
+        onPress={() => setQrModalOpen(true)}
+      />
+    );
+
   return (
     <>
-      <Modal
+      <BottomSheet
         visible={visible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => {
-          if (!submitting) onClose();
-        }}
-      >
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
-
-            {/* Sheet Header: Current Order + #TXN-NEW badge */}
-            <View style={styles.header}>
-              <View style={styles.titleCluster}>
-                <Text style={styles.title}>Current Order</Text>
-                <View style={styles.txnBadge}>
-                  <Text style={styles.txnBadgeText}>#TXN-NEW</Text>
-                </View>
-              </View>
-
-              <View style={styles.headerActions}>
-                {items.length > 0 ? (
-                  <ScalePressable
-                    scaleTo={0.94}
-                    haptic="tap"
-                    contentStyle={styles.clearBtn}
-                    onPress={onClearCart}
-                  >
-                    <Text style={styles.clearText}>Clear</Text>
-                  </ScalePressable>
-                ) : null}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.closeIconBtn,
-                    pressed && styles.closeIconBtnPressed,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    onClose();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close order"
-                >
-                  <MaterialCommunityIcons
-                    name="close"
-                    size={22}
-                    color={theme.textPrimary}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Cart Line Items with - / qty / + and Delete controls */}
-            <ScrollView
-              style={styles.list}
-              showsVerticalScrollIndicator={false}
+        title="Current Order"
+        dismissible={!submitting}
+        onClose={onClose}
+        headerAction={
+          items.length > 0 ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.clearAction,
+                pressed && styles.clearActionPressed,
+              ]}
+              disabled={submitting}
+              onPress={() => {
+                hapticSelect();
+                onClearCart();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear order"
             >
-              {items.map((item) => {
-                const lineTotal = roundCurrency(
-                  item.product.unit_price * item.quantity
-                );
-                const atMaxStock = item.quantity >= item.product.current_stock;
-                return (
-                  <View key={item.product.id} style={styles.cartRow}>
-                    <View style={styles.cartRowInfo}>
-                      <Text style={styles.itemName} numberOfLines={1}>
-                        {item.product.name}
+              <Text style={styles.clearActionText}>Clear</Text>
+            </Pressable>
+          ) : null
+        }
+        footer={primaryCta}
+      >
+        {/* Crisp itemized rows with 1px hairline dividers */}
+        <View style={styles.itemList}>
+          {items.map((item, idx) => {
+            const lineTotal = roundCurrency(
+              item.product.unit_price * item.quantity
+            );
+            const atMaxStock = item.quantity >= item.product.current_stock;
+            return (
+              <View key={item.product.id}>
+                <View style={styles.itemRow}>
+                  <View style={styles.itemInfo}>
+                    <Text style={styles.itemName} numberOfLines={1}>
+                      {item.product.name}
+                    </Text>
+                    <Text style={styles.itemMeta}>
+                      {formatPeso(item.product.unit_price)} × {item.quantity} ·{' '}
+                      <Text style={styles.itemLineTotal}>
+                        {formatPeso(lineTotal)}
                       </Text>
-                      <Text style={styles.itemMeta}>
-                        {formatPeso(item.product.unit_price)} × {item.quantity} ·{' '}
-                        <Text style={styles.itemLineStrong}>
-                          {formatPeso(lineTotal)}
-                        </Text>
-                      </Text>
-                    </View>
-
-                    <View style={styles.qtyControls}>
-                      <ScalePressable
-                        scaleTo={0.9}
-                        haptic="tap"
-                        contentStyle={styles.qtyBtn}
-                        onPress={() => onUpdateQuantity(item.product.id, -1)}
-                        accessibilityLabel={`Decrease ${item.product.name}`}
-                      >
-                        <Text style={styles.qtyBtnText}>−</Text>
-                      </ScalePressable>
-                      <AnimatedPop triggerKey={item.quantity} peakScale={1.2}>
-                        <Text style={styles.qtyValue}>{item.quantity}</Text>
-                      </AnimatedPop>
-                      <ScalePressable
-                        scaleTo={0.9}
-                        haptic="tap"
-                        contentStyle={[
-                          styles.qtyBtn,
-                          atMaxStock && styles.qtyBtnDisabled,
-                        ]}
-                        disabled={atMaxStock}
-                        onPress={() => onUpdateQuantity(item.product.id, 1)}
-                        accessibilityLabel={`Increase ${item.product.name}`}
-                      >
-                        <Text style={styles.qtyBtnText}>+</Text>
-                      </ScalePressable>
-                      <ScalePressable
-                        scaleTo={0.9}
-                        haptic="tap"
-                        contentStyle={styles.deleteBtn}
-                        onPress={() => onRemoveItem(item.product.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${item.product.name}`}
-                      >
-                        <MaterialCommunityIcons
-                          name="trash-can-outline"
-                          size={16}
-                          color={theme.dangerText}
-                        />
-                      </ScalePressable>
-                    </View>
-                  </View>
-                );
-              })}
-            </ScrollView>
-
-            {/* Totals + Payment Method + Cash / QR Controls */}
-            <ShakeView shakeKey={shakeKey} style={styles.summaryBox}>
-              <View style={styles.totalsBlock}>
-                <View style={styles.subtotalRow}>
-                  <Text style={styles.subtotalLabel}>Subtotal</Text>
-                  <Text style={styles.subtotalValue}>
-                    {formatPeso(totalAmount)}
-                  </Text>
-                </View>
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Total Due</Text>
-                  <Text style={styles.totalValue}>
-                    {formatPeso(totalAmount)}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Payment Method Selector: Cash / QR & E-Wallet */}
-              <View style={styles.methodTrack}>
-                <Pressable
-                  style={[
-                    styles.methodBtn,
-                    paymentMethod === 'CASH' && styles.methodBtnActive,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    setPaymentMethod('CASH');
-                    setErrorMessage(null);
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: paymentMethod === 'CASH' }}
-                >
-                  <MaterialCommunityIcons
-                    name="cash"
-                    size={18}
-                    color={
-                      paymentMethod === 'CASH'
-                        ? theme.accentBright
-                        : theme.textSecondary
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.methodText,
-                      paymentMethod === 'CASH' && styles.methodTextActive,
-                    ]}
-                  >
-                    Cash
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.methodBtn,
-                    paymentMethod === 'QR_EWALLET' && styles.methodBtnActive,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    setPaymentMethod('QR_EWALLET');
-                    setErrorMessage(null);
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{
-                    selected: paymentMethod === 'QR_EWALLET',
-                  }}
-                >
-                  <MaterialCommunityIcons
-                    name="qrcode"
-                    size={17}
-                    color={
-                      paymentMethod === 'QR_EWALLET'
-                        ? theme.accentBright
-                        : theme.textSecondary
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.methodText,
-                      paymentMethod === 'QR_EWALLET' && styles.methodTextActive,
-                    ]}
-                  >
-                    QR / E-Wallet
-                  </Text>
-                </Pressable>
-              </View>
-
-              {paymentMethod === 'CASH' ? (
-                <>
-                  <View style={styles.cashFieldGroup}>
-                    <Text style={styles.inputLabel}>Cash Tendered (₱)</Text>
-                    <TextInput
-                      style={styles.cashInput}
-                      keyboardType="decimal-pad"
-                      placeholder={totalAmount.toFixed(2)}
-                      placeholderTextColor={theme.textMuted}
-                      value={cashText}
-                      onChangeText={(text) => {
-                        setCashText(text);
-                        setErrorMessage(null);
-                      }}
-                    />
+                    </Text>
                   </View>
 
-                  <View style={styles.quickRow}>
+                  <View style={styles.stepperCluster}>
                     <ScalePressable
-                      scaleTo={0.93}
-                      haptic="select"
-                      contentStyle={[styles.quickChip, styles.quickChipAccent]}
-                      onPress={() => {
-                        setCashText(totalAmount.toFixed(2));
-                        setErrorMessage(null);
-                      }}
+                      scaleTo={0.92}
+                      haptic="tap"
+                      contentStyle={styles.stepperBtn}
+                      onPress={() => onUpdateQuantity(item.product.id, -1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Decrease ${item.product.name}`}
                     >
-                      <Text style={styles.quickChipAccentText}>Exact</Text>
+                      <MaterialCommunityIcons
+                        name="minus"
+                        size={16}
+                        color={theme.textPrimary}
+                      />
                     </ScalePressable>
-                    {QUICK_BILLS.map((bill) => (
-                      <ScalePressable
-                        key={bill}
-                        scaleTo={0.93}
-                        haptic="select"
-                        contentStyle={styles.quickChip}
-                        onPress={() => {
-                          setCashText(String(bill));
-                          setErrorMessage(null);
-                        }}
-                      >
-                        <Text style={styles.quickChipText}>₱{bill}</Text>
-                      </ScalePressable>
-                    ))}
-                  </View>
 
-                  <View
-                    style={[
-                      styles.changeRow,
-                      changeAmount < 0
-                        ? styles.changeRowShort
-                        : styles.changeRowOk,
-                    ]}
-                  >
-                    <View>
-                      <Text style={styles.changeLabel}>CHANGE DUE</Text>
-                      <Text style={styles.changeSub}>
-                        {changeAmount >= 0
-                          ? 'Return to customer'
-                          : 'Cash still needed'}
-                      </Text>
-                    </View>
-                    <AnimatedPop triggerKey={changeAmount} peakScale={1.08}>
-                      <Text
-                        style={[
-                          styles.changeValue,
-                          changeAmount < 0 && styles.changeShort,
-                        ]}
-                      >
-                        {changeAmount >= 0
-                          ? formatPeso(changeAmount)
-                          : `Short ${formatPeso(Math.abs(changeAmount))}`}
-                      </Text>
+                    <AnimatedPop triggerKey={item.quantity} peakScale={1.18}>
+                      <Text style={styles.qtyText}>{item.quantity}</Text>
                     </AnimatedPop>
+
+                    <ScalePressable
+                      scaleTo={0.92}
+                      haptic="tap"
+                      contentStyle={[
+                        styles.stepperBtn,
+                        atMaxStock && styles.stepperDisabled,
+                      ]}
+                      disabled={atMaxStock}
+                      onPress={() => onUpdateQuantity(item.product.id, 1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Increase ${item.product.name}`}
+                    >
+                      <MaterialCommunityIcons
+                        name="plus"
+                        size={16}
+                        color={theme.textPrimary}
+                      />
+                    </ScalePressable>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.removeBtn,
+                        pressed && styles.removeBtnPressed,
+                      ]}
+                      onPress={() => {
+                        hapticSelect();
+                        onRemoveItem(item.product.id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${item.product.name}`}
+                    >
+                      <MaterialCommunityIcons
+                        name="trash-can-outline"
+                        size={18}
+                        color={theme.textMuted}
+                      />
+                    </Pressable>
                   </View>
+                </View>
+                {idx < items.length - 1 ? <SheetDivider /> : null}
+              </View>
+            );
+          })}
+        </View>
 
-                  {errorMessage ? (
-                    <Text style={styles.errorText}>{errorMessage}</Text>
-                  ) : null}
+        <SheetDivider />
 
+        {/* Oversized high-contrast Total Due */}
+        <ShakeView shakeKey={shakeKey} style={styles.checkoutBlock}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total Due</Text>
+            <Text style={styles.totalAmount}>{formatPeso(totalAmount)}</Text>
+          </View>
+
+          {/* Flat 2-way payment selector */}
+          <View style={styles.methodTrack}>
+            <Pressable
+              style={[
+                styles.methodTab,
+                paymentMethod === 'CASH' && styles.methodTabActive,
+              ]}
+              onPress={() => {
+                hapticSelect();
+                setPaymentMethod('CASH');
+                setErrorMessage(null);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: paymentMethod === 'CASH' }}
+            >
+              <MaterialCommunityIcons
+                name="cash"
+                size={20}
+                color={
+                  paymentMethod === 'CASH'
+                    ? theme.textPrimary
+                    : theme.textSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.methodLabel,
+                  paymentMethod === 'CASH' && styles.methodLabelActive,
+                ]}
+              >
+                Cash
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.methodTab,
+                paymentMethod === 'QR_EWALLET' && styles.methodTabActive,
+              ]}
+              onPress={() => {
+                hapticSelect();
+                setPaymentMethod('QR_EWALLET');
+                setErrorMessage(null);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: paymentMethod === 'QR_EWALLET' }}
+            >
+              <MaterialCommunityIcons
+                name="qrcode"
+                size={19}
+                color={
+                  paymentMethod === 'QR_EWALLET'
+                    ? theme.textPrimary
+                    : theme.textSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.methodLabel,
+                  paymentMethod === 'QR_EWALLET' && styles.methodLabelActive,
+                ]}
+              >
+                QR / E-Wallet
+              </Text>
+            </Pressable>
+          </View>
+
+          {paymentMethod === 'CASH' ? (
+            <View style={styles.cashSection}>
+              <Text style={styles.fieldLabel}>Cash Tendered</Text>
+              <View style={styles.cashInputWrap}>
+                <Text style={styles.currencyPrefix}>₱</Text>
+                <TextInput
+                  style={styles.cashInput}
+                  keyboardType="decimal-pad"
+                  placeholder={totalAmount.toFixed(2)}
+                  placeholderTextColor={theme.textMuted}
+                  value={cashText}
+                  onChangeText={(text) => {
+                    setCashText(text);
+                    setErrorMessage(null);
+                  }}
+                />
+              </View>
+
+              {/* Compact flat quick-cash chips */}
+              <View style={styles.quickRow}>
+                <ScalePressable
+                  scaleTo={0.94}
+                  haptic="select"
+                  contentStyle={[styles.quickChip, styles.quickChipExact]}
+                  onPress={() => {
+                    setCashText(totalAmount.toFixed(2));
+                    setErrorMessage(null);
+                  }}
+                >
+                  <Text style={styles.quickChipExactText}>Exact</Text>
+                </ScalePressable>
+
+                {QUICK_BILLS.map((bill) => (
                   <ScalePressable
-                    scaleTo={0.97}
-                    haptic="medium"
-                    contentStyle={[
-                      styles.confirmBtn,
-                      !canCheckoutCash && styles.confirmBtnDisabled,
-                    ]}
-                    disabled={!canCheckoutCash}
+                    key={bill}
+                    scaleTo={0.94}
+                    haptic="select"
+                    contentStyle={styles.quickChip}
                     onPress={() => {
-                      handleConfirmCash().catch(() => {});
+                      setCashText(String(bill));
+                      setErrorMessage(null);
                     }}
                   >
-                    {submitting ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.confirmBtnText}>
-                        Complete Sale · {formatPeso(totalAmount)}
-                      </Text>
-                    )}
+                    <Text style={styles.quickChipText}>₱{bill}</Text>
                   </ScalePressable>
-                </>
-              ) : (
-                <View style={styles.qrPreviewBox}>
-                  <View style={styles.qrPreviewInfo}>
-                    <MaterialCommunityIcons
-                      name="qrcode-scan"
-                      size={22}
-                      color={theme.accent}
-                    />
-                    <View style={styles.qrPreviewTextBlock}>
-                      <Text style={styles.qrPreviewTitle}>
-                        GCash · Maya · QRPh
-                      </Text>
-                      <Text style={styles.qrPreviewSub}>
-                        Display store QR code for customer scan & verification.
-                      </Text>
-                    </View>
-                  </View>
+                ))}
+              </View>
 
-                  <ScalePressable
-                    scaleTo={0.97}
-                    haptic="medium"
-                    contentStyle={[
-                      styles.confirmBtn,
-                      (items.length === 0 || submitting) &&
-                        styles.confirmBtnDisabled,
+              <SheetDivider />
+
+              {/* Flat oversized Change Due readout */}
+              <View style={styles.changeRow}>
+                <Text style={styles.changeLabel}>
+                  {changeAmount >= 0 ? 'Change Due' : 'Short'}
+                </Text>
+                <AnimatedPop triggerKey={changeAmount} peakScale={1.06}>
+                  <Text
+                    style={[
+                      styles.changeValue,
+                      changeAmount < 0 && styles.changeValueShort,
                     ]}
-                    disabled={items.length === 0 || submitting}
-                    onPress={() => setQrModalOpen(true)}
                   >
-                    <Text style={styles.confirmBtnText}>
-                      Scan QR to Pay · {formatPeso(totalAmount)}
-                    </Text>
-                  </ScalePressable>
-                </View>
-              )}
-            </ShakeView>
-          </View>
-        </View>
-      </Modal>
+                    {formatPeso(Math.abs(changeAmount))}
+                  </Text>
+                </AnimatedPop>
+              </View>
+
+              {errorMessage ? (
+                <Text style={styles.errorText}>{errorMessage}</Text>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.qrInlineRow}>
+              <MaterialCommunityIcons
+                name="qrcode-scan"
+                size={22}
+                color={theme.sheetAccent}
+              />
+              <Text style={styles.qrInlineText}>GCash · Maya · QRPh</Text>
+            </View>
+          )}
+        </ShakeView>
+      </BottomSheet>
 
       <QrPaymentModal
         visible={qrModalOpen}
@@ -486,365 +431,220 @@ export function CartCheckoutModal({
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: theme.backdrop,
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: theme.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      borderTopWidth: 1,
-      borderColor: theme.border,
-      maxHeight: '90%',
-      paddingBottom: 22,
-    },
-    handle: {
-      width: 38,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: theme.handle,
-      alignSelf: 'center',
-      marginTop: 10,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingLeft: 18,
-      paddingRight: 10,
-      paddingVertical: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-    titleCluster: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    title: {
-      fontSize: 18,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    txnBadge: {
-      backgroundColor: theme.accentTranslucent,
-      borderWidth: 1,
-      borderColor: theme.accentBorder,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 6,
-    },
-    txnBadgeText: {
-      fontSize: 10,
-      fontFamily: FONTS.extraBold,
-      color: theme.accentBright,
-      letterSpacing: 0.4,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    clearBtn: {
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 9,
-      backgroundColor: theme.dangerBg,
-      borderWidth: 1,
-      borderColor: theme.dangerBorder,
-    },
-    clearText: {
-      color: theme.dangerText,
-      fontFamily: FONTS.bold,
-      fontSize: 12,
-    },
-    closeIconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+    clearAction: {
+      minHeight: 44,
+      paddingHorizontal: 10,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    closeIconBtnPressed: {
-      backgroundColor: theme.surfaceElevated,
+    clearActionPressed: {
+      opacity: 0.65,
     },
-    list: {
-      maxHeight: 200,
-      paddingHorizontal: 18,
+    clearActionText: {
+      fontSize: 13.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.dangerText,
     },
-    cartRow: {
+    itemList: {
+      marginTop: -6,
+      marginBottom: 4,
+    },
+    itemRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.border,
-      gap: 8,
+      paddingVertical: 11,
+      gap: 10,
     },
-    cartRowInfo: {
+    itemInfo: {
       flex: 1,
       gap: 2,
     },
     itemName: {
-      fontSize: 13.5,
-      fontFamily: FONTS.bold,
+      fontSize: 14,
+      fontFamily: FONTS.semiBold,
       color: theme.textPrimary,
     },
     itemMeta: {
-      fontSize: 11.5,
+      fontSize: 12,
       fontFamily: FONTS.regular,
       color: theme.textSecondary,
     },
-    itemLineStrong: {
+    itemLineTotal: {
       fontFamily: FONTS.bold,
-      color: theme.accentBright,
+      color: theme.textPrimary,
     },
-    qtyControls: {
+    stepperCluster: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 4,
     },
-    qtyBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      backgroundColor: theme.surfaceElevated,
-      borderWidth: 1,
-      borderColor: theme.border,
+    stepperBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      backgroundColor: theme.sheetInputBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    qtyBtnDisabled: {
-      opacity: 0.4,
+    stepperDisabled: {
+      opacity: 0.35,
     },
-    qtyBtnText: {
-      fontSize: 17,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    qtyValue: {
-      minWidth: 22,
+    qtyText: {
+      minWidth: 24,
       textAlign: 'center',
-      fontSize: 13.5,
+      fontSize: 14,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
     },
-    deleteBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      backgroundColor: theme.dangerBg,
-      borderWidth: 1,
-      borderColor: theme.dangerBorder,
+    removeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
       marginLeft: 2,
     },
-    summaryBox: {
-      paddingHorizontal: 18,
-      paddingTop: 12,
-      gap: 10,
+    removeBtnPressed: {
+      backgroundColor: theme.sheetInputBg,
     },
-    totalsBlock: {
-      gap: 4,
-    },
-    subtotalRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    subtotalLabel: {
-      fontSize: 12.5,
-      fontFamily: FONTS.medium,
-      color: theme.textSecondary,
-    },
-    subtotalValue: {
-      fontSize: 13,
-      fontFamily: FONTS.semiBold,
-      color: theme.textSecondary,
+    checkoutBlock: {
+      paddingTop: 14,
+      gap: 14,
     },
     totalRow: {
       flexDirection: 'row',
+      alignItems: 'baseline',
       justifyContent: 'space-between',
-      alignItems: 'center',
     },
     totalLabel: {
-      fontSize: 14.5,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
+      fontSize: 14,
+      fontFamily: FONTS.medium,
+      color: theme.textSecondary,
     },
-    totalValue: {
-      fontSize: 22,
+    totalAmount: {
+      fontSize: 28,
       fontFamily: FONTS.extraBold,
-      color: theme.accentBright,
+      color: theme.textPrimary,
     },
     methodTrack: {
       flexDirection: 'row',
-      backgroundColor: theme.surfaceSubtle,
+      backgroundColor: theme.sheetInputBg,
       borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
       padding: 3,
-      gap: 4,
+      gap: 3,
     },
-    methodBtn: {
+    methodTab: {
       flex: 1,
       minHeight: 42,
       borderRadius: 9,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
+      gap: 7,
     },
-    methodBtnActive: {
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.accentBorder,
+    methodTabActive: {
+      backgroundColor: theme.sheetSurface,
     },
-    methodText: {
-      fontSize: 12.5,
-      fontFamily: FONTS.semiBold,
+    methodLabel: {
+      fontSize: 13,
+      fontFamily: FONTS.medium,
       color: theme.textSecondary,
     },
-    methodTextActive: {
+    methodLabelActive: {
       color: theme.textPrimary,
       fontFamily: FONTS.bold,
     },
-    cashFieldGroup: {
-      gap: 5,
+    cashSection: {
+      gap: 10,
     },
-    inputLabel: {
-      fontSize: 11,
-      fontFamily: FONTS.bold,
+    fieldLabel: {
+      fontSize: 12,
+      fontFamily: FONTS.medium,
       color: theme.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
     },
-    cashInput: {
-      borderWidth: 1,
-      borderColor: theme.border,
+    cashInputWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.sheetInputBg,
       borderRadius: 12,
       paddingHorizontal: 14,
+      minHeight: 52,
+      gap: 6,
+    },
+    currencyPrefix: {
+      fontSize: 20,
+      fontFamily: FONTS.bold,
+      color: theme.textSecondary,
+    },
+    cashInput: {
+      flex: 1,
       paddingVertical: 10,
-      fontSize: 18,
+      fontSize: 20,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
-      backgroundColor: theme.surfaceSubtle,
     },
     quickRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 6,
+      paddingBottom: 2,
     },
     quickChip: {
-      paddingHorizontal: 11,
-      paddingVertical: 7,
+      paddingHorizontal: 12,
+      minHeight: 36,
       borderRadius: 9,
-      backgroundColor: theme.surfaceElevated,
-      borderWidth: 1,
-      borderColor: theme.border,
+      backgroundColor: theme.sheetInputBg,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    quickChipAccent: {
+    quickChipExact: {
       backgroundColor: theme.accentTranslucent,
-      borderColor: theme.accentBorder,
     },
     quickChipText: {
-      fontSize: 12,
+      fontSize: 12.5,
       fontFamily: FONTS.semiBold,
       color: theme.textPrimary,
     },
-    quickChipAccentText: {
-      fontSize: 12,
+    quickChipExactText: {
+      fontSize: 12.5,
       fontFamily: FONTS.bold,
-      color: theme.accentBright,
+      color: theme.sheetAccent,
     },
     changeRow: {
       flexDirection: 'row',
+      alignItems: 'baseline',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-      borderRadius: 13,
-    },
-    changeRowOk: {
-      borderColor: theme.okBorder,
-      backgroundColor: theme.okBg,
-    },
-    changeRowShort: {
-      borderColor: theme.dangerBorder,
-      backgroundColor: theme.dangerBg,
+      paddingTop: 2,
     },
     changeLabel: {
-      fontSize: 10.5,
-      fontFamily: FONTS.bold,
+      fontSize: 14,
+      fontFamily: FONTS.medium,
       color: theme.textSecondary,
-      letterSpacing: 0.7,
-    },
-    changeSub: {
-      fontSize: 11,
-      fontFamily: FONTS.regular,
-      color: theme.textMuted,
-      marginTop: 1,
     },
     changeValue: {
-      fontSize: 21,
+      fontSize: 24,
       fontFamily: FONTS.extraBold,
-      color: theme.okText,
+      color: theme.sheetAccent,
     },
-    changeShort: {
+    changeValueShort: {
       color: theme.dangerText,
     },
     errorText: {
       color: theme.dangerText,
-      fontSize: 12,
+      fontSize: 12.5,
       fontFamily: FONTS.semiBold,
     },
-    qrPreviewBox: {
-      gap: 10,
-    },
-    qrPreviewInfo: {
+    qrInlineRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      backgroundColor: theme.surfaceSubtle,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: 12,
+      paddingVertical: 8,
     },
-    qrPreviewTextBlock: {
-      flex: 1,
-      gap: 2,
-    },
-    qrPreviewTitle: {
-      fontSize: 13,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-    },
-    qrPreviewSub: {
-      fontSize: 11.5,
-      fontFamily: FONTS.regular,
+    qrInlineText: {
+      fontSize: 14,
+      fontFamily: FONTS.medium,
       color: theme.textSecondary,
-      lineHeight: 16,
-    },
-    confirmBtn: {
-      backgroundColor: theme.accent,
-      minHeight: 52,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 2,
-    },
-    confirmBtnDisabled: {
-      backgroundColor: theme.surfaceElevated,
-      opacity: 0.55,
-    },
-    confirmBtnText: {
-      color: '#FFFFFF',
-      fontSize: 15,
-      fontFamily: FONTS.extraBold,
     },
   });
 }

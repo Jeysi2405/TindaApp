@@ -2,7 +2,6 @@ import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -151,9 +150,10 @@ export function RestockScreen({
       showToast('Restock list updated', undefined, 2800);
     } catch (err) {
       hapticError();
-      Alert.alert(
-        'Could Not Update',
-        err instanceof Error ? err.message : 'Try again.'
+      showToast(
+        err instanceof Error ? err.message : 'Could not update restock list.',
+        undefined,
+        3200
       );
     } finally {
       setRecalculating(false);
@@ -194,9 +194,10 @@ export function RestockScreen({
         );
       } catch (err) {
         hapticError();
-        Alert.alert(
-          'Could Not Save',
-          err instanceof Error ? err.message : 'Try again.'
+        showToast(
+          err instanceof Error ? err.message : 'Could not save restock.',
+          undefined,
+          3200
         );
       } finally {
         setRestockingId(null);
@@ -224,9 +225,10 @@ export function RestockScreen({
       showToast(`Undid +${quantity} ${productName}`, undefined, 2500);
     } catch (err) {
       hapticError();
-      Alert.alert(
-        'Could Not Undo',
-        err instanceof Error ? err.message : 'Try again.'
+      showToast(
+        err instanceof Error ? err.message : 'Could not undo restock.',
+        undefined,
+        3200
       );
     } finally {
       setUndoing(false);

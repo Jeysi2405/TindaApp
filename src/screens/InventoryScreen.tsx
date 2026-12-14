@@ -2,7 +2,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -134,9 +133,8 @@ export function InventoryScreen({
         );
       } catch (err) {
         hapticError();
-        Alert.alert(
-          'Could Not Add Stock',
-          err instanceof Error ? err.message : 'Try again.'
+        setStatusMessage(
+          err instanceof Error ? err.message : 'Could not add stock.'
         );
       }
     },

@@ -62,6 +62,14 @@ export interface ThemeColors {
   backdrop: string;
   handle: string;
   shadow: string;
+
+  // Unified Bottom Sheet tokens
+  sheetSurface: string;
+  sheetBorder: string;
+  sheetScrim: string;
+  sheetAccent: string;
+  sheetInputBg: string;
+  sheetDivider: string;
 }
 
 /**
@@ -121,9 +129,16 @@ export const PITCH_BLACK_THEME: ThemeColors = {
   infoBorder: 'rgba(56, 189, 248, 0.34)',
   infoText: '#38BDF8',
 
-  backdrop: 'rgba(0, 0, 0, 0.82)',
-  handle: '#333333',
+  backdrop: 'rgba(0, 0, 0, 0.72)',
+  handle: 'rgba(148, 163, 184, 0.36)',
   shadow: '#000000',
+
+  sheetSurface: '#121212',
+  sheetBorder: '#242424',
+  sheetScrim: 'rgba(0, 0, 0, 0.72)',
+  sheetAccent: '#10B981',
+  sheetInputBg: '#1C1C1C',
+  sheetDivider: '#242424',
 };
 
 /**
@@ -183,9 +198,16 @@ export const LIGHT_THEME: ThemeColors = {
   infoBorder: 'rgba(14, 165, 233, 0.30)',
   infoText: '#0369A1',
 
-  backdrop: 'rgba(15, 23, 42, 0.52)',
+  backdrop: 'rgba(15, 23, 42, 0.45)',
   handle: '#CBD5E1',
   shadow: '#0F172A',
+
+  sheetSurface: '#FFFFFF',
+  sheetBorder: '#E2E8F0',
+  sheetScrim: 'rgba(15, 23, 42, 0.45)',
+  sheetAccent: '#059669',
+  sheetInputBg: '#F1F5F9',
+  sheetDivider: '#E2E8F0',
 };
 
 /** Default Pitch Black Dark theme export. */
