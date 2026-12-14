@@ -23,7 +23,7 @@ import {
   AnimatedPop,
   BarcodeScannerModal,
   CartCheckoutModal,
-  DailySummaryHeader,
+  DOCK_TOP_EDGE,
   FloatingToast,
   OfficialReceiptModal,
   ProductCard,
@@ -41,7 +41,6 @@ import {
   listProducts,
   recordSale,
   roundCurrency,
-  type DailySalesSummary,
 } from '../services';
 import {
   FLOATING_TAB_CLEARANCE,
@@ -54,23 +53,12 @@ import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 
 export interface PosScreenProps {
   refreshSignal: number;
-  todaySummary: DailySalesSummary;
-  lowStockCount: number;
   onDataMutated: () => void;
-  onPressLowStock: () => void;
-  onPressSalesSummary: () => void;
 }
 
 const ALL_ITEMS_LABEL = 'All';
 
-export function PosScreen({
-  refreshSignal,
-  todaySummary,
-  lowStockCount,
-  onDataMutated,
-  onPressLowStock,
-  onPressSalesSummary,
-}: PosScreenProps) {
+export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
   const reducedMotion = useReducedMotion();
@@ -326,15 +314,7 @@ export function PosScreen({
 
   return (
     <View style={styles.container}>
-      <DailySummaryHeader
-        todayRevenue={todaySummary.totalRevenue}
-        todayTransactions={todaySummary.salesCount}
-        lowStockCount={lowStockCount}
-        onPressLowStock={onPressLowStock}
-        onPressSales={onPressSalesSummary}
-      />
-
-      {/* Search with inline barcode scan icon + Category filter chips */}
+      {/* Borderless soft-filled search bar + compact category chips */}
       <View style={styles.controls}>
         <View style={styles.searchBar}>
           <MaterialCommunityIcons
@@ -367,7 +347,6 @@ export function PosScreen({
               />
             </Pressable>
           ) : null}
-          <View style={styles.inlineDivider} />
           <Pressable
             style={({ pressed }) => [
               styles.inlineScanBtn,
@@ -382,8 +361,8 @@ export function PosScreen({
           >
             <MaterialCommunityIcons
               name="barcode-scan"
-              size={21}
-              color={theme.accentBright}
+              size={20}
+              color={theme.sheetAccent}
             />
           </Pressable>
         </View>
@@ -565,42 +544,35 @@ function createStyles(theme: ThemeColors) {
     },
     controls: {
       backgroundColor: theme.background,
-      paddingHorizontal: 12,
-      paddingTop: 2,
-      paddingBottom: 8,
-      gap: 8,
+      paddingHorizontal: 14,
+      paddingTop: 10,
+      paddingBottom: 10,
+      gap: 10,
     },
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 12,
-      paddingLeft: 12,
-      paddingRight: 4,
-      minHeight: 48,
+      backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
+      borderRadius: 14,
+      paddingLeft: 14,
+      paddingRight: 6,
+      minHeight: 46,
     },
     searchInput: {
       flex: 1,
       paddingVertical: 10,
-      fontSize: 13.5,
+      fontSize: 14,
       fontFamily: FONTS.medium,
       color: theme.textPrimary,
     },
     clearSearchBtn: {
       padding: 4,
     },
-    inlineDivider: {
-      width: 1,
-      height: 24,
-      backgroundColor: theme.border,
-    },
     inlineScanBtn: {
-      width: 42,
+      width: 40,
       height: 40,
-      borderRadius: 9,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -612,69 +584,33 @@ function createStyles(theme: ThemeColors) {
       paddingRight: 8,
     },
     chip: {
-      paddingHorizontal: 13,
-      paddingVertical: 8,
+      paddingHorizontal: 14,
+      minHeight: 34,
       borderRadius: 999,
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.border,
+      backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     chipActive: {
-      backgroundColor: theme.accentDeep,
-      borderColor: theme.accent,
+      backgroundColor: theme.sheetAccent,
     },
     chipText: {
-      fontSize: 12,
+      fontSize: 12.5,
       fontFamily: FONTS.medium,
       color: theme.textSecondary,
     },
     chipTextActive: {
       color: '#FFFFFF',
-      fontFamily: FONTS.bold,
-    },
-    banner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 10,
-      gap: 8,
-    },
-    bannerOk: {
-      backgroundColor: theme.okBg,
-      borderWidth: 1,
-      borderColor: theme.okBorder,
-    },
-    bannerWarn: {
-      backgroundColor: theme.warnBg,
-      borderWidth: 1,
-      borderColor: theme.warnBorder,
-    },
-    bannerText: {
-      flex: 1,
-      fontSize: 12,
       fontFamily: FONTS.semiBold,
     },
-    bannerTextOk: {
-      color: theme.okText,
-    },
-    bannerTextWarn: {
-      color: theme.warnText,
-    },
-    bannerDismiss: {
-      fontSize: 11,
-      fontFamily: FONTS.bold,
-      color: theme.textSecondary,
-    },
     gridContent: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       paddingTop: 2,
       paddingBottom: FLOATING_TAB_CLEARANCE + 8,
       gap: 10,
     },
     gridContentWithCart: {
-      paddingBottom: FLOATING_TAB_CLEARANCE + 88,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 80,
     },
     gridRow: {
       gap: 10,
@@ -696,9 +632,9 @@ function createStyles(theme: ThemeColors) {
     },
     cartDockWrap: {
       position: 'absolute',
-      left: 14,
-      right: 14,
-      bottom: FLOATING_TAB_CLEARANCE - 8,
+      left: 16,
+      right: 16,
+      bottom: DOCK_TOP_EDGE + 12,
     },
     cartDock: {
       flexDirection: 'row',

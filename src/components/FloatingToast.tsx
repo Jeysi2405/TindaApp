@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FLOATING_TAB_CLEARANCE, type ThemeColors } from '../theme/colors';
+import { type ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import { useReducedMotion } from './Motion';
+import { DOCK_TOP_EDGE } from './TabBar';
 
 export interface FloatingToastData {
   id: number;
@@ -125,7 +126,7 @@ export function FloatingToast({
       style={[
         styles.wrap,
         {
-          bottom: FLOATING_TAB_CLEARANCE - 6 + extraBottomOffset,
+          bottom: DOCK_TOP_EDGE + 12 + extraBottomOffset,
           opacity,
           transform: [{ translateY }],
         },

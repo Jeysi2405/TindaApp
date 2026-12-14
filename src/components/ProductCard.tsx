@@ -1,11 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatPeso } from '../services/id';
-import {
-  getCategoryDotColor,
-  type ThemeColors,
-} from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product } from '../types/models';
@@ -15,6 +11,31 @@ export interface ProductCardProps {
   product: Product;
   cartQuantity?: number;
   onPress: (product: Product) => void;
+}
+
+const TRAILING_SPEC_RE =
+  /^(.*?)\s+(\d+(?:\.\d+)?\s*(?:ml|l|g|kg|mg|oz|pcs|pc|pack|packs|sachet|sachets|s|tabs|caps))$/i;
+
+/**
+ * Extracts a trailing unit/size spec (e.g. "295ml", "27.5g", "500ml", "150g")
+ * from the product name so the title stays crisp and the spec sits cleanly lower-left.
+ */
+function parseNameAndSpec(rawName: string): {
+  displayName: string;
+  spec: string | null;
+} {
+  const trimmed = rawName.trim();
+  const match = TRAILING_SPEC_RE.exec(trimmed);
+  if (match && match[1].trim().length > 0) {
+    return {
+      displayName: match[1].trim(),
+      spec: match[2].replace(/\s+/g, ''),
+    };
+  }
+  return {
+    displayName: trimmed,
+    spec: null,
+  };
 }
 
 export function ProductCard({
@@ -29,7 +50,22 @@ export function ProductCard({
   const isLowStock =
     !isOutOfStock && product.current_stock <= product.low_stock_threshold;
   const atMaxStock = cartQuantity >= product.current_stock;
-  const categoryDotColor = getCategoryDotColor(product.category);
+  const inCart = cartQuantity > 0;
+
+  const { displayName, spec } = useMemo(
+    () => parseNameAndSpec(product.name),
+    [product.name]
+  );
+
+  const stockLabel = `${product.current_stock} left`;
+  const hasSpec = spec !== null;
+  const showTopStock = hasSpec || inCart;
+
+  const stockToneStyle = isOutOfStock
+    ? styles.stockOut
+    : isLowStock
+      ? styles.stockLow
+      : styles.stockOk;
 
   return (
     <ScalePressable
@@ -40,83 +76,52 @@ export function ProductCard({
       style={styles.wrapper}
       contentStyle={[
         styles.card,
-        cartQuantity > 0 && styles.cardSelected,
+        inCart && styles.cardSelected,
         isOutOfStock && styles.cardDisabled,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, ${product.category}, ${formatPeso(product.unit_price)}, ${product.current_stock} left`}
+      accessibilityLabel={`${displayName}${spec ? `, ${spec}` : ''}, ${formatPeso(product.unit_price)}, ${stockLabel}${inCart ? `, ${cartQuantity} in cart` : ''}`}
     >
-      {/* Top row: Category dot + label on left, stock pill on right */}
+      {/* Zone 1: Subtle top row — quiet stock count & emerald cart qty badge */}
       <View style={styles.topRow}>
-        <View style={styles.categoryWrap}>
-          <View
-            style={[styles.categoryDot, { backgroundColor: categoryDotColor }]}
-          />
-          <Text style={styles.categoryText} numberOfLines={1}>
-            {product.category}
+        {showTopStock ? (
+          <Text style={[styles.topStockText, stockToneStyle]} numberOfLines={1}>
+            {stockLabel}
           </Text>
-        </View>
+        ) : (
+          <View />
+        )}
 
-        <View
-          style={[
-            styles.stockPill,
-            isOutOfStock
-              ? styles.stockPillOut
-              : isLowStock
-                ? styles.stockPillLow
-                : styles.stockPillOk,
-          ]}
-        >
-          <Text
-            style={[
-              styles.stockPillText,
-              isOutOfStock
-                ? styles.stockPillTextOut
-                : isLowStock
-                  ? styles.stockPillTextLow
-                  : styles.stockPillTextOk,
-            ]}
-            numberOfLines={1}
+        {inCart ? (
+          <AnimatedPop
+            triggerKey={cartQuantity}
+            peakScale={1.18}
+            style={styles.cartBadge}
           >
-            {isOutOfStock ? 'Out' : `${product.current_stock} left`}
-          </Text>
-        </View>
+            <Text style={styles.cartBadgeText}>{cartQuantity}×</Text>
+          </AnimatedPop>
+        ) : null}
       </View>
 
-      {/* Body: Clean product name (up to 3 lines, no raw barcode clutter) */}
-      <View style={styles.bodyBlock}>
-        <Text style={styles.name} numberOfLines={3}>
-          {product.name}
+      {/* Zone 2: Emphasized product name */}
+      <View style={styles.nameWrap}>
+        <Text style={styles.name} numberOfLines={2}>
+          {displayName}
         </Text>
       </View>
 
-      {/* Bottom row: Bold price on left + crisp emerald '+' square add button (44dp) on right */}
+      {/* Zone 3: Specs lower-left, emphasized tabular price lower-right */}
       <View style={styles.bottomRow}>
-        <View style={styles.priceCluster}>
-          <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit>
-            {formatPeso(product.unit_price)}
-          </Text>
-          {cartQuantity > 0 ? (
-            <AnimatedPop triggerKey={cartQuantity} peakScale={1.2}>
-              <Text style={styles.inCartText}>In cart: {cartQuantity}</Text>
-            </AnimatedPop>
-          ) : null}
-        </View>
-
-        <ScalePressable
-          scaleTo={0.96}
-          haptic="tap"
-          disabled={isOutOfStock || atMaxStock}
-          onPress={() => onPress(product)}
-          contentStyle={[
-            styles.addSquareBtn,
-            (isOutOfStock || atMaxStock) && styles.addSquareBtnDisabled,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${product.name} to order`}
+        <Text
+          style={[styles.specText, !hasSpec && stockToneStyle]}
+          numberOfLines={1}
         >
-          <MaterialCommunityIcons name="plus" size={22} color="#FFFFFF" />
-        </ScalePressable>
+          {hasSpec ? spec : stockLabel}
+        </Text>
+
+        <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit>
+          {formatPeso(product.unit_price)}
+        </Text>
       </View>
     </ScalePressable>
   );
@@ -128,117 +133,90 @@ function createStyles(theme: ThemeColors) {
       flex: 1,
     },
     card: {
-      flex: 1,
-      backgroundColor: theme.surface,
-      borderRadius: 14,
+      height: 132,
+      backgroundColor: theme.isDark ? '#121212' : '#FFFFFF',
+      borderRadius: 16,
       borderWidth: 1,
-      borderColor: theme.border,
-      padding: 12,
-      minHeight: 150,
+      borderColor: theme.isDark ? '#222222' : '#E2E8F0',
+      padding: 14,
       justifyContent: 'space-between',
-      gap: 10,
     },
     cardSelected: {
-      borderColor: theme.accent,
-      backgroundColor: theme.isDark ? '#141414' : '#F0FDF4',
+      borderWidth: 1.5,
+      borderColor: theme.sheetAccent,
+      backgroundColor: theme.isDark
+        ? 'rgba(16, 185, 129, 0.06)'
+        : 'rgba(5, 150, 105, 0.05)',
     },
     cardDisabled: {
-      opacity: 0.48,
+      opacity: 0.45,
     },
     topRow: {
+      minHeight: 20,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'flex-end',
       gap: 6,
     },
-    categoryWrap: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      minWidth: 0,
-    },
-    categoryDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 3.5,
-      flexShrink: 0,
-    },
-    categoryText: {
-      flex: 1,
-      fontSize: 10.5,
+    topStockText: {
+      fontSize: 11,
       fontFamily: FONTS.medium,
-      color: theme.textSecondary,
     },
-    stockPill: {
-      paddingHorizontal: 7,
-      paddingVertical: 2.5,
-      borderRadius: 999,
-      flexShrink: 0,
+    stockOk: {
+      color: theme.textMuted,
     },
-    stockPillOk: {
-      backgroundColor: theme.okBg,
-    },
-    stockPillLow: {
-      backgroundColor: theme.warnBg,
-    },
-    stockPillOut: {
-      backgroundColor: theme.dangerBg,
-    },
-    stockPillText: {
-      fontSize: 10,
-      fontFamily: FONTS.bold,
-    },
-    stockPillTextOk: {
-      color: theme.okText,
-    },
-    stockPillTextLow: {
+    stockLow: {
       color: theme.warnText,
+      fontFamily: FONTS.semiBold,
     },
-    stockPillTextOut: {
+    stockOut: {
       color: theme.dangerText,
+      fontFamily: FONTS.semiBold,
     },
-    bodyBlock: {
-      flex: 1,
+    cartBadge: {
+      minWidth: 26,
+      height: 20,
+      borderRadius: 10,
+      paddingHorizontal: 6,
+      backgroundColor: theme.sheetAccent,
+      alignItems: 'center',
       justifyContent: 'center',
     },
+    cartBadgeText: {
+      fontSize: 11,
+      fontFamily: FONTS.bold,
+      color: '#FFFFFF',
+      fontVariant: ['tabular-nums'],
+    },
+    nameWrap: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingVertical: 4,
+    },
     name: {
-      fontSize: 14,
+      fontSize: 15.5,
       fontFamily: FONTS.bold,
       color: theme.textPrimary,
-      lineHeight: 19,
+      lineHeight: 20.5,
     },
     bottomRow: {
       flexDirection: 'row',
-      alignItems: 'flex-end',
+      alignItems: 'baseline',
       justifyContent: 'space-between',
       gap: 8,
     },
-    priceCluster: {
-      flex: 1,
-      gap: 2,
+    specText: {
+      flexShrink: 1,
+      fontSize: 12.5,
+      fontFamily: FONTS.medium,
+      color: theme.textSecondary,
     },
     price: {
-      fontSize: 16.5,
+      fontSize: 18.5,
       fontFamily: FONTS.extraBold,
-      color: theme.textPrimary,
-    },
-    inCartText: {
-      fontSize: 10.5,
-      fontFamily: FONTS.bold,
-      color: theme.accentBright,
-    },
-    addSquareBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 11,
-      backgroundColor: theme.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    addSquareBtnDisabled: {
-      backgroundColor: theme.surfaceElevated,
-      opacity: 0.5,
+      color: theme.sheetAccent,
+      fontVariant: ['tabular-nums'],
+      flexShrink: 0,
     },
   });
 }

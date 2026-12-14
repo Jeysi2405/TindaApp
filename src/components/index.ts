@@ -62,7 +62,14 @@ export {
   StockDeltaModal,
   type StockDeltaModalProps,
 } from './StockDeltaModal';
-export { TabBar, type AppTab, type TabBarProps } from './TabBar';
+export {
+  DOCK_BOTTOM_OFFSET,
+  DOCK_HEIGHT,
+  DOCK_TOP_EDGE,
+  TabBar,
+  type AppTab,
+  type TabBarProps,
+} from './TabBar';
 export {
   PulsingRadarIcon,
   UpdateModal,

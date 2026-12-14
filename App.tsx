@@ -53,12 +53,10 @@ import {
 } from './src/screens';
 import {
   getOwnerLockStatus,
-  getTodaySalesSummary,
   listCachedRestockSuggestions,
   listProducts,
   refreshDemandForecasts,
   verifyOwnerPin,
-  type DailySalesSummary,
   type OwnerLockStatus,
 } from './src/services';
 import {
@@ -84,13 +82,6 @@ async function handleInitDatabase(db: SQLiteDatabase): Promise<void> {
 
 const TOP_INSET =
   Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 44;
-
-const EMPTY_SUMMARY: DailySalesSummary = {
-  salesCount: 0,
-  totalRevenue: 0,
-  estimatedProfit: 0,
-  totalUnitsSold: 0,
-};
 
 const PROTECTED_TABS: ReadonlySet<AppTab> = new Set([
   'restock',
@@ -133,8 +124,6 @@ function TindaAppShell() {
   const [lockRefreshSignal, setLockRefreshSignal] = useState(0);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [restockAlertCount, setRestockAlertCount] = useState(0);
-  const [todaySummary, setTodaySummary] =
-    useState<DailySalesSummary>(EMPTY_SUMMARY);
   const [inventoryFilterKey, setInventoryFilterKey] = useState(0);
   const [openInventoryLowStock, setOpenInventoryLowStock] = useState(false);
   const [restockRefreshNonce, setRestockRefreshNonce] = useState(0);
@@ -191,9 +180,8 @@ function TindaAppShell() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [lowStockItems, summary, cachedForecasts] = await Promise.all([
+      const [lowStockItems, cachedForecasts] = await Promise.all([
         listProducts(db, { lowStockOnly: true }),
-        getTodaySalesSummary(db),
         listCachedRestockSuggestions(db),
       ]);
 
@@ -207,7 +195,6 @@ function TindaAppShell() {
 
       if (!cancelled) {
         setLowStockCount(lowStockItems.length);
-        setTodaySummary(summary);
         setRestockAlertCount(
           forecasts.filter((f) => f.recommended_restock_qty > 0).length
         );
@@ -255,10 +242,6 @@ function TindaAppShell() {
     setOpenInventoryLowStock(true);
     setInventoryFilterKey((k) => k + 1);
     setActiveTab('inventory');
-  }, []);
-
-  const handleJumpToLedger = useCallback(() => {
-    setActiveTab('ledger');
   }, []);
 
   const isLocked =
@@ -396,11 +379,7 @@ function TindaAppShell() {
         ) : activeTab === 'pos' ? (
           <PosScreen
             refreshSignal={refreshSignal}
-            todaySummary={todaySummary}
-            lowStockCount={lowStockCount}
             onDataMutated={handleDataMutated}
-            onPressLowStock={handleJumpToLowStock}
-            onPressSalesSummary={handleJumpToLedger}
           />
         ) : activeTab === 'inventory' ? (
           <InventoryScreen

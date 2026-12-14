@@ -40,11 +40,14 @@ const TABS: readonly {
   { key: 'settings', label: 'Settings', icon: 'settings-outline' },
 ];
 
-const BAR_HEIGHT = 62;
-const BAR_RADIUS = 31;
-const INDICATOR_WIDTH = 52;
-const INDICATOR_HEIGHT = 30;
-const BOTTOM_SAFE_INSET = Platform.OS === 'ios' ? 24 : 18;
+export const DOCK_HEIGHT = 60;
+const DOCK_RADIUS = 30;
+const DOCK_PADDING = 5;
+const INDICATOR_HEIGHT = DOCK_HEIGHT - DOCK_PADDING * 2;
+/** Raised comfortably above Android gesture bar / iOS home indicator for thumb reach. */
+export const DOCK_BOTTOM_OFFSET = Platform.OS === 'ios' ? 30 : 32;
+/** Top edge of the floating dock from the bottom of the viewport. */
+export const DOCK_TOP_EDGE = DOCK_BOTTOM_OFFSET + DOCK_HEIGHT;
 
 function TabItem({
   tab,
@@ -70,7 +73,7 @@ function TabItem({
 
   const handlePressIn = () => {
     if (reducedMotion) {
-      pressOpacity.setValue(0.75);
+      pressOpacity.setValue(0.76);
       return;
     }
     Animated.parallel([
@@ -132,11 +135,11 @@ function TabItem({
         ]}
       >
         <View style={styles.iconSlot}>
-          <Ionicons name={tab.icon} size={22} color={tintColor} />
+          <Ionicons name={tab.icon} size={21} color={tintColor} />
           {badgeCount > 0 ? (
             <AnimatedPop
               triggerKey={badgeCount}
-              peakScale={1.16}
+              peakScale={1.15}
               style={[
                 styles.badge,
                 tab.key === 'restock'
@@ -171,9 +174,9 @@ function TabItem({
 }
 
 /**
- * Sleek native floating bottom navigation bar (62dp height, 31dp radius, 16dp side margin)
- * with Material 3 icon-only tonal indicator sliding at 60fps on the native thread and
- * clean auto-hide when the soft keyboard is visible.
+ * Raised modern floating dock (60dp height, 30dp pill radius, 20dp horizontal margin,
+ * elevated above gesture bar) with a 150ms native sliding tonal pill indicator,
+ * refined micro-pill badges, bottom edge fade, and automatic keyboard hide.
  */
 export function TabBar({
   activeTab,
@@ -198,7 +201,9 @@ export function TabBar({
     TABS.findIndex((t) => t.key === activeTab)
   );
 
-  // Cleanly hide nav bar when soft keyboard opens
+  const innerWidth = Math.max(0, barWidth - DOCK_PADDING * 2);
+  const tabWidth = innerWidth > 0 ? innerWidth / TABS.length : 0;
+
   useEffect(() => {
     const showEvent =
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -231,11 +236,9 @@ export function TabBar({
     }).start();
   }, [barHideAnim, keyboardVisible, reducedMotion]);
 
-  // Smooth 150ms native sliding M3 icon-only tonal indicator
   useEffect(() => {
-    if (barWidth <= 0) return;
-    const tabWidth = barWidth / TABS.length;
-    const targetX = activeIndex * tabWidth + (tabWidth - INDICATOR_WIDTH) / 2;
+    if (tabWidth <= 0) return;
+    const targetX = activeIndex * tabWidth;
 
     if (!hasMeasuredRef.current || reducedMotion) {
       hasMeasuredRef.current = true;
@@ -250,7 +253,7 @@ export function TabBar({
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [activeIndex, barWidth, indicatorOpacity, indicatorX, reducedMotion]);
+  }, [activeIndex, indicatorOpacity, indicatorX, reducedMotion, tabWidth]);
 
   const handleBarLayout = (e: LayoutChangeEvent) => {
     const nextWidth = e.nativeEvent.layout.width;
@@ -261,7 +264,7 @@ export function TabBar({
 
   const barTranslateY = barHideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 110],
+    outputRange: [0, 128],
   });
   const barOpacity = barHideAnim.interpolate({
     inputRange: [0, 1],
@@ -279,7 +282,7 @@ export function TabBar({
       ]}
       pointerEvents={keyboardVisible ? 'none' : 'box-none'}
     >
-      {/* Subtle layered bottom fade so scrolled content never peeks awkwardly below the pill */}
+      {/* Smooth layered fade below the raised floating dock */}
       <View pointerEvents="none" style={styles.fadeWrap}>
         <View style={[styles.fadeBand, styles.fadeBand1]} />
         <View style={[styles.fadeBand, styles.fadeBand2]} />
@@ -289,17 +292,20 @@ export function TabBar({
 
       <View style={styles.wrapper} pointerEvents="box-none">
         <View style={styles.floatingBar} onLayout={handleBarLayout}>
-          {/* Material 3 icon-only tonal active indicator (~10% opacity) */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.activeIndicator,
-              {
-                opacity: indicatorOpacity,
-                transform: [{ translateX: indicatorX }],
-              },
-            ]}
-          />
+          {/* Sleek sliding tonal pill behind the active tab */}
+          {tabWidth > 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.activeIndicator,
+                {
+                  width: tabWidth,
+                  opacity: indicatorOpacity,
+                  transform: [{ translateX: indicatorX }],
+                },
+              ]}
+            />
+          ) : null}
 
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab;
@@ -342,7 +348,7 @@ function createStyles(theme: ThemeColors) {
       left: 0,
       right: 0,
       bottom: 0,
-      height: BAR_HEIGHT + BOTTOM_SAFE_INSET + 20,
+      height: DOCK_TOP_EDGE + 24,
       justifyContent: 'flex-end',
     },
     fadeBand: {
@@ -350,52 +356,52 @@ function createStyles(theme: ThemeColors) {
       backgroundColor: theme.background,
     },
     fadeBand1: {
-      height: 14,
-      opacity: 0.25,
+      height: 16,
+      opacity: 0.22,
     },
     fadeBand2: {
-      height: 16,
-      opacity: 0.58,
+      height: 18,
+      opacity: 0.56,
     },
     fadeBand3: {
-      height: 22,
-      opacity: 0.86,
+      height: 24,
+      opacity: 0.88,
     },
     fadeBand4: {
-      height: BOTTOM_SAFE_INSET + 32,
-      opacity: 0.98,
+      height: DOCK_BOTTOM_OFFSET + 32,
+      opacity: 0.99,
     },
     wrapper: {
-      paddingHorizontal: 16,
-      paddingBottom: BOTTOM_SAFE_INSET,
+      paddingHorizontal: 20,
+      paddingBottom: DOCK_BOTTOM_OFFSET,
     },
     floatingBar: {
-      height: BAR_HEIGHT,
+      height: DOCK_HEIGHT,
+      paddingHorizontal: DOCK_PADDING,
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: theme.tabSurface,
-      borderRadius: BAR_RADIUS,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: DOCK_RADIUS,
+      borderWidth: 1,
       borderColor: theme.tabBorder,
       position: 'relative',
-      elevation: theme.isDark ? 10 : 6,
+      elevation: theme.isDark ? 14 : 8,
       shadowColor: theme.isDark ? '#000000' : '#0F172A',
-      shadowOpacity: theme.isDark ? 0.45 : 0.08,
-      shadowRadius: theme.isDark ? 14 : 16,
-      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: theme.isDark ? 0.55 : 0.1,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
     },
     activeIndicator: {
       position: 'absolute',
-      top: 7,
-      left: 0,
-      width: INDICATOR_WIDTH,
+      top: DOCK_PADDING - 1,
+      left: DOCK_PADDING - 1,
       height: INDICATOR_HEIGHT,
       borderRadius: INDICATOR_HEIGHT / 2,
       backgroundColor: theme.tabActiveIndicator,
     },
     tabButton: {
       flex: 1,
-      height: BAR_HEIGHT,
+      height: DOCK_HEIGHT,
       minHeight: 48,
       alignItems: 'center',
       justifyContent: 'center',
@@ -403,11 +409,11 @@ function createStyles(theme: ThemeColors) {
     itemContent: {
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 3,
+      gap: 2.5,
     },
     iconSlot: {
-      width: INDICATOR_WIDTH,
-      height: INDICATOR_HEIGHT,
+      width: 32,
+      height: 24,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
@@ -423,12 +429,12 @@ function createStyles(theme: ThemeColors) {
     },
     badge: {
       position: 'absolute',
-      top: 0,
-      right: 6,
-      minWidth: 15,
-      height: 15,
-      borderRadius: 7.5,
-      paddingHorizontal: 3.5,
+      top: -2,
+      right: -2,
+      minWidth: 14,
+      height: 14,
+      borderRadius: 7,
+      paddingHorizontal: 3,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1.5,
@@ -442,8 +448,9 @@ function createStyles(theme: ThemeColors) {
     },
     badgeText: {
       color: '#FFFFFF',
-      fontSize: 8.5,
+      fontSize: 8,
       fontFamily: FONTS.extraBold,
+      lineHeight: 10,
     },
     badgeTextDark: {
       color: '#0F172A',
