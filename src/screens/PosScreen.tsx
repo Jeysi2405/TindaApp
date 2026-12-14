@@ -936,7 +936,7 @@ function createStyles(theme: ThemeColors) {
     gridContent: {
       paddingHorizontal: 14,
       paddingTop: 12,
-      paddingBottom: FLOATING_TAB_CLEARANCE + 8,
+      paddingBottom: FLOATING_TAB_CLEARANCE,
       gap: 10,
     },
     gridContentWithCart: {

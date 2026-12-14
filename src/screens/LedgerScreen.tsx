@@ -484,7 +484,7 @@ function createStyles(theme: ThemeColors) {
     listContent: {
       paddingHorizontal: 12,
       paddingTop: 4,
-      paddingBottom: FLOATING_TAB_CLEARANCE + 12,
+      paddingBottom: FLOATING_TAB_CLEARANCE,
     },
     groupRow: {
       backgroundColor: theme.surface,

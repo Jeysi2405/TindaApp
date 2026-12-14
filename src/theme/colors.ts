@@ -109,8 +109,8 @@ export const PITCH_BLACK_THEME: ThemeColors = {
   textMuted: '#64748B',
   textOnAccent: '#FFFFFF',
 
-  tabSurface: '#141414',
-  tabBorder: '#282828',
+  tabSurface: '#161618',
+  tabBorder: 'rgba(255, 255, 255, 0.08)',
   tabActive: '#10B981',
   tabActiveIndicator: 'rgba(16, 185, 129, 0.13)',
   tabInactive: '#71717A',
@@ -182,7 +182,7 @@ export const LIGHT_THEME: ThemeColors = {
   textOnAccent: '#FFFFFF',
 
   tabSurface: '#FFFFFF',
-  tabBorder: '#E2E8F0',
+  tabBorder: 'rgba(15, 23, 42, 0.06)',
   tabActive: '#059669',
   tabActiveIndicator: 'rgba(5, 150, 105, 0.11)',
   tabInactive: '#64748B',
@@ -260,5 +260,5 @@ export function getCategoryDotColor(category: string): string {
   return CATEGORY_DOT_PALETTE[hash % CATEGORY_DOT_PALETTE.length];
 }
 
-/** Bottom scroll clearance (120dp) so content never clips behind the raised floating dock. */
-export const FLOATING_TAB_CLEARANCE = 120;
+/** Bottom scroll clearance (128dp) so content scrolls cleanly behind the raised floating dock. */
+export const FLOATING_TAB_CLEARANCE = 128;

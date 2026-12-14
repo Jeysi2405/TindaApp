@@ -32,10 +32,10 @@ import {
 import {
   applyStockDelta,
   createProduct,
+  deleteProduct,
   formatPeso,
   listCategories,
   listProducts,
-  restockProduct,
   updateProductMetadata,
   type CreateProductInput,
 } from '../services';
@@ -46,7 +46,7 @@ import {
 import { useAppTheme } from '../theme/ThemeContext';
 import { FONTS } from '../theme/typography';
 import type { Product } from '../types/models';
-import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
+import { hapticSelect, hapticSuccess } from '../utils/haptics';
 
 export interface InventoryScreenProps {
   refreshSignal: number;
@@ -227,28 +227,6 @@ export function InventoryScreen({
     }
   }, [handleOpenSearch, search.length, searchExpanded]);
 
-  const handleQuickRestock = useCallback(
-    async (product: Product, quantity: number) => {
-      try {
-        const res = await restockProduct(db, product.id, quantity);
-        triggerLayoutAnimation(170);
-        onDataMutated();
-        hapticSuccess();
-        showToast(
-          `+${quantity} ${product.name} · ${res.updatedStock} left`,
-          'ok'
-        );
-      } catch (err) {
-        hapticError();
-        showToast(
-          err instanceof Error ? err.message : 'Could not add stock.',
-          'error'
-        );
-      }
-    },
-    [db, onDataMutated, showToast]
-  );
-
   const handleCreateProduct = useCallback(
     async (input: CreateProductInput) => {
       const created = await createProduct(db, input);
@@ -274,6 +252,17 @@ export function InventoryScreen({
       onDataMutated();
       hapticSuccess();
       showToast(`Saved ${updated.name}`, 'ok');
+    },
+    [db, onDataMutated, showToast]
+  );
+
+  const handleDeleteProduct = useCallback(
+    async (product: Product) => {
+      await deleteProduct(db, product.id);
+      triggerLayoutAnimation(170);
+      onDataMutated();
+      hapticSuccess();
+      showToast(`Deleted ${product.name}`, 'ok');
     },
     [db, onDataMutated, showToast]
   );
@@ -479,7 +468,7 @@ export function InventoryScreen({
         </View>
       </View>
 
-      {/* Compact Product Rows (tap row directly to Edit Item) */}
+      {/* Minimal Product Rows (tap any card once to open Edit Item) */}
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
@@ -505,24 +494,22 @@ export function InventoryScreen({
               ]}
               onPress={() => handleOpenEdit(item)}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${item.name}, ${item.current_stock} left`}
+              accessibilityLabel={`Edit ${item.name}, ${formatPeso(item.unit_price)}, ${item.current_stock} left`}
             >
-              <View style={styles.rowLeft}>
-                <Text style={styles.itemName} numberOfLines={1}>
-                  {title}
-                </Text>
-                <Text style={styles.metaSub} numberOfLines={1}>
-                  {spec ? `${item.category} · ${spec}` : item.category}
-                </Text>
-                <Text style={styles.priceText} numberOfLines={1}>
-                  <Text style={styles.priceStrong}>
-                    {formatPeso(item.unit_price)}
-                  </Text>{' '}
-                  · Cost {formatPeso(item.cost_price)}
-                </Text>
-              </View>
+              {/* Full-width product title — wraps cleanly without truncation */}
+              <Text style={styles.itemName}>{title}</Text>
 
-              <View style={styles.rowRight}>
+              {/* Essential details row: Category · Spec + Sell Price on left, Stock Remaining on right */}
+              <View style={styles.rowFooter}>
+                <View style={styles.rowMeta}>
+                  <Text style={styles.metaSub} numberOfLines={1}>
+                    {spec ? `${item.category} · ${spec}` : item.category}
+                  </Text>
+                  <Text style={styles.priceStrong} numberOfLines={1}>
+                    {formatPeso(item.unit_price)}
+                  </Text>
+                </View>
+
                 <View style={styles.stockInline}>
                   <View
                     style={[
@@ -552,38 +539,6 @@ export function InventoryScreen({
                     </Text>
                   </AnimatedPop>
                 </View>
-
-                <View style={styles.quickRow}>
-                  <ScalePressable
-                    scaleTo={0.96}
-                    haptic="tap"
-                    contentStyle={styles.quickPill}
-                    onPress={() => {
-                      handleQuickRestock(item, 1).catch((err) => {
-                        console.error('Quick restock +1 error:', err);
-                      });
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add 1 to ${item.name}`}
-                  >
-                    <Text style={styles.quickPillText}>+1</Text>
-                  </ScalePressable>
-
-                  <ScalePressable
-                    scaleTo={0.96}
-                    haptic="tap"
-                    contentStyle={styles.quickPill}
-                    onPress={() => {
-                      handleQuickRestock(item, 10).catch((err) => {
-                        console.error('Quick restock +10 error:', err);
-                      });
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add 10 to ${item.name}`}
-                  >
-                    <Text style={styles.quickPillText}>+10</Text>
-                  </ScalePressable>
-                </View>
               </View>
             </Pressable>
           );
@@ -607,6 +562,7 @@ export function InventoryScreen({
         }}
         onCreateProduct={handleCreateProduct}
         onUpdateProduct={handleUpdateProduct}
+        onDeleteProduct={handleDeleteProduct}
       />
 
       <BarcodeScannerModal
@@ -818,7 +774,7 @@ function createStyles(theme: ThemeColors) {
     listContent: {
       paddingHorizontal: 14,
       paddingTop: 2,
-      paddingBottom: FLOATING_TAB_CLEARANCE + 8,
+      paddingBottom: FLOATING_TAB_CLEARANCE,
     },
     groupRow: {
       backgroundColor: theme.surface,
@@ -826,11 +782,8 @@ function createStyles(theme: ThemeColors) {
       borderRightWidth: 1,
       borderColor: theme.border,
       paddingHorizontal: 14,
-      paddingVertical: 11,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
+      paddingVertical: 13,
+      gap: 5,
     },
     groupRowFirst: {
       borderTopWidth: 1,
@@ -856,43 +809,40 @@ function createStyles(theme: ThemeColors) {
       backgroundColor: theme.border,
       marginLeft: 14,
     },
-    rowLeft: {
-      flex: 1,
-      gap: 2,
-      minWidth: 0,
-    },
     itemName: {
-      fontSize: 14.5,
+      fontSize: 15,
       fontFamily: FONTS.semiBold,
       color: theme.textPrimary,
-      lineHeight: 19,
+      lineHeight: 20,
+    },
+    rowFooter: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    rowMeta: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
     },
     metaSub: {
-      fontSize: 11.5,
+      fontSize: 12,
       fontFamily: FONTS.regular,
       color: theme.textMuted,
     },
-    priceText: {
-      fontSize: 12.5,
-      fontFamily: FONTS.regular,
-      color: theme.textSecondary,
-      marginTop: 2,
-      fontVariant: ['tabular-nums'],
-    },
     priceStrong: {
+      fontSize: 14.5,
       fontFamily: FONTS.bold,
       color: theme.sheetAccent,
-    },
-    rowRight: {
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-      gap: 6,
-      flexShrink: 0,
+      fontVariant: ['tabular-nums'],
     },
     stockInline: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
+      flexShrink: 0,
+      paddingBottom: 1,
     },
     statusDot: {
       width: 6,
@@ -900,37 +850,18 @@ function createStyles(theme: ThemeColors) {
       borderRadius: 3,
     },
     stockText: {
-      fontSize: 12.5,
+      fontSize: 13,
       fontFamily: FONTS.bold,
       fontVariant: ['tabular-nums'],
     },
     stockTextOk: {
-      color: theme.textPrimary,
+      color: theme.okText,
     },
     stockTextLow: {
       color: theme.warnText,
     },
     stockTextOut: {
       color: theme.dangerText,
-    },
-    quickRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    quickPill: {
-      minWidth: 44,
-      minHeight: 34,
-      paddingHorizontal: 10,
-      borderRadius: 9,
-      backgroundColor: theme.isDark ? '#1D1D1D' : '#F1F5F9',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    quickPillText: {
-      fontSize: 12.5,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
     },
     emptyBox: {
       paddingVertical: 48,

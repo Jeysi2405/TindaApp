@@ -837,7 +837,7 @@ function createStyles(theme: ThemeColors) {
     content: {
       paddingTop: 12,
       paddingHorizontal: 16,
-      paddingBottom: FLOATING_TAB_CLEARANCE + 24,
+      paddingBottom: FLOATING_TAB_CLEARANCE,
       gap: 18,
     },
     section: {

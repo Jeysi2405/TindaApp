@@ -530,7 +530,7 @@ function createStyles(theme: ThemeColors) {
     paddingHorizontal: 12,
     paddingTop: 4,
     gap: 9,
-    paddingBottom: FLOATING_TAB_CLEARANCE + 12,
+    paddingBottom: FLOATING_TAB_CLEARANCE,
   },
   card: {
     backgroundColor: theme.surface,
@@ -671,7 +671,7 @@ function createStyles(theme: ThemeColors) {
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: FLOATING_TAB_CLEARANCE - 6,
+    bottom: FLOATING_TAB_CLEARANCE - 8,
   },
   toast: {
     flexDirection: 'row',

@@ -84,6 +84,32 @@ export interface ApplyStockDeltaResult {
   updatedStock: number;
 }
 
+export interface DeleteProductResult {
+  productId: string;
+  archived: boolean;
+}
+
+const ARCHIVED_PRODUCTS_SETTINGS_KEY = 'archived_product_ids_v1';
+
+async function getArchivedProductIds(db: DatabaseExecutor): Promise<string[]> {
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_settings WHERE key = ?',
+    ARCHIVED_PRODUCTS_SETTINGS_KEY
+  );
+  if (!row?.value) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(row.value);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Core commutative inventory mutation primitive.
  *
@@ -418,12 +444,114 @@ export async function updateProductMetadata(
   });
 }
 
+/**
+ * Removes a product from active POS/Stock/Restock views without breaking
+ * historical sales or commutative stock_movements foreign keys:
+ * - If the product has no sale_items or stock_movements rows, deletes it directly.
+ * - Otherwise, archives its ID in `app_settings`, clears its barcode for reuse,
+ *   and removes any cached `demand_forecasts` entry while keeping historical
+ *   `sale_items` and `stock_movements` 100% intact.
+ */
+export async function deleteProduct(
+  db: TransactionalDatabase,
+  productId: string
+): Promise<DeleteProductResult> {
+  return runWriteTransaction(db, async (txn) => {
+    const existing = await txn.getFirstAsync<Product>(
+      'SELECT * FROM products WHERE id = ?',
+      productId
+    );
+    if (!existing) {
+      throw new ProductNotFoundError(productId);
+    }
+
+    const now = new Date().toISOString();
+    const [saleRef, movementRef] = await Promise.all([
+      txn.getFirstAsync<{ one: number }>(
+        'SELECT 1 AS one FROM sale_items WHERE product_id = ? LIMIT 1',
+        productId
+      ),
+      txn.getFirstAsync<{ one: number }>(
+        'SELECT 1 AS one FROM stock_movements WHERE product_id = ? LIMIT 1',
+        productId
+      ),
+    ]);
+
+    const hasHistory = Boolean(saleRef || movementRef);
+
+    if (!hasHistory) {
+      await txn.runAsync('DELETE FROM products WHERE id = ?', productId);
+      await enqueueOutboxMutation(txn, {
+        entityTable: 'products',
+        entityId: productId,
+        action: 'DELETE',
+        payload: {
+          id: productId,
+          archived: false,
+          updated_at: now,
+        },
+        queuedAt: now,
+      });
+      return { productId, archived: false };
+    }
+
+    const archivedIds = await getArchivedProductIds(txn);
+    if (!archivedIds.includes(productId)) {
+      archivedIds.push(productId);
+      await txn.runAsync(
+        `INSERT INTO app_settings (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET
+           value = excluded.value,
+           updated_at = excluded.updated_at`,
+        ARCHIVED_PRODUCTS_SETTINGS_KEY,
+        JSON.stringify(archivedIds),
+        now
+      );
+    }
+
+    // Free unique barcode for potential reuse while preserving historical name/cost joins
+    await txn.runAsync(
+      'UPDATE products SET barcode = NULL, updated_at = ? WHERE id = ?',
+      now,
+      productId
+    );
+
+    // Clear cached forecast row so archived item drops out of Restock immediately
+    await txn.runAsync(
+      'DELETE FROM demand_forecasts WHERE product_id = ?',
+      productId
+    );
+
+    await enqueueOutboxMutation(txn, {
+      entityTable: 'products',
+      entityId: productId,
+      action: 'DELETE',
+      payload: {
+        id: productId,
+        archived: true,
+        updated_at: now,
+      },
+      queuedAt: now,
+    });
+
+    return { productId, archived: true };
+  });
+}
+
 export async function listProducts(
   db: DatabaseExecutor,
   filter?: ProductQueryFilter
 ): Promise<Product[]> {
+  const archivedIds = await getArchivedProductIds(db);
   const conditions: string[] = [];
   const params: (string | number)[] = [];
+
+  if (archivedIds.length > 0) {
+    const placeholders = archivedIds.map(() => '?').join(', ');
+    conditions.push(`id NOT IN (${placeholders})`);
+    params.push(...archivedIds);
+  }
 
   if (filter?.category && filter.category !== 'All') {
     conditions.push('category = ?');
@@ -463,6 +591,15 @@ export async function getProductByBarcode(
   db: DatabaseExecutor,
   barcode: string
 ): Promise<Product | null> {
+  const archivedIds = await getArchivedProductIds(db);
+  if (archivedIds.length > 0) {
+    const placeholders = archivedIds.map(() => '?').join(', ');
+    return db.getFirstAsync<Product>(
+      `SELECT * FROM products WHERE barcode = ? AND id NOT IN (${placeholders})`,
+      barcode.trim(),
+      ...archivedIds
+    );
+  }
   return db.getFirstAsync<Product>(
     'SELECT * FROM products WHERE barcode = ?',
     barcode.trim()
@@ -470,9 +607,16 @@ export async function getProductByBarcode(
 }
 
 export async function listCategories(db: DatabaseExecutor): Promise<string[]> {
-  const rows = await db.getAllAsync<{ category: string }>(
-    'SELECT DISTINCT category FROM products ORDER BY category ASC'
-  );
+  const archivedIds = await getArchivedProductIds(db);
+  const rows =
+    archivedIds.length > 0
+      ? await db.getAllAsync<{ category: string }>(
+          `SELECT DISTINCT category FROM products WHERE id NOT IN (${archivedIds.map(() => '?').join(', ')}) ORDER BY category ASC`,
+          ...archivedIds
+        )
+      : await db.getAllAsync<{ category: string }>(
+          'SELECT DISTINCT category FROM products ORDER BY category ASC'
+        );
   return rows.map((r) => r.category);
 }
 

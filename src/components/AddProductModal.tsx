@@ -17,7 +17,8 @@ import { FONTS } from '../theme/typography';
 import type { Product } from '../types/models';
 import { hapticError, hapticSelect } from '../utils/haptics';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
-import { BottomSheet, SheetPrimaryButton } from './BottomSheet';
+import { BottomSheet, SheetDivider, SheetPrimaryButton } from './BottomSheet';
+import { ConfirmSheet } from './ConfirmSheet';
 import { FadeSlideIn, ShakeView } from './Motion';
 
 export interface EditProductPayload {
@@ -34,6 +35,7 @@ export interface AddProductModalProps {
   onClose: () => void;
   onCreateProduct: (input: CreateProductInput) => Promise<void>;
   onUpdateProduct?: (payload: EditProductPayload) => Promise<void>;
+  onDeleteProduct?: (product: Product) => Promise<void>;
 }
 
 const DEFAULT_CATEGORIES = [
@@ -65,6 +67,7 @@ function AddProductSheetInner({
   onClose,
   onCreateProduct,
   onUpdateProduct,
+  onDeleteProduct,
 }: AddProductModalProps) {
   const { theme } = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -92,6 +95,8 @@ function AddProductSheetInner({
   );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
 
@@ -222,18 +227,35 @@ function AddProductSheetInner({
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!editingProduct || !onDeleteProduct || deleting) return;
+    setDeleting(true);
+    setErrorMessage(null);
+    try {
+      await onDeleteProduct(editingProduct);
+      setConfirmDeleteOpen(false);
+      onClose();
+    } catch (err) {
+      setConfirmDeleteOpen(false);
+      fail(err instanceof Error ? err.message : 'Could not delete item.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <>
       <BottomSheet
         visible
         title={isEditing ? 'Edit Item' : 'Add Item'}
-        dismissible={!submitting}
+        dismissible={!submitting && !deleting}
         onClose={onClose}
         scrollViewRef={scrollViewRef}
         footer={
           <SheetPrimaryButton
             label={isEditing ? 'Save Changes' : 'Save Item'}
             loading={submitting}
+            disabled={deleting}
             onPress={() => {
               handleSubmit().catch(() => {});
             }}
@@ -462,6 +484,34 @@ function AddProductSheetInner({
             {errorMessage ? (
               <Text style={styles.errorText}>{errorMessage}</Text>
             ) : null}
+
+            {isEditing && editingProduct && onDeleteProduct ? (
+              <View style={styles.dangerSection}>
+                <SheetDivider />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.deleteActionBtn,
+                    pressed && styles.deleteActionBtnPressed,
+                    (submitting || deleting) && styles.deleteActionBtnDisabled,
+                  ]}
+                  disabled={submitting || deleting}
+                  onPress={() => {
+                    hapticSelect();
+                    Keyboard.dismiss();
+                    setConfirmDeleteOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${editingProduct.name}`}
+                >
+                  <MaterialCommunityIcons
+                    name="trash-can-outline"
+                    size={19}
+                    color={theme.dangerText}
+                  />
+                  <Text style={styles.deleteActionText}>Delete Item</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </ShakeView>
         </Pressable>
       </BottomSheet>
@@ -563,6 +613,21 @@ function AddProductSheetInner({
           setScannerOpen(false);
         }}
       />
+
+      {isEditing && editingProduct && onDeleteProduct ? (
+        <ConfirmSheet
+          visible={confirmDeleteOpen}
+          title="Delete Item"
+          message={`Remove "${editingProduct.name}" from your stock list? Past sales history will be preserved.`}
+          confirmLabel="Delete Item"
+          destructive
+          loading={deleting}
+          onCancel={() => setConfirmDeleteOpen(false)}
+          onConfirm={() => {
+            handleConfirmDelete().catch(() => {});
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -714,6 +779,33 @@ function createStyles(theme: ThemeColors) {
       color: theme.dangerText,
       fontSize: 12.5,
       fontFamily: FONTS.semiBold,
+    },
+    dangerSection: {
+      marginTop: 8,
+      gap: 14,
+    },
+    deleteActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      minHeight: 46,
+      borderRadius: 12,
+      backgroundColor: theme.dangerBg,
+      borderWidth: 1,
+      borderColor: theme.dangerBorder,
+      paddingHorizontal: 16,
+    },
+    deleteActionBtnPressed: {
+      opacity: 0.78,
+    },
+    deleteActionBtnDisabled: {
+      opacity: 0.45,
+    },
+    deleteActionText: {
+      fontSize: 14,
+      fontFamily: FONTS.bold,
+      color: theme.dangerText,
     },
   });
 }

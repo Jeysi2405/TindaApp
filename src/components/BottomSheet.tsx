@@ -52,7 +52,7 @@ const SAFE_BOTTOM_INSET = Platform.OS === 'ios' ? 30 : 24;
  * - Live keyboard height + viewport resize detection so inputs and sticky footer stay
  *   100% visible above the keyboard with zero double-padding
  * - 3-part layout: fixed header + scrollable form body + sticky bottom footer
- * - Top corners only (24dp radius), centered 36×4dp swipe-down handle, scrim tap dismiss
+ * - Top corners only (24dp radius), clean borderless top edge into dimmed scrim, swipe-down & scrim tap dismiss
  */
 export function BottomSheet(props: BottomSheetProps) {
   if (!props.visible) {
@@ -281,12 +281,8 @@ function BottomSheetContent({
             },
           ]}
         >
-          {/* Part 1: Fixed Top Handle + Header (always below status bar) */}
+          {/* Part 1: Fixed Top Header (always below status bar; swipe down on header to dismiss) */}
           <View style={styles.fixedPart} {...panResponder.panHandlers}>
-            <View style={styles.handleZone}>
-              <View style={styles.handle} />
-            </View>
-
             <View style={styles.header}>
               <Text style={styles.title} numberOfLines={1}>
                 {title}
@@ -635,25 +631,11 @@ function createStyles(theme: ThemeColors) {
       backgroundColor: theme.sheetSurface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
-      borderTopWidth: 1,
-      borderTopColor: theme.sheetBorder,
       overflow: 'hidden',
       flexShrink: 1,
     },
     fixedPart: {
       flexShrink: 0,
-    },
-    handleZone: {
-      paddingTop: 10,
-      paddingBottom: 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    handle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: theme.handle,
     },
     header: {
       flexDirection: 'row',
@@ -661,7 +643,9 @@ function createStyles(theme: ThemeColors) {
       justifyContent: 'space-between',
       paddingLeft: 20,
       paddingRight: 8,
-      minHeight: 50,
+      paddingTop: 10,
+      paddingBottom: 6,
+      minHeight: 56,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.sheetDivider,
     },

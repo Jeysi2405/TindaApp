@@ -19,8 +19,10 @@ const {
   adjustProductStock,
   applyStockDelta,
   createProduct,
+  deleteProduct,
   getProductByBarcode,
   getProductById,
+  listCategories,
   listProducts,
   listStockMovements,
   restockProduct,
@@ -848,6 +850,76 @@ describe('TindaApp Offline SQLite Foundation', () => {
 
       await saveThemeMode(db, 'dark');
       assert.equal(await getSavedThemeMode(db), 'dark');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('safely deletes/archives products without breaking historical sales or stock ledger integrity', async () => {
+    const db = createInMemorySqliteAdapter();
+    try {
+      await runMigrations(db);
+      await seedInitialProducts(db);
+
+      // 1. Product with zero history (initialStock: 0) can be cleanly hard-deleted
+      const ephemeral = await createProduct(db, {
+        name: 'Temporary Promo Sachet 10g',
+        barcode: '4800999000111',
+        category: 'Promo',
+        unitPrice: 5,
+        costPrice: 3,
+        initialStock: 0,
+      });
+      const hardRes = await deleteProduct(db, ephemeral.id);
+      assert.equal(hardRes.archived, false);
+      assert.equal(await getProductById(db, ephemeral.id), null);
+
+      // 2. Product with sales & stock movement history is archived cleanly (FK safe)
+      const target = await getProductById(db, 'prod-001');
+      assert.ok(target);
+      await recordSale(db, {
+        items: [{ productId: target.id, quantity: 2 }],
+        cashReceived: 50,
+      });
+      await refreshDemandForecasts(db);
+
+      const archiveRes = await deleteProduct(db, target.id);
+      assert.equal(archiveRes.archived, true);
+
+      // Hidden from active product list, barcode lookup, and cached restock list
+      const activeProducts = await listProducts(db);
+      assert.equal(activeProducts.some((p) => p.id === target.id), false);
+      assert.equal(await getProductByBarcode(db, target.barcode), null);
+
+      const cachedForecasts = await listCachedRestockSuggestions(db);
+      assert.equal(
+        cachedForecasts.some((s) => s.product_id === target.id),
+        false
+      );
+
+      // Freed barcode can be reused on a newly created product
+      const readded = await createProduct(db, {
+        name: 'Lucky Me! New Pack 60g',
+        barcode: target.barcode,
+        category: 'Instant Noodles',
+        unitPrice: 16,
+        costPrice: 13,
+        initialStock: 10,
+      });
+      assert.equal(readded.barcode, target.barcode);
+      assert.ok((await listCategories(db)).includes('Instant Noodles'));
+
+      // Historical sale receipt remains 100% intact with product name
+      const sales = await listRecentSales(db, 5);
+      assert.equal(sales.length, 1);
+      assert.equal(sales[0].items[0].product_id, target.id);
+      assert.equal(sales[0].items[0].product_name, target.name);
+
+      // Zero drift across entire stock ledger
+      const integrity = await verifyStockIntegrity(db);
+      for (const row of integrity) {
+        assert.equal(row.drift, 0, `Drift detected for ${row.product_name}`);
+      }
     } finally {
       db.close();
     }

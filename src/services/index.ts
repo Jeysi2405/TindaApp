@@ -27,6 +27,7 @@ export {
   applyStockDelta,
   applyStockDeltaInTransaction,
   createProduct,
+  deleteProduct,
   getProductByBarcode,
   getProductById,
   listCategories,
@@ -38,6 +39,7 @@ export {
   type ApplyStockDeltaInput,
   type ApplyStockDeltaResult,
   type CreateProductInput,
+  type DeleteProductResult,
   type ProductQueryFilter,
   type UpdateProductMetadataInput,
 } from './inventoryService';
