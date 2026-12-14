@@ -11,8 +11,12 @@ import {
   Animated,
   Easing,
   FlatList,
+  Keyboard,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -57,6 +61,138 @@ export interface PosScreenProps {
 }
 
 const ALL_ITEMS_LABEL = 'All';
+const TOP_INSET =
+  Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 24) : 44;
+
+function CategoryDropdownMenu({
+  visible,
+  categories,
+  selectedCategory,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  categories: readonly string[];
+  selectedCategory: string;
+  onSelect: (category: string) => void;
+  onClose: () => void;
+}) {
+  if (!visible) return null;
+  return (
+    <CategoryDropdownMenuInner
+      categories={categories}
+      selectedCategory={selectedCategory}
+      onSelect={onSelect}
+      onClose={onClose}
+    />
+  );
+}
+
+function CategoryDropdownMenuInner({
+  categories,
+  selectedCategory,
+  onSelect,
+  onClose,
+}: {
+  categories: readonly string[];
+  selectedCategory: string;
+  onSelect: (category: string) => void;
+  onClose: () => void;
+}) {
+  const { theme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [anim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+
+  useEffect(() => {
+    if (reducedMotion) {
+      anim.setValue(1);
+      return;
+    }
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 150,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [anim, reducedMotion]);
+
+  const translateY = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-8, 0],
+  });
+
+  return (
+    <Modal
+      visible
+      transparent
+      statusBarTranslucent
+      animationType="none"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        style={styles.dropdownBackdrop}
+        onPress={onClose}
+        accessibilityLabel="Close category menu"
+      >
+        <Animated.View
+          style={[
+            styles.dropdownCard,
+            { opacity: anim, transform: [{ translateY }] },
+          ]}
+        >
+          <ScrollView
+            style={styles.dropdownScroll}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {categories.map((cat, idx) => {
+              const active = cat === selectedCategory;
+              return (
+                <View key={cat}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.dropdownRow,
+                      pressed && styles.dropdownRowPressed,
+                    ]}
+                    onPress={() => {
+                      hapticSelect();
+                      onSelect(cat);
+                      onClose();
+                    }}
+                    accessibilityRole="menuitem"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text
+                      style={[
+                        styles.dropdownRowText,
+                        active && styles.dropdownRowTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {cat}
+                    </Text>
+                    {active ? (
+                      <MaterialCommunityIcons
+                        name="check"
+                        size={18}
+                        color={theme.sheetAccent}
+                      />
+                    ) : null}
+                  </Pressable>
+                  {idx < categories.length - 1 ? (
+                    <View style={styles.dropdownDivider} />
+                  ) : null}
+                </View>
+              );
+            })}
+          </ScrollView>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
 
 export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
   const db = useSQLiteContext();
@@ -68,7 +204,9 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] =
     useState<string>(ALL_ITEMS_LABEL);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -77,9 +215,13 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
   );
   const [toast, setToast] = useState<FloatingToastData | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(
+    null
+  );
   const saleInFlightRef = useRef(false);
 
   const [cartDockAnim] = useState(() => new Animated.Value(0));
+  const [searchExpandAnim] = useState(() => new Animated.Value(0));
 
   const showToast = useCallback(
     (text: string, tone: 'ok' | 'warn' = 'ok', durationMs = 2800) => {
@@ -102,6 +244,20 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    const target = searchExpanded ? 1 : 0;
+    if (reducedMotion) {
+      searchExpandAnim.setValue(target);
+      return;
+    }
+    Animated.timing(searchExpandAnim, {
+      toValue: target,
+      duration: 170,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [reducedMotion, searchExpandAnim, searchExpanded]);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +307,30 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
       cancelled = true;
     };
   }, [db, refreshSignal]);
+
+  const handleOpenSearch = useCallback(() => {
+    hapticSelect();
+    setCategoryMenuOpen(false);
+    setSearchExpanded(true);
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 30);
+  }, []);
+
+  const handleSearchActionPress = useCallback(() => {
+    hapticSelect();
+    if (!searchExpanded) {
+      handleOpenSearch();
+      return;
+    }
+    if (search.length > 0) {
+      setSearch('');
+      searchInputRef.current?.focus();
+    } else {
+      Keyboard.dismiss();
+      setSearchExpanded(false);
+    }
+  }, [handleOpenSearch, search.length, searchExpanded]);
 
   const handleAddToCart = useCallback(
     (product: Product) => {
@@ -212,6 +392,7 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
         const matched = await getProductByBarcode(db, barcode);
         if (!matched) {
           hapticError();
+          setSearchExpanded(true);
           setSearch(barcode);
           showToast('Item not found.', 'warn');
           return;
@@ -312,95 +493,142 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
     [db, cartItems, onDataMutated]
   );
 
+  const dropdownCategories = useMemo(
+    () => [ALL_ITEMS_LABEL, ...categories],
+    [categories]
+  );
+
+  const isFilteredCategory = selectedCategory !== ALL_ITEMS_LABEL;
+
+  const searchBarTranslateX = searchExpandAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [24, 0],
+  });
+
   return (
     <View style={styles.container}>
-      {/* Borderless soft-filled search bar + compact category chips */}
-      <View style={styles.controls}>
-        <View style={styles.searchBar}>
-          <MaterialCommunityIcons
-            name="magnify"
-            size={20}
-            color={theme.textMuted}
-          />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search item..."
-            placeholderTextColor={theme.textMuted}
-            value={search}
-            onChangeText={(text) => {
-              setSearch(text);
-            }}
-            clearButtonMode="while-editing"
-          />
-          {search.length > 0 ? (
-            <Pressable
-              style={styles.clearSearchBtn}
-              onPress={() => setSearch('')}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <MaterialCommunityIcons
-                name="close-circle"
-                size={18}
-                color={theme.textMuted}
-              />
-            </Pressable>
-          ) : null}
-          <Pressable
-            style={({ pressed }) => [
-              styles.inlineScanBtn,
-              pressed && styles.inlineScanBtnPressed,
-            ]}
-            onPress={() => {
-              hapticSelect();
-              setScannerOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Scan barcode"
-          >
-            <MaterialCommunityIcons
-              name="barcode-scan"
-              size={20}
-              color={theme.sheetAccent}
-            />
-          </Pressable>
-        </View>
+      {/* Minimal POS Upper Bar: Default (POS + Category dropdown + Search) <-> Expanded Search + QR + X */}
+      <View style={styles.topBar}>
+        {!searchExpanded ? (
+          <View style={styles.defaultBarRow}>
+            <Text style={styles.headerTitle} accessibilityRole="header">
+              POS
+            </Text>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryList}
-        >
-          {[ALL_ITEMS_LABEL, ...categories].map((category) => {
-            const active = selectedCategory === category;
-            return (
-              <ScalePressable
-                key={category}
-                scaleTo={0.96}
-                haptic="select"
-                contentStyle={[styles.chip, active && styles.chipActive]}
+            <View style={styles.headerRightCluster}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.categoryTrigger,
+                  isFilteredCategory && styles.categoryTriggerActive,
+                  pressed && styles.categoryTriggerPressed,
+                ]}
                 onPress={() => {
-                  triggerLayoutAnimation(160);
-                  setSelectedCategory(category);
+                  hapticSelect();
+                  setCategoryMenuOpen(true);
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter category, currently ${selectedCategory}`}
               >
                 <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
+                  style={[
+                    styles.categoryTriggerText,
+                    isFilteredCategory && styles.categoryTriggerTextActive,
+                  ]}
+                  numberOfLines={1}
                 >
-                  {category}
+                  {selectedCategory}
                 </Text>
-              </ScalePressable>
-            );
-          })}
-        </ScrollView>
+                <MaterialCommunityIcons
+                  name={categoryMenuOpen ? 'chevron-up' : 'chevron-down'}
+                  size={17}
+                  color={
+                    isFilteredCategory
+                      ? theme.sheetAccent
+                      : theme.textSecondary
+                  }
+                />
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Animated.View
+            style={[
+              styles.expandedSearchWrap,
+              {
+                opacity: searchExpandAnim,
+                transform: [{ translateX: searchBarTranslateX }],
+              },
+            ]}
+          >
+            <View style={styles.expandedSearchField}>
+              <MaterialCommunityIcons
+                name="magnify"
+                size={19}
+                color={theme.textMuted}
+              />
+              <TextInput
+                ref={searchInputRef}
+                style={styles.expandedSearchInput}
+                placeholder="Search item..."
+                placeholderTextColor={theme.textMuted}
+                value={search}
+                onChangeText={setSearch}
+                returnKeyType="search"
+                autoFocus
+              />
+              <Pressable
+                style={({ pressed }) => [
+                  styles.inlineQrBtn,
+                  pressed && styles.inlineQrBtnPressed,
+                ]}
+                onPress={() => {
+                  hapticSelect();
+                  Keyboard.dismiss();
+                  setScannerOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Scan barcode or QR"
+              >
+                <MaterialCommunityIcons
+                  name="qrcode-scan"
+                  size={19}
+                  color={theme.sheetAccent}
+                />
+              </Pressable>
+            </View>
+          </Animated.View>
+        )}
+
+        {/* Single far-right 48dp button: morphs cleanly from Search -> Clear/Close (X) */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.farRightIconBtn,
+            pressed && styles.farRightIconBtnPressed,
+          ]}
+          onPress={handleSearchActionPress}
+          accessibilityRole="button"
+          accessibilityLabel={
+            !searchExpanded
+              ? 'Search items'
+              : search.length > 0
+                ? 'Clear search'
+                : 'Close search'
+          }
+        >
+          <MaterialCommunityIcons
+            name={searchExpanded ? 'close' : 'magnify'}
+            size={22}
+            color={searchExpanded ? theme.textPrimary : theme.textSecondary}
+          />
+        </Pressable>
       </View>
 
-      {/* 2-Column TindaMind Product Grid */}
+      {/* 2-Column Direct Tap-to-Add Product Grid */}
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
         numColumns={2}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.gridContent,
@@ -417,12 +645,16 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>No items found.</Text>
-            <Text style={styles.emptySubtitle}>Try another word or tap All.</Text>
+            <Text style={styles.emptySubtitle}>
+              {search.length > 0
+                ? 'Try another search word.'
+                : 'Try another category.'}
+            </Text>
           </View>
         }
       />
 
-      {/* Sticky Bottom Cart Summary Bar above floating nav bar */}
+      {/* Sticky Bottom Cart Summary Bar anchored 12dp above the raised floating dock */}
       <Animated.View
         pointerEvents={hasCartItems ? 'box-none' : 'none'}
         style={[
@@ -453,7 +685,7 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
             setCheckoutOpen(true);
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Open current order with ${cartStats.count} items, subtotal ${formatPeso(cartStats.total)}`}
+          accessibilityLabel={`Open cart with ${cartStats.count} items, total ${formatPeso(cartStats.total)}`}
         >
           <View style={styles.cartDockLeft}>
             <AnimatedPop
@@ -503,6 +735,17 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
         extraBottomOffset={hasCartItems ? 74 : 0}
       />
 
+      <CategoryDropdownMenu
+        visible={categoryMenuOpen}
+        categories={dropdownCategories}
+        selectedCategory={selectedCategory}
+        onSelect={(cat) => {
+          triggerLayoutAnimation(160);
+          setSelectedCategory(cat);
+        }}
+        onClose={() => setCategoryMenuOpen(false)}
+      />
+
       <CartCheckoutModal
         visible={checkoutOpen}
         items={cartItems}
@@ -542,81 +785,168 @@ function createStyles(theme: ThemeColors) {
       flex: 1,
       backgroundColor: theme.background,
     },
-    controls: {
+    topBar: {
+      minHeight: 54,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 16,
+      paddingRight: 6,
+      gap: 4,
       backgroundColor: theme.background,
-      paddingHorizontal: 14,
-      paddingTop: 10,
-      paddingBottom: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border,
+    },
+    defaultBarRow: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       gap: 10,
     },
-    searchBar: {
+    headerTitle: {
+      fontSize: 21,
+      fontFamily: FONTS.extraBold,
+      color: theme.textPrimary,
+      letterSpacing: -0.4,
+    },
+    headerRightCluster: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+    },
+    categoryTrigger: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 36,
+      maxWidth: 168,
+      paddingLeft: 12,
+      paddingRight: 8,
+      borderRadius: 18,
+      backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
+    },
+    categoryTriggerActive: {
+      backgroundColor: theme.accentTranslucent,
+    },
+    categoryTriggerPressed: {
+      opacity: 0.78,
+    },
+    categoryTriggerText: {
+      fontSize: 13,
+      fontFamily: FONTS.semiBold,
+      color: theme.textPrimary,
+      flexShrink: 1,
+    },
+    categoryTriggerTextActive: {
+      color: theme.sheetAccent,
+    },
+    expandedSearchWrap: {
+      flex: 1,
+    },
+    expandedSearchField: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      minHeight: 40,
+      borderRadius: 20,
+      paddingLeft: 13,
+      paddingRight: 4,
       backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
-      borderRadius: 14,
-      paddingLeft: 14,
-      paddingRight: 6,
-      minHeight: 46,
     },
-    searchInput: {
+    expandedSearchInput: {
       flex: 1,
-      paddingVertical: 10,
+      paddingVertical: 8,
       fontSize: 14,
       fontFamily: FONTS.medium,
       color: theme.textPrimary,
     },
-    clearSearchBtn: {
-      padding: 4,
-    },
-    inlineScanBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
+    inlineQrBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    inlineScanBtnPressed: {
+    inlineQrBtnPressed: {
       backgroundColor: theme.surfaceElevated,
     },
-    categoryList: {
-      gap: 6,
-      paddingRight: 8,
-    },
-    chip: {
-      paddingHorizontal: 14,
-      minHeight: 34,
-      borderRadius: 999,
-      backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
+    farRightIconBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    chipActive: {
-      backgroundColor: theme.sheetAccent,
+    farRightIconBtnPressed: {
+      backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
     },
-    chipText: {
-      fontSize: 12.5,
+    dropdownBackdrop: {
+      flex: 1,
+      backgroundColor: theme.isDark
+        ? 'rgba(0, 0, 0, 0.35)'
+        : 'rgba(15, 23, 42, 0.16)',
+    },
+    dropdownCard: {
+      position: 'absolute',
+      top: TOP_INSET + 56,
+      right: 16,
+      minWidth: 210,
+      maxWidth: 260,
+      maxHeight: 340,
+      backgroundColor: theme.sheetSurface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.sheetBorder,
+      overflow: 'hidden',
+      elevation: theme.isDark ? 14 : 8,
+      shadowColor: theme.isDark ? '#000000' : '#0F172A',
+      shadowOpacity: theme.isDark ? 0.5 : 0.12,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 8 },
+    },
+    dropdownScroll: {
+      flexGrow: 0,
+    },
+    dropdownRow: {
+      minHeight: 48,
+      paddingHorizontal: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    dropdownRowPressed: {
+      backgroundColor: theme.sheetInputBg,
+    },
+    dropdownRowText: {
+      flex: 1,
+      fontSize: 14,
       fontFamily: FONTS.medium,
-      color: theme.textSecondary,
+      color: theme.textPrimary,
     },
-    chipTextActive: {
-      color: '#FFFFFF',
-      fontFamily: FONTS.semiBold,
+    dropdownRowTextActive: {
+      fontFamily: FONTS.bold,
+      color: theme.sheetAccent,
+    },
+    dropdownDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.sheetDivider,
+      marginHorizontal: 14,
     },
     gridContent: {
       paddingHorizontal: 14,
-      paddingTop: 2,
+      paddingTop: 12,
       paddingBottom: FLOATING_TAB_CLEARANCE + 8,
       gap: 10,
     },
     gridContentWithCart: {
-      paddingBottom: FLOATING_TAB_CLEARANCE + 80,
+      paddingBottom: FLOATING_TAB_CLEARANCE + 82,
     },
     gridRow: {
       gap: 10,
     },
     emptyBox: {
-      paddingVertical: 48,
+      paddingVertical: 56,
       alignItems: 'center',
       gap: 6,
     },
@@ -692,7 +1022,7 @@ function createStyles(theme: ThemeColors) {
       color: theme.textSecondary,
     },
     payBtn: {
-      backgroundColor: theme.accent,
+      backgroundColor: theme.sheetAccent,
       minHeight: 46,
       paddingHorizontal: 16,
       borderRadius: 12,

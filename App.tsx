@@ -72,7 +72,7 @@ import {
 import { PITCH_BLACK_THEME, type ThemeColors } from './src/theme/colors';
 import { ThemeProvider, useAppTheme } from './src/theme/ThemeContext';
 import { FONTS } from './src/theme/typography';
-import { hapticMedium, hapticSelect } from './src/utils/haptics';
+import { hapticSelect } from './src/utils/haptics';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -99,7 +99,7 @@ const TAB_TITLES: Record<AppTab, string> = {
 
 function TindaAppShell() {
   const db = useSQLiteContext();
-  const { theme, isDark, toggleTheme } = useAppTheme();
+  const { theme, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -124,8 +124,6 @@ function TindaAppShell() {
   const [lockRefreshSignal, setLockRefreshSignal] = useState(0);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [restockAlertCount, setRestockAlertCount] = useState(0);
-  const [inventoryFilterKey, setInventoryFilterKey] = useState(0);
-  const [openInventoryLowStock, setOpenInventoryLowStock] = useState(false);
   const [restockRefreshNonce, setRestockRefreshNonce] = useState(0);
   const [restockRefreshing, setRestockRefreshing] = useState(false);
 
@@ -232,16 +230,7 @@ function TindaAppShell() {
   );
 
   const handleSelectTab = useCallback((tab: AppTab) => {
-    if (tab === 'inventory') {
-      setOpenInventoryLowStock(false);
-    }
     setActiveTab(tab);
-  }, []);
-
-  const handleJumpToLowStock = useCallback(() => {
-    setOpenInventoryLowStock(true);
-    setInventoryFilterKey((k) => k + 1);
-    setActiveTab('inventory');
   }, []);
 
   const isLocked =
@@ -250,74 +239,6 @@ function TindaAppShell() {
     PROTECTED_TABS.has(activeTab);
 
   const renderHeaderRightActions = () => {
-    if (activeTab === 'pos') {
-      return (
-        <>
-          <Pressable
-            style={({ pressed }) => [
-              styles.headerIconBtn,
-              pressed && styles.headerIconBtnPressed,
-            ]}
-            onPress={() => {
-              hapticSelect();
-              toggleTheme();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={isDark ? 'Switch to Light' : 'Switch to Dark'}
-          >
-            <MaterialCommunityIcons
-              name={isDark ? 'weather-sunny' : 'weather-night'}
-              size={20}
-              color={isDark ? theme.brandAmber : theme.textPrimary}
-            />
-          </Pressable>
-
-          {lowStockCount > 0 ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                pressed && styles.headerIconBtnPressed,
-              ]}
-              onPress={() => {
-                hapticSelect();
-                handleJumpToLowStock();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`${lowStockCount} low stock alerts`}
-            >
-              <MaterialCommunityIcons
-                name="bell-outline"
-                size={20}
-                color={theme.textSecondary}
-              />
-              <View style={styles.alertDot} />
-            </Pressable>
-          ) : null}
-
-          {ownerLock.enabled && ownerSessionUnlocked ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                pressed && styles.headerIconBtnPressed,
-              ]}
-              onPress={() => {
-                hapticMedium();
-                handleLockNow();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Lock app"
-            >
-              <MaterialCommunityIcons
-                name="lock-outline"
-                size={20}
-                color={theme.accentBright}
-              />
-            </Pressable>
-          ) : null}
-        </>
-      );
-    }
-
     if (activeTab === 'restock' && !isLocked) {
       return (
         <Pressable
@@ -353,10 +274,12 @@ function TindaAppShell() {
     <Animated.View style={[styles.safeArea, { opacity: themeFade }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <NavigationBar style={isDark ? 'dark' : 'light'} />
-      <HeaderBar
-        title={TAB_TITLES[activeTab]}
-        rightAction={renderHeaderRightActions()}
-      />
+      {activeTab !== 'pos' ? (
+        <HeaderBar
+          title={TAB_TITLES[activeTab]}
+          rightAction={renderHeaderRightActions()}
+        />
+      ) : null}
 
       <FadeSlideIn
         key={`${activeTab}-${isLocked ? 'locked' : 'open'}`}
@@ -383,9 +306,7 @@ function TindaAppShell() {
           />
         ) : activeTab === 'inventory' ? (
           <InventoryScreen
-            key={`inv-${inventoryFilterKey}`}
             refreshSignal={refreshSignal}
-            initialLowStockOnly={openInventoryLowStock}
             onDataMutated={handleDataMutated}
           />
         ) : activeTab === 'restock' ? (

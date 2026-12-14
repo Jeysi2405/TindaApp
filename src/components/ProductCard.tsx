@@ -18,7 +18,7 @@ const TRAILING_SPEC_RE =
 
 /**
  * Extracts a trailing unit/size spec (e.g. "295ml", "27.5g", "500ml", "150g")
- * from the product name so the title stays crisp and the spec sits cleanly lower-left.
+ * from the product name so the title stays clean and the spec anchors lower-left.
  */
 function parseNameAndSpec(rawName: string): {
   displayName: string;
@@ -58,9 +58,6 @@ export function ProductCard({
   );
 
   const stockLabel = `${product.current_stock} left`;
-  const hasSpec = spec !== null;
-  const showTopStock = hasSpec || inCart;
-
   const stockToneStyle = isOutOfStock
     ? styles.stockOut
     : isLowStock
@@ -82,42 +79,37 @@ export function ProductCard({
       accessibilityRole="button"
       accessibilityLabel={`${displayName}${spec ? `, ${spec}` : ''}, ${formatPeso(product.unit_price)}, ${stockLabel}${inCart ? `, ${cartQuantity} in cart` : ''}`}
     >
-      {/* Zone 1: Subtle top row — quiet stock count & emerald cart qty badge */}
-      <View style={styles.topRow}>
-        {showTopStock ? (
-          <Text style={[styles.topStockText, stockToneStyle]} numberOfLines={1}>
+      {/* Top-right corner reserved exclusively for compact emerald cart badge when selected */}
+      {inCart ? (
+        <AnimatedPop
+          triggerKey={cartQuantity}
+          peakScale={1.16}
+          style={styles.cartBadge}
+        >
+          <Text style={styles.cartBadgeText}>{cartQuantity}×</Text>
+        </AnimatedPop>
+      ) : null}
+
+      {/* Full-width product name anchored cleanly at the top (up to 3 lines, no truncation) */}
+      <Text
+        style={[styles.name, inCart && styles.nameWithBadge]}
+        numberOfLines={3}
+      >
+        {displayName}
+      </Text>
+
+      {/* Bottom row: 2-line spec + stock stack lower-left, emphasized price lower-right */}
+      <View style={styles.bottomRow}>
+        <View style={styles.metaStack}>
+          {spec ? (
+            <Text style={styles.specText} numberOfLines={1}>
+              {spec}
+            </Text>
+          ) : null}
+          <Text style={[styles.stockText, stockToneStyle]} numberOfLines={1}>
             {stockLabel}
           </Text>
-        ) : (
-          <View />
-        )}
-
-        {inCart ? (
-          <AnimatedPop
-            triggerKey={cartQuantity}
-            peakScale={1.18}
-            style={styles.cartBadge}
-          >
-            <Text style={styles.cartBadgeText}>{cartQuantity}×</Text>
-          </AnimatedPop>
-        ) : null}
-      </View>
-
-      {/* Zone 2: Emphasized product name */}
-      <View style={styles.nameWrap}>
-        <Text style={styles.name} numberOfLines={2}>
-          {displayName}
-        </Text>
-      </View>
-
-      {/* Zone 3: Specs lower-left, emphasized tabular price lower-right */}
-      <View style={styles.bottomRow}>
-        <Text
-          style={[styles.specText, !hasSpec && stockToneStyle]}
-          numberOfLines={1}
-        >
-          {hasSpec ? spec : stockLabel}
-        </Text>
+        </View>
 
         <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit>
           {formatPeso(product.unit_price)}
@@ -133,13 +125,15 @@ function createStyles(theme: ThemeColors) {
       flex: 1,
     },
     card: {
-      height: 132,
+      height: 136,
       backgroundColor: theme.isDark ? '#121212' : '#FFFFFF',
       borderRadius: 16,
       borderWidth: 1,
       borderColor: theme.isDark ? '#222222' : '#E2E8F0',
-      padding: 14,
+      paddingHorizontal: 13,
+      paddingVertical: 13,
       justifyContent: 'space-between',
+      position: 'relative',
     },
     cardSelected: {
       borderWidth: 1.5,
@@ -151,16 +145,54 @@ function createStyles(theme: ThemeColors) {
     cardDisabled: {
       opacity: 0.45,
     },
-    topRow: {
-      minHeight: 20,
-      flexDirection: 'row',
+    cartBadge: {
+      position: 'absolute',
+      top: 10,
+      right: 10,
+      minWidth: 26,
+      height: 20,
+      borderRadius: 10,
+      paddingHorizontal: 6,
+      backgroundColor: theme.sheetAccent,
       alignItems: 'center',
-      justifyContent: 'flex-end',
+      justifyContent: 'center',
+      zIndex: 2,
+    },
+    cartBadgeText: {
+      fontSize: 11,
+      fontFamily: FONTS.bold,
+      color: '#FFFFFF',
+      fontVariant: ['tabular-nums'],
+    },
+    name: {
+      fontSize: 14.5,
+      fontFamily: FONTS.semiBold,
+      color: theme.textPrimary,
+      lineHeight: 19,
+    },
+    nameWithBadge: {
+      paddingRight: 30,
+    },
+    bottomRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
       gap: 6,
     },
-    topStockText: {
-      fontSize: 11,
+    metaStack: {
+      flexShrink: 1,
+      gap: 1.5,
+    },
+    specText: {
+      fontSize: 12,
       fontFamily: FONTS.medium,
+      color: theme.textSecondary,
+      lineHeight: 15,
+    },
+    stockText: {
+      fontSize: 11.5,
+      fontFamily: FONTS.medium,
+      lineHeight: 15,
     },
     stockOk: {
       color: theme.textMuted,
@@ -173,49 +205,12 @@ function createStyles(theme: ThemeColors) {
       color: theme.dangerText,
       fontFamily: FONTS.semiBold,
     },
-    cartBadge: {
-      minWidth: 26,
-      height: 20,
-      borderRadius: 10,
-      paddingHorizontal: 6,
-      backgroundColor: theme.sheetAccent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cartBadgeText: {
-      fontSize: 11,
-      fontFamily: FONTS.bold,
-      color: '#FFFFFF',
-      fontVariant: ['tabular-nums'],
-    },
-    nameWrap: {
-      flex: 1,
-      justifyContent: 'center',
-      paddingVertical: 4,
-    },
-    name: {
-      fontSize: 15.5,
-      fontFamily: FONTS.bold,
-      color: theme.textPrimary,
-      lineHeight: 20.5,
-    },
-    bottomRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'space-between',
-      gap: 8,
-    },
-    specText: {
-      flexShrink: 1,
-      fontSize: 12.5,
-      fontFamily: FONTS.medium,
-      color: theme.textSecondary,
-    },
     price: {
-      fontSize: 18.5,
+      fontSize: 19,
       fontFamily: FONTS.extraBold,
       color: theme.sheetAccent,
       fontVariant: ['tabular-nums'],
+      lineHeight: 22,
       flexShrink: 0,
     },
   });
