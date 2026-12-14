@@ -90,12 +90,6 @@ export function DailySummaryHeader({
         >
           <Text style={styles.label}>LOW</Text>
           <View style={styles.lowValueRow}>
-            <View
-              style={[
-                styles.statusDot,
-                hasLowStock ? styles.dotWarn : styles.dotOk,
-              ]}
-            />
             <AnimatedPop triggerKey={lowStockCount} peakScale={1.12}>
               <Text
                 style={[
@@ -169,19 +163,7 @@ function createStyles(theme: ThemeColors) {
     lowValueRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
       marginTop: 2,
-    },
-    statusDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-    },
-    dotWarn: {
-      backgroundColor: theme.warnSolid,
-    },
-    dotOk: {
-      backgroundColor: theme.okSolid,
     },
     valueWarn: {
       color: theme.warnText,

@@ -404,12 +404,6 @@ export function InventoryScreen({
               accessibilityState={{ selected: lowStockOnly }}
               accessibilityLabel={`Filter low stock, ${skuHealth.lowOrOut} items`}
             >
-              <View
-                style={[
-                  styles.legendDot,
-                  lowStockOnly ? styles.dotLowActive : styles.dotLow,
-                ]}
-              />
               <Text
                 style={[
                   styles.lowFilterText,
@@ -452,18 +446,15 @@ export function InventoryScreen({
           </View>
 
           <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, styles.dotOk]} />
-              <Text style={styles.legendText}>{skuHealth.healthy} OK</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, styles.dotLow]} />
-              <Text style={styles.legendText}>{skuHealth.low} Low</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, styles.dotOut]} />
-              <Text style={styles.legendText}>{skuHealth.out} Out</Text>
-            </View>
+            <Text style={[styles.legendText, styles.legendOk]}>
+              {skuHealth.healthy} OK
+            </Text>
+            <Text style={[styles.legendText, styles.legendLow]}>
+              {skuHealth.low} Low
+            </Text>
+            <Text style={[styles.legendText, styles.legendOut]}>
+              {skuHealth.out} Out
+            </Text>
           </View>
         </View>
       </View>
@@ -496,49 +487,38 @@ export function InventoryScreen({
               accessibilityRole="button"
               accessibilityLabel={`Edit ${item.name}, ${formatPeso(item.unit_price)}, ${item.current_stock} left`}
             >
-              {/* Full-width product title — wraps cleanly without truncation */}
-              <Text style={styles.itemName}>{title}</Text>
+              {/* Top row: Full-width wrapping item title on left + Stock remaining on upper right */}
+              <View style={styles.rowHeader}>
+                <Text style={styles.itemName}>{title}</Text>
 
-              {/* Essential details row: Category · Spec + Sell Price on left, Stock Remaining on right */}
-              <View style={styles.rowFooter}>
-                <View style={styles.rowMeta}>
-                  <Text style={styles.metaSub} numberOfLines={1}>
-                    {spec ? `${item.category} · ${spec}` : item.category}
-                  </Text>
-                  <Text style={styles.priceStrong} numberOfLines={1}>
-                    {formatPeso(item.unit_price)}
-                  </Text>
-                </View>
-
-                <View style={styles.stockInline}>
-                  <View
+                <AnimatedPop
+                  triggerKey={item.current_stock}
+                  peakScale={1.12}
+                  style={styles.stockRightWrap}
+                >
+                  <Text
                     style={[
-                      styles.statusDot,
+                      styles.stockText,
                       isOut
-                        ? styles.dotOut
+                        ? styles.stockTextOut
                         : isLow
-                          ? styles.dotLow
-                          : styles.dotOk,
+                          ? styles.stockTextLow
+                          : styles.stockTextOk,
                     ]}
-                  />
-                  <AnimatedPop
-                    triggerKey={item.current_stock}
-                    peakScale={1.12}
                   >
-                    <Text
-                      style={[
-                        styles.stockText,
-                        isOut
-                          ? styles.stockTextOut
-                          : isLow
-                            ? styles.stockTextLow
-                            : styles.stockTextOk,
-                      ]}
-                    >
-                      {item.current_stock} left
-                    </Text>
-                  </AnimatedPop>
-                </View>
+                    {item.current_stock} left
+                  </Text>
+                </AnimatedPop>
+              </View>
+
+              {/* Bottom row: Category · Spec on left + bold emerald Sell Price on right */}
+              <View style={styles.rowFooter}>
+                <Text style={styles.metaSub} numberOfLines={1}>
+                  {spec ? `${item.category} · ${spec}` : item.category}
+                </Text>
+                <Text style={styles.priceStrong} numberOfLines={1}>
+                  {formatPeso(item.unit_price)}
+                </Text>
               </View>
             </Pressable>
           );
@@ -744,32 +724,18 @@ function createStyles(theme: ThemeColors) {
       alignItems: 'center',
       gap: 14,
     },
-    legendItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    legendDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-    },
     legendText: {
       fontSize: 11.5,
-      fontFamily: FONTS.medium,
-      color: theme.textSecondary,
+      fontFamily: FONTS.semiBold,
     },
-    dotOk: {
-      backgroundColor: theme.okSolid,
+    legendOk: {
+      color: theme.okText,
     },
-    dotLow: {
-      backgroundColor: theme.warnSolid,
+    legendLow: {
+      color: theme.warnText,
     },
-    dotLowActive: {
-      backgroundColor: theme.warnText,
-    },
-    dotOut: {
-      backgroundColor: theme.dangerSolid,
+    legendOut: {
+      color: theme.dangerText,
     },
     listContent: {
       paddingHorizontal: 14,
@@ -783,7 +749,7 @@ function createStyles(theme: ThemeColors) {
       borderColor: theme.border,
       paddingHorizontal: 14,
       paddingVertical: 13,
-      gap: 5,
+      gap: 6,
     },
     groupRowFirst: {
       borderTopWidth: 1,
@@ -809,48 +775,45 @@ function createStyles(theme: ThemeColors) {
       backgroundColor: theme.border,
       marginLeft: 14,
     },
+    rowHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
     itemName: {
+      flex: 1,
       fontSize: 15,
       fontFamily: FONTS.semiBold,
       color: theme.textPrimary,
       lineHeight: 20,
     },
+    stockRightWrap: {
+      flexShrink: 0,
+      paddingTop: 2,
+    },
     rowFooter: {
       flexDirection: 'row',
-      alignItems: 'flex-end',
+      alignItems: 'center',
       justifyContent: 'space-between',
       gap: 12,
     },
-    rowMeta: {
+    metaSub: {
       flex: 1,
       minWidth: 0,
-      gap: 3,
-    },
-    metaSub: {
       fontSize: 12,
       fontFamily: FONTS.regular,
       color: theme.textMuted,
     },
     priceStrong: {
-      fontSize: 14.5,
+      fontSize: 15,
       fontFamily: FONTS.bold,
       color: theme.sheetAccent,
       fontVariant: ['tabular-nums'],
-    },
-    stockInline: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
       flexShrink: 0,
-      paddingBottom: 1,
-    },
-    statusDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
     },
     stockText: {
-      fontSize: 13,
+      fontSize: 12.5,
       fontFamily: FONTS.bold,
       fontVariant: ['tabular-nums'],
     },

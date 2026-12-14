@@ -428,16 +428,5 @@ function createStyles(theme: ThemeColors) {
     headerIconBtnPressed: {
       backgroundColor: theme.surfaceElevated,
     },
-    alertDot: {
-      position: 'absolute',
-      top: 8,
-      right: 9,
-      width: 7,
-      height: 7,
-      borderRadius: 3.5,
-      backgroundColor: theme.dangerSolid,
-      borderWidth: 1.5,
-      borderColor: theme.isDark ? theme.surface : theme.surfaceSubtle,
-    },
   });
 }

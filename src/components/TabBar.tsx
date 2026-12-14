@@ -65,8 +65,8 @@ const TABS: readonly {
   },
 ];
 
-export const DOCK_HEIGHT = 58;
-const DOCK_RADIUS = 29;
+export const DOCK_HEIGHT = 66;
+const DOCK_RADIUS = 33;
 const SYSTEM_GESTURE_BAR_INSET = Platform.OS === 'ios' ? 24 : 24;
 /** Raised cleanly above the system gesture bar (~24dp inset + 26dp air) so open content passes underneath. */
 export const DOCK_BOTTOM_OFFSET = SYSTEM_GESTURE_BAR_INSET + 26;
@@ -92,23 +92,23 @@ function TabItem({
 }) {
   const [pressScale] = useState(() => new Animated.Value(1));
   const [pressOpacity] = useState(() => new Animated.Value(1));
-  const [dotAnim] = useState(() => new Animated.Value(isActive ? 1 : 0));
+  const [pillAnim] = useState(() => new Animated.Value(isActive ? 1 : 0));
 
   const tintColor = isActive ? theme.tabActive : theme.tabInactive;
 
   useEffect(() => {
     const target = isActive ? 1 : 0;
     if (reducedMotion) {
-      dotAnim.setValue(target);
+      pillAnim.setValue(target);
       return;
     }
-    Animated.timing(dotAnim, {
+    Animated.timing(pillAnim, {
       toValue: target,
       duration: 160,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [dotAnim, isActive, reducedMotion]);
+  }, [isActive, pillAnim, reducedMotion]);
 
   const handlePressIn = () => {
     if (reducedMotion) {
@@ -152,9 +152,9 @@ function TabItem({
     ]).start();
   };
 
-  const dotScale = dotAnim.interpolate({
+  const pillScaleX = pillAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.4, 1],
+    outputRange: [0.65, 1],
   });
 
   return (
@@ -179,6 +179,16 @@ function TabItem({
         ]}
       >
         <View style={styles.iconSlot}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.iconActivePill,
+              {
+                opacity: pillAnim,
+                transform: [{ scaleX: pillScaleX }],
+              },
+            ]}
+          />
           <Ionicons
             name={isActive ? tab.activeIcon : tab.icon}
             size={21}
@@ -217,26 +227,15 @@ function TabItem({
         >
           {tab.label}
         </Text>
-
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.activeDot,
-            {
-              opacity: dotAnim,
-              transform: [{ scale: dotScale }],
-            },
-          ]}
-        />
       </Animated.View>
     </Pressable>
   );
 }
 
 /**
- * Truly floating modern pill dock (58dp height, 29dp radius, 20dp horizontal margin,
+ * Truly floating modern pill dock (66dp height, 33dp radius, 20dp horizontal margin,
  * raised above the system gesture bar with 100% transparent pass-through backdrop,
- * minimal emerald active state with 4dp indicator dot, tidy count badges, and
+ * compact Material-3 light icon pill for the active tab, tidy count badges, and
  * automatic keyboard hide).
  */
 export function TabBar({
@@ -379,36 +378,37 @@ function createStyles(theme: ThemeColors) {
     itemContent: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingTop: 2,
-      gap: 2,
+      gap: 4,
     },
     iconSlot: {
-      width: 30,
-      height: 23,
+      width: 48,
+      height: 30,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
     },
+    iconActivePill: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: 15,
+      backgroundColor: theme.tabActiveIndicator,
+    },
     label: {
-      fontSize: 10.5,
-      lineHeight: 12.5,
+      fontSize: 11,
+      lineHeight: 13,
       fontFamily: FONTS.medium,
       letterSpacing: 0,
     },
     labelActive: {
       fontFamily: FONTS.semiBold,
     },
-    activeDot: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: theme.tabActive,
-      marginTop: 1,
-    },
     badge: {
       position: 'absolute',
-      top: -2,
-      right: -3,
+      top: 0,
+      right: 5,
       minWidth: 14,
       height: 14,
       borderRadius: 7,

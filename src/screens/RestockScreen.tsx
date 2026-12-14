@@ -345,18 +345,6 @@ export function RestockScreen({
                 </Text>
 
                 <View style={styles.urgencyInline}>
-                  <View
-                    style={[
-                      styles.urgencyDot,
-                      item.urgency === 'CRITICAL'
-                        ? styles.dotCritical
-                        : item.urgency === 'HIGH'
-                          ? styles.dotHigh
-                          : item.urgency === 'MEDIUM'
-                            ? styles.dotMedium
-                            : styles.dotOk,
-                    ]}
-                  />
                   <Text
                     style={[
                       styles.urgencyLabel,
@@ -556,25 +544,7 @@ function createStyles(theme: ThemeColors) {
   urgencyInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
     paddingTop: 3,
-  },
-  urgencyDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  dotCritical: {
-    backgroundColor: theme.dangerSolid,
-  },
-  dotHigh: {
-    backgroundColor: theme.warnSolid,
-  },
-  dotMedium: {
-    backgroundColor: theme.infoText,
-  },
-  dotOk: {
-    backgroundColor: theme.okSolid,
   },
   urgencyLabel: {
     fontSize: 11.5,
