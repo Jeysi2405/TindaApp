@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import type { ThemeColors } from '../theme/colors';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -65,8 +66,11 @@ const TABS: readonly {
   },
 ];
 
-export const DOCK_HEIGHT = 66;
-const DOCK_RADIUS = 33;
+export const DOCK_HEIGHT = 68;
+const DOCK_PADDING = 5;
+const DOCK_RADIUS = DOCK_HEIGHT / 2;
+const INNER_PILL_HEIGHT = DOCK_HEIGHT - DOCK_PADDING * 2 - 2; // accounts for 1px outer border top+bottom
+const INNER_PILL_RADIUS = INNER_PILL_HEIGHT / 2;
 const SYSTEM_GESTURE_BAR_INSET = Platform.OS === 'ios' ? 24 : 24;
 /** Raised cleanly above the system gesture bar (~24dp inset + 26dp air) so open content passes underneath. */
 export const DOCK_BOTTOM_OFFSET = SYSTEM_GESTURE_BAR_INSET + 26;
@@ -92,38 +96,23 @@ function TabItem({
 }) {
   const [pressScale] = useState(() => new Animated.Value(1));
   const [pressOpacity] = useState(() => new Animated.Value(1));
-  const [pillAnim] = useState(() => new Animated.Value(isActive ? 1 : 0));
 
-  const tintColor = isActive ? theme.tabActive : theme.tabInactive;
-
-  useEffect(() => {
-    const target = isActive ? 1 : 0;
-    if (reducedMotion) {
-      pillAnim.setValue(target);
-      return;
-    }
-    Animated.timing(pillAnim, {
-      toValue: target,
-      duration: 160,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [isActive, pillAnim, reducedMotion]);
+  const foregroundColor = isActive ? '#FFFFFF' : theme.tabInactive;
 
   const handlePressIn = () => {
     if (reducedMotion) {
-      pressOpacity.setValue(0.76);
+      pressOpacity.setValue(0.8);
       return;
     }
     Animated.parallel([
       Animated.timing(pressScale, {
-        toValue: 0.94,
+        toValue: 0.95,
         duration: 80,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
       Animated.timing(pressOpacity, {
-        toValue: 0.78,
+        toValue: 0.82,
         duration: 80,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
@@ -152,11 +141,6 @@ function TabItem({
     ]).start();
   };
 
-  const pillScaleX = pillAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.65, 1],
-  });
-
   return (
     <Pressable
       style={styles.tabButton}
@@ -179,20 +163,10 @@ function TabItem({
         ]}
       >
         <View style={styles.iconSlot}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.iconActivePill,
-              {
-                opacity: pillAnim,
-                transform: [{ scaleX: pillScaleX }],
-              },
-            ]}
-          />
           <Ionicons
             name={isActive ? tab.activeIcon : tab.icon}
-            size={21}
-            color={tintColor}
+            size={20}
+            color={foregroundColor}
           />
           {badgeCount > 0 ? (
             <AnimatedPop
@@ -200,6 +174,9 @@ function TabItem({
               peakScale={1.15}
               style={[
                 styles.badge,
+                {
+                  borderColor: isActive ? theme.tabActive : theme.tabSurface,
+                },
                 tab.key === 'restock'
                   ? styles.badgeRestock
                   : styles.badgeLowStock,
@@ -220,7 +197,7 @@ function TabItem({
         <Text
           style={[
             styles.label,
-            { color: tintColor },
+            { color: foregroundColor },
             isActive && styles.labelActive,
           ]}
           numberOfLines={1}
@@ -233,10 +210,10 @@ function TabItem({
 }
 
 /**
- * Truly floating modern pill dock (66dp height, 33dp radius, 20dp horizontal margin,
- * raised above the system gesture bar with 100% transparent pass-through backdrop,
- * compact Material-3 light icon pill for the active tab, tidy count badges, and
- * automatic keyboard hide).
+ * Floating segmented-capsule navigation bar (68dp height, 34dp pill radius,
+ * 14dp horizontal margin, 100% transparent pass-through backdrop, raised above
+ * the system gesture bar) with a smooth 60fps sliding solid emerald active
+ * capsule wrapping both icon + label in crisp white.
  */
 export function TabBar({
   activeTab,
@@ -248,8 +225,19 @@ export function TabBar({
   const reducedMotion = useReducedMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const [trackWidth, setTrackWidth] = useState(0);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  const [indicatorX] = useState(() => new Animated.Value(0));
+  const [indicatorOpacity] = useState(() => new Animated.Value(0));
   const [barHideAnim] = useState(() => new Animated.Value(0));
+  const hasMeasuredRef = useRef(false);
+
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex((t) => t.key === activeTab)
+  );
+  const tabWidth = trackWidth > 0 ? trackWidth / TABS.length : 0;
 
   useEffect(() => {
     const showEvent =
@@ -283,6 +271,32 @@ export function TabBar({
     }).start();
   }, [barHideAnim, keyboardVisible, reducedMotion]);
 
+  useEffect(() => {
+    if (tabWidth <= 0) return;
+    const targetX = activeIndex * tabWidth;
+
+    if (!hasMeasuredRef.current || reducedMotion) {
+      hasMeasuredRef.current = true;
+      indicatorX.setValue(targetX);
+      indicatorOpacity.setValue(1);
+      return;
+    }
+
+    Animated.timing(indicatorX, {
+      toValue: targetX,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, indicatorOpacity, indicatorX, reducedMotion, tabWidth]);
+
+  const handleTrackLayout = (e: LayoutChangeEvent) => {
+    const nextWidth = e.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.abs(nextWidth - trackWidth) > 0.5) {
+      setTrackWidth(nextWidth);
+    }
+  };
+
   const barTranslateY = barHideAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, DOCK_TOP_EDGE + 32],
@@ -305,28 +319,44 @@ export function TabBar({
     >
       <View style={styles.wrapper} pointerEvents="box-none">
         <View style={styles.floatingBar}>
-          {TABS.map((tab) => {
-            const isActive = tab.key === activeTab;
-            const badgeCount =
-              tab.key === 'inventory'
-                ? lowStockCount
-                : tab.key === 'restock'
-                  ? restockAlertCount
-                  : 0;
-
-            return (
-              <TabItem
-                key={tab.key}
-                tab={tab}
-                isActive={isActive}
-                badgeCount={badgeCount}
-                theme={theme}
-                styles={styles}
-                reducedMotion={reducedMotion}
-                onPress={() => onSelectTab(tab.key)}
+          <View style={styles.track} onLayout={handleTrackLayout}>
+            {tabWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.activeCapsule,
+                  {
+                    width: tabWidth,
+                    opacity: indicatorOpacity,
+                    transform: [{ translateX: indicatorX }],
+                  },
+                ]}
               />
-            );
-          })}
+            ) : null}
+
+            {TABS.map((tab) => {
+              const isActive = tab.key === activeTab;
+              const badgeCount =
+                tab.key === 'inventory'
+                  ? lowStockCount
+                  : tab.key === 'restock'
+                    ? restockAlertCount
+                    : 0;
+
+              return (
+                <TabItem
+                  key={tab.key}
+                  tab={tab}
+                  isActive={isActive}
+                  badgeCount={badgeCount}
+                  theme={theme}
+                  styles={styles}
+                  reducedMotion={reducedMotion}
+                  onPress={() => onSelectTab(tab.key)}
+                />
+              );
+            })}
+          </View>
         </View>
       </View>
     </Animated.View>
@@ -343,14 +373,12 @@ function createStyles(theme: ThemeColors) {
       backgroundColor: 'transparent',
     },
     wrapper: {
-      paddingHorizontal: 20,
+      paddingHorizontal: 14,
       backgroundColor: 'transparent',
     },
     floatingBar: {
       height: DOCK_HEIGHT,
-      paddingHorizontal: 6,
-      flexDirection: 'row',
-      alignItems: 'center',
+      padding: DOCK_PADDING,
       backgroundColor: theme.tabSurface,
       borderRadius: DOCK_RADIUS,
       borderWidth: 1,
@@ -368,9 +396,23 @@ function createStyles(theme: ThemeColors) {
             shadowOffset: { width: 0, height: 6 },
           }),
     },
+    track: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      position: 'relative',
+    },
+    activeCapsule: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: INNER_PILL_RADIUS,
+      backgroundColor: theme.tabActive,
+    },
     tabButton: {
       flex: 1,
-      height: DOCK_HEIGHT,
+      height: '100%',
       minHeight: 48,
       alignItems: 'center',
       justifyContent: 'center',
@@ -378,37 +420,28 @@ function createStyles(theme: ThemeColors) {
     itemContent: {
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
+      gap: 3,
     },
     iconSlot: {
-      width: 48,
-      height: 30,
+      width: 30,
+      height: 22,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
     },
-    iconActivePill: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      borderRadius: 15,
-      backgroundColor: theme.tabActiveIndicator,
-    },
     label: {
-      fontSize: 11,
-      lineHeight: 13,
+      fontSize: 10.5,
+      lineHeight: 12.5,
       fontFamily: FONTS.medium,
       letterSpacing: 0,
     },
     labelActive: {
-      fontFamily: FONTS.semiBold,
+      fontFamily: FONTS.bold,
     },
     badge: {
       position: 'absolute',
-      top: 0,
-      right: 5,
+      top: -3,
+      right: -3,
       minWidth: 14,
       height: 14,
       borderRadius: 7,
@@ -416,7 +449,6 @@ function createStyles(theme: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1.5,
-      borderColor: theme.tabSurface,
     },
     badgeLowStock: {
       backgroundColor: '#F59E0B',
