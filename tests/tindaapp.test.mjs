@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
@@ -18,6 +19,7 @@ const {
   InsufficientStockError,
   adjustProductStock,
   applyStockDelta,
+  clearAllStoreData,
   createProduct,
   deleteProduct,
   getProductByBarcode,
@@ -70,6 +72,11 @@ const {
   getSavedThemeMode,
   saveThemeMode,
 } = require('../.expo/test-dist/services/themePreferenceService.js');
+const {
+  getSeenTutorials,
+  markTutorialSeen,
+  resetSeenTutorials,
+} = require('../.expo/test-dist/services/tutorialService.js');
 
 /**
  * Wraps Node's real embedded SQLite engine (node:sqlite) into the exact
@@ -920,6 +927,62 @@ describe('TindaApp Offline SQLite Foundation', () => {
       for (const row of integrity) {
         assert.equal(row.drift, 0, `Drift detected for ${row.product_name}`);
       }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('initializes with a clean empty database, clears all store data safely, and persists per-screen tutorial state', async () => {
+    const db = createInMemorySqliteAdapter();
+    try {
+      // Verify startup entry point does not auto-seed demo data
+      const dbIndexSrc = fs.readFileSync(
+        new URL('../src/db/index.ts', import.meta.url),
+        'utf8'
+      );
+      assert.equal(/await\s+seedInitialProducts\s*\(/.test(dbIndexSrc), false);
+
+      const schemaVersion = await runMigrations(db);
+      assert.equal(schemaVersion, 2);
+      assert.equal((await listProducts(db)).length, 0);
+      assert.equal((await listRecentSales(db, 10)).length, 0);
+      assert.equal((await listStockMovements(db, 10)).length, 0);
+      assert.equal((await listCachedRestockSuggestions(db)).length, 0);
+
+      // Save user prefs + mark tutorials seen
+      await saveThemeMode(db, 'light');
+      await markTutorialSeen(db, 'pos');
+      const seenAfterPos = await markTutorialSeen(db, 'inventory');
+      assert.equal(seenAfterPos.pos, true);
+      assert.equal(seenAfterPos.inventory, true);
+      assert.equal(seenAfterPos.settings, undefined);
+
+      // Opt-in demo load + sale, then Clear All Data
+      await seedInitialProducts(db);
+      await recordSale(db, {
+        items: [{ productId: 'prod-001', quantity: 2 }],
+        cashReceived: 50,
+      });
+      await refreshDemandForecasts(db);
+
+      await clearAllStoreData(db);
+
+      assert.equal((await listProducts(db)).length, 0);
+      assert.equal((await listRecentSales(db, 10)).length, 0);
+      assert.equal((await listStockMovements(db, 10)).length, 0);
+      assert.equal((await listCachedRestockSuggestions(db)).length, 0);
+      assert.equal(await getPendingOutboxCount(db), 0);
+
+      // Theme & tutorial prefs remain preserved after Clear All Data
+      assert.equal(await getSavedThemeMode(db), 'light');
+      const seenStill = await getSeenTutorials(db);
+      assert.equal(seenStill.pos, true);
+      assert.equal(seenStill.inventory, true);
+
+      // Resetting a single screen tutorial clears only that screen
+      const afterResetOne = await resetSeenTutorials(db, 'pos');
+      assert.equal(afterResetOne.pos, undefined);
+      assert.equal(afterResetOne.inventory, true);
     } finally {
       db.close();
     }

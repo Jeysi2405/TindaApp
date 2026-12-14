@@ -26,6 +26,7 @@ export {
   adjustProductStock,
   applyStockDelta,
   applyStockDeltaInTransaction,
+  clearAllStoreData,
   createProduct,
   deleteProduct,
   getProductByBarcode,
@@ -80,6 +81,13 @@ export {
   getSavedThemeMode,
   saveThemeMode,
 } from './themePreferenceService';
+export {
+  getSeenTutorials,
+  markTutorialSeen,
+  resetSeenTutorials,
+  type TutorialScreenKey,
+  type TutorialSeenMap,
+} from './tutorialService';
 export {
   APP_VERSION,
   DEFAULT_GITHUB_REPO,

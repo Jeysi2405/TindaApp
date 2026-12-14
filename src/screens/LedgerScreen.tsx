@@ -13,7 +13,9 @@ import {
   FadeSlideIn,
   FloatingToast,
   OfficialReceiptModal,
+  ScalePressable,
   SlidingSegmentedControl,
+  SpotlightTarget,
   triggerLayoutAnimation,
   type FloatingToastData,
   type OfficialReceiptData,
@@ -44,6 +46,8 @@ import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 export interface LedgerScreenProps {
   refreshSignal: number;
   onDataMutated?: () => void;
+  onGoToPos?: () => void;
+  onGoToStock?: () => void;
 }
 
 type LedgerSection = 'sales' | 'movements';
@@ -82,6 +86,8 @@ function RowDivider({
 export function LedgerScreen({
   refreshSignal,
   onDataMutated,
+  onGoToPos,
+  onGoToStock,
 }: LedgerScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
@@ -220,45 +226,50 @@ export function LedgerScreen({
     <View style={styles.container}>
       <View style={styles.topSection}>
         {/* Unified horizontal summary bar (Gestalt) */}
-        <View style={styles.summaryStrip}>
-          <View style={[styles.summarySegment, styles.summarySegmentWide]}>
-            <Text style={styles.summaryLabel}>TODAY</Text>
-            <Text
-              style={styles.summaryValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatPeso(summary.totalRevenue)}
-            </Text>
-            <Text style={styles.summarySub} numberOfLines={1}>
-              {summary.salesCount} {summary.salesCount === 1 ? 'sale' : 'sales'}{' '}
-              · {summary.totalUnitsSold} items
-            </Text>
-          </View>
+        <SpotlightTarget id="sales-summary">
+          <View style={styles.summaryStrip}>
+            <View style={[styles.summarySegment, styles.summarySegmentWide]}>
+              <Text style={styles.summaryLabel}>TODAY</Text>
+              <Text
+                style={styles.summaryValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatPeso(summary.totalRevenue)}
+              </Text>
+              <Text style={styles.summarySub} numberOfLines={1}>
+                {summary.salesCount}{' '}
+                {summary.salesCount === 1 ? 'sale' : 'sales'} ·{' '}
+                {summary.totalUnitsSold} items
+              </Text>
+            </View>
 
-          <View style={styles.summaryDivider} />
+            <View style={styles.summaryDivider} />
 
-          <View style={styles.summarySegment}>
-            <Text style={styles.summaryLabel}>PROFIT</Text>
-            <Text
-              style={[styles.summaryValue, styles.profitValue]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {formatPeso(summary.estimatedProfit)}
-            </Text>
-            <Text style={styles.summarySub} numberOfLines={1}>
-              Today
-            </Text>
+            <View style={styles.summarySegment}>
+              <Text style={styles.summaryLabel}>PROFIT</Text>
+              <Text
+                style={[styles.summaryValue, styles.profitValue]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatPeso(summary.estimatedProfit)}
+              </Text>
+              <Text style={styles.summarySub} numberOfLines={1}>
+                Today
+              </Text>
+            </View>
           </View>
-        </View>
+        </SpotlightTarget>
 
         {/* Smooth 60fps sliding segmented tab bar */}
-        <SlidingSegmentedControl
-          options={sectionOptions}
-          selectedKey={section}
-          onSelect={setSection}
-        />
+        <SpotlightTarget id="sales-tabs">
+          <SlidingSegmentedControl
+            options={sectionOptions}
+            selectedKey={section}
+            onSelect={setSection}
+          />
+        </SpotlightTarget>
       </View>
 
       <FadeSlideIn
@@ -288,7 +299,7 @@ export function LedgerScreen({
                   ? `${unitsLabel} · Cash · Change ${formatPeso(item.change_amount)}`
                   : `${unitsLabel} · Cash`;
 
-              return (
+              const rowView = (
                 <Pressable
                   style={({ pressed }) => [
                     styles.groupRow,
@@ -326,10 +337,36 @@ export function LedgerScreen({
                   </View>
                 </Pressable>
               );
+
+              return index === 0 ? (
+                <SpotlightTarget id="sales-first-row">{rowView}</SpotlightTarget>
+              ) : (
+                rowView
+              );
             }}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>No sales yet.</Text>
+                <Text style={styles.emptyTitle}>No sales yet.</Text>
+                <Text style={styles.emptyText}>
+                  Complete a sale in POS to see receipts here.
+                </Text>
+                {onGoToPos ? (
+                  <SpotlightTarget
+                    id="sales-empty-cta"
+                    style={styles.emptyCtaWrap}
+                  >
+                    <ScalePressable
+                      scaleTo={0.96}
+                      haptic="tap"
+                      contentStyle={styles.emptyCtaBtn}
+                      onPress={onGoToPos}
+                      accessibilityRole="button"
+                      accessibilityLabel="Go to POS"
+                    >
+                      <Text style={styles.emptyCtaText}>Go to POS</Text>
+                    </ScalePressable>
+                  </SpotlightTarget>
+                ) : null}
               </View>
             }
           />
@@ -380,7 +417,23 @@ export function LedgerScreen({
             }}
             ListEmptyComponent={
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>No history yet.</Text>
+                <Text style={styles.emptyTitle}>No history yet.</Text>
+                <Text style={styles.emptyText}>
+                  Stock changes and sales will appear here.
+                </Text>
+                {onGoToStock ? (
+                  <ScalePressable
+                    scaleTo={0.96}
+                    haptic="tap"
+                    style={styles.emptyCtaWrap}
+                    contentStyle={styles.emptyCtaBtn}
+                    onPress={onGoToStock}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go to Stock"
+                  >
+                    <Text style={styles.emptyCtaText}>Go to Stock</Text>
+                  </ScalePressable>
+                ) : null}
               </View>
             }
           />
@@ -584,13 +637,37 @@ function createStyles(theme: ThemeColors) {
     },
     emptyBox: {
       paddingVertical: 48,
+      paddingHorizontal: 24,
       alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      color: theme.textPrimary,
+      fontSize: 15,
+      fontFamily: FONTS.bold,
+      textAlign: 'center',
     },
     emptyText: {
       color: theme.textSecondary,
-      fontSize: 14,
-      fontFamily: FONTS.medium,
+      fontSize: 13.5,
+      fontFamily: FONTS.regular,
       textAlign: 'center',
+    },
+    emptyCtaWrap: {
+      marginTop: 10,
+    },
+    emptyCtaBtn: {
+      backgroundColor: theme.sheetAccent,
+      minHeight: 44,
+      paddingHorizontal: 22,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyCtaText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontFamily: FONTS.bold,
     },
   });
 }

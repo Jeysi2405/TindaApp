@@ -32,6 +32,7 @@ import {
   OfficialReceiptModal,
   ProductCard,
   ScalePressable,
+  SpotlightTarget,
   triggerLayoutAnimation,
   useReducedMotion,
   type FloatingToastData,
@@ -58,6 +59,8 @@ import { hapticError, hapticSelect, hapticSuccess } from '../utils/haptics';
 export interface PosScreenProps {
   refreshSignal: number;
   onDataMutated: () => void;
+  onGoToAddItem?: () => void;
+  onOpenGuide?: () => void;
 }
 
 const ALL_ITEMS_LABEL = 'All';
@@ -194,7 +197,12 @@ function CategoryDropdownMenuInner({
   );
 }
 
-export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
+export function PosScreen({
+  refreshSignal,
+  onDataMutated,
+  onGoToAddItem,
+  onOpenGuide,
+}: PosScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
   const reducedMotion = useReducedMotion();
@@ -516,38 +524,40 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
             </Text>
 
             <View style={styles.headerRightCluster}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.categoryTrigger,
-                  isFilteredCategory && styles.categoryTriggerActive,
-                  pressed && styles.categoryTriggerPressed,
-                ]}
-                onPress={() => {
-                  hapticSelect();
-                  setCategoryMenuOpen(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Filter category, currently ${selectedCategory}`}
-              >
-                <Text
-                  style={[
-                    styles.categoryTriggerText,
-                    isFilteredCategory && styles.categoryTriggerTextActive,
+              <SpotlightTarget id="pos-category">
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.categoryTrigger,
+                    isFilteredCategory && styles.categoryTriggerActive,
+                    pressed && styles.categoryTriggerPressed,
                   ]}
-                  numberOfLines={1}
+                  onPress={() => {
+                    hapticSelect();
+                    setCategoryMenuOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Filter category, currently ${selectedCategory}`}
                 >
-                  {selectedCategory}
-                </Text>
-                <MaterialCommunityIcons
-                  name={categoryMenuOpen ? 'chevron-up' : 'chevron-down'}
-                  size={17}
-                  color={
-                    isFilteredCategory
-                      ? theme.sheetAccent
-                      : theme.textSecondary
-                  }
-                />
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.categoryTriggerText,
+                      isFilteredCategory && styles.categoryTriggerTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {selectedCategory}
+                  </Text>
+                  <MaterialCommunityIcons
+                    name={categoryMenuOpen ? 'chevron-up' : 'chevron-down'}
+                    size={17}
+                    color={
+                      isFilteredCategory
+                        ? theme.sheetAccent
+                        : theme.textSecondary
+                    }
+                  />
+                </Pressable>
+              </SpotlightTarget>
             </View>
           </View>
         ) : (
@@ -599,28 +609,51 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
           </Animated.View>
         )}
 
-        {/* Single far-right 48dp button: morphs cleanly from Search -> Clear/Close (X) */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.farRightIconBtn,
-            pressed && styles.farRightIconBtnPressed,
-          ]}
-          onPress={handleSearchActionPress}
-          accessibilityRole="button"
-          accessibilityLabel={
-            !searchExpanded
-              ? 'Search items'
-              : search.length > 0
-                ? 'Clear search'
-                : 'Close search'
-          }
-        >
-          <MaterialCommunityIcons
-            name={searchExpanded ? 'close' : 'magnify'}
-            size={22}
-            color={searchExpanded ? theme.textPrimary : theme.textSecondary}
-          />
-        </Pressable>
+        {/* Right actions: Search / Clear (X) + subtle Guide (?) */}
+        <SpotlightTarget id="pos-search">
+          <Pressable
+            style={({ pressed }) => [
+              styles.farRightIconBtn,
+              pressed && styles.farRightIconBtnPressed,
+            ]}
+            onPress={handleSearchActionPress}
+            accessibilityRole="button"
+            accessibilityLabel={
+              !searchExpanded
+                ? 'Search items'
+                : search.length > 0
+                  ? 'Clear search'
+                  : 'Close search'
+            }
+          >
+            <MaterialCommunityIcons
+              name={searchExpanded ? 'close' : 'magnify'}
+              size={22}
+              color={searchExpanded ? theme.textPrimary : theme.textSecondary}
+            />
+          </Pressable>
+        </SpotlightTarget>
+
+        {!searchExpanded && onOpenGuide ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.helpIconBtn,
+              pressed && styles.farRightIconBtnPressed,
+            ]}
+            onPress={() => {
+              hapticSelect();
+              onOpenGuide();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="POS guide"
+          >
+            <MaterialCommunityIcons
+              name="help-circle-outline"
+              size={20}
+              color={theme.textSecondary}
+            />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* 2-Column Direct Tap-to-Add Product Grid */}
@@ -635,26 +668,56 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
           cartStats.count > 0 && styles.gridContentWithCart,
         ]}
         columnWrapperStyle={styles.gridRow}
-        renderItem={({ item }) => (
-          <ProductCard
-            product={item}
-            cartQuantity={cart[item.id] ?? 0}
-            onPress={handleAddToCart}
-          />
-        )}
+        renderItem={({ item, index }) =>
+          index === 0 ? (
+            <SpotlightTarget id="pos-first-card" style={styles.gridFirstSlot}>
+              <ProductCard
+                product={item}
+                cartQuantity={cart[item.id] ?? 0}
+                onPress={handleAddToCart}
+              />
+            </SpotlightTarget>
+          ) : (
+            <ProductCard
+              product={item}
+              cartQuantity={cart[item.id] ?? 0}
+              onPress={handleAddToCart}
+            />
+          )
+        }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No items found.</Text>
-            <Text style={styles.emptySubtitle}>
-              {search.length > 0
-                ? 'Try another search word.'
-                : 'Try another category.'}
+            <Text style={styles.emptyTitle}>
+              {Object.keys(allProductsMap).length === 0
+                ? 'No items yet.'
+                : 'No items found.'}
             </Text>
+            <Text style={styles.emptySubtitle}>
+              {Object.keys(allProductsMap).length === 0
+                ? 'Add your first item to start selling.'
+                : search.length > 0
+                  ? 'Try another search word.'
+                  : 'Try another category.'}
+            </Text>
+            {Object.keys(allProductsMap).length === 0 && onGoToAddItem ? (
+              <SpotlightTarget id="pos-empty-add" style={styles.emptyCtaWrap}>
+                <ScalePressable
+                  scaleTo={0.96}
+                  haptic="tap"
+                  contentStyle={styles.emptyCtaBtn}
+                  onPress={onGoToAddItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add Item"
+                >
+                  <Text style={styles.emptyCtaText}>+ Add Item</Text>
+                </ScalePressable>
+              </SpotlightTarget>
+            ) : null}
           </View>
         }
       />
 
-      {/* Sticky Bottom Cart Summary Bar anchored 12dp above the raised floating dock */}
+      {/* Sticky Bottom Cart Summary Bar anchored 12dp above the floating dock */}
       <Animated.View
         pointerEvents={hasCartItems ? 'box-none' : 'none'}
         style={[
@@ -678,55 +741,59 @@ export function PosScreen({ refreshSignal, onDataMutated }: PosScreenProps) {
           },
         ]}
       >
-        <Pressable
-          style={styles.cartDock}
-          onPress={() => {
-            hapticSelect();
-            setCheckoutOpen(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Open cart with ${cartStats.count} items, total ${formatPeso(cartStats.total)}`}
-        >
-          <View style={styles.cartDockLeft}>
-            <AnimatedPop
-              triggerKey={cartStats.count}
-              peakScale={1.16}
-              style={styles.countBadge}
-            >
-              <Text style={styles.countBadgeText}>{cartStats.count}</Text>
-            </AnimatedPop>
-            <View style={styles.cartDockMeta}>
-              <Text style={styles.cartDockLabel} numberOfLines={1}>
-                Cart · {cartStats.count}{' '}
-                {cartStats.count === 1 ? 'item' : 'items'}
-              </Text>
-              <AnimatedCurrency
-                value={cartStats.total}
-                prefix="Total "
-                style={styles.cartDockSubtotal}
-                numberOfLines={1}
-              />
-            </View>
-          </View>
-
-          <AnimatedPop triggerKey={cartStats.total} peakScale={1.04}>
-            <ScalePressable
-              scaleTo={0.97}
-              haptic="medium"
-              contentStyle={styles.payBtn}
-              onPress={() => setCheckoutOpen(true)}
+        {hasCartItems ? (
+          <SpotlightTarget id="pos-cart-bar">
+            <Pressable
+              style={styles.cartDock}
+              onPress={() => {
+                hapticSelect();
+                setCheckoutOpen(true);
+              }}
               accessibilityRole="button"
-              accessibilityLabel={`Pay ${formatPeso(cartStats.total)}`}
+              accessibilityLabel={`Open cart with ${cartStats.count} items, total ${formatPeso(cartStats.total)}`}
             >
-              <AnimatedCurrency
-                value={cartStats.total}
-                prefix="Pay "
-                style={styles.payBtnText}
-                numberOfLines={1}
-              />
-            </ScalePressable>
-          </AnimatedPop>
-        </Pressable>
+              <View style={styles.cartDockLeft}>
+                <AnimatedPop
+                  triggerKey={cartStats.count}
+                  peakScale={1.16}
+                  style={styles.countBadge}
+                >
+                  <Text style={styles.countBadgeText}>{cartStats.count}</Text>
+                </AnimatedPop>
+                <View style={styles.cartDockMeta}>
+                  <Text style={styles.cartDockLabel} numberOfLines={1}>
+                    Cart · {cartStats.count}{' '}
+                    {cartStats.count === 1 ? 'item' : 'items'}
+                  </Text>
+                  <AnimatedCurrency
+                    value={cartStats.total}
+                    prefix="Total "
+                    style={styles.cartDockSubtotal}
+                    numberOfLines={1}
+                  />
+                </View>
+              </View>
+
+              <AnimatedPop triggerKey={cartStats.total} peakScale={1.04}>
+                <ScalePressable
+                  scaleTo={0.97}
+                  haptic="medium"
+                  contentStyle={styles.payBtn}
+                  onPress={() => setCheckoutOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pay ${formatPeso(cartStats.total)}`}
+                >
+                  <AnimatedCurrency
+                    value={cartStats.total}
+                    prefix="Pay "
+                    style={styles.payBtnText}
+                    numberOfLines={1}
+                  />
+                </ScalePressable>
+              </AnimatedPop>
+            </Pressable>
+          </SpotlightTarget>
+        ) : null}
       </Animated.View>
 
       <FloatingToast
@@ -880,6 +947,16 @@ function createStyles(theme: ThemeColors) {
     farRightIconBtnPressed: {
       backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
     },
+    helpIconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    gridFirstSlot: {
+      flex: 1,
+    },
     dropdownBackdrop: {
       flex: 1,
       backgroundColor: theme.isDark
@@ -959,6 +1036,23 @@ function createStyles(theme: ThemeColors) {
       fontSize: 13,
       fontFamily: FONTS.regular,
       color: theme.textSecondary,
+      textAlign: 'center',
+    },
+    emptyCtaWrap: {
+      marginTop: 10,
+    },
+    emptyCtaBtn: {
+      backgroundColor: theme.sheetAccent,
+      minHeight: 44,
+      paddingHorizontal: 22,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyCtaText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontFamily: FONTS.bold,
     },
     cartDockWrap: {
       position: 'absolute',

@@ -13,6 +13,7 @@ import {
   FloatingToast,
   ScalePressable,
   SlidingSegmentedControl,
+  SpotlightTarget,
   triggerLayoutAnimation,
   type FloatingToastData,
   type SegmentedOption,
@@ -43,6 +44,7 @@ export interface RestockScreenProps {
   manualRefreshNonce?: number;
   onRefreshingChange?: (refreshing: boolean) => void;
   onDataMutated: () => void;
+  onGoToAddItem?: () => void;
 }
 
 interface ToastState {
@@ -67,6 +69,7 @@ export function RestockScreen({
   manualRefreshNonce = 0,
   onRefreshingChange,
   onDataMutated,
+  onGoToAddItem,
 }: RestockScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
@@ -272,45 +275,49 @@ export function RestockScreen({
     <View style={styles.container}>
       <View style={styles.topSection}>
         {/* Unified horizontal summary bar (Gestalt) */}
-        <View style={styles.summaryStrip}>
-          <View style={styles.summarySegment}>
-            <Text style={styles.summaryLabel}>TO BUY</Text>
-            <AnimatedPop
-              triggerKey={stats.itemsNeedingRestock}
-              peakScale={1.1}
-            >
-              <Text style={styles.summaryValue}>
-                {stats.itemsNeedingRestock}{' '}
-                {stats.itemsNeedingRestock === 1 ? 'item' : 'items'}
-              </Text>
-            </AnimatedPop>
-          </View>
-
-          <View style={styles.summaryDivider} />
-
-          <View style={[styles.summarySegment, styles.summarySegmentWide]}>
-            <Text style={styles.summaryLabel}>TOTAL COST</Text>
-            <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.06}>
-              <Text
-                style={styles.summaryCostValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
+        <SpotlightTarget id="restock-summary">
+          <View style={styles.summaryStrip}>
+            <View style={styles.summarySegment}>
+              <Text style={styles.summaryLabel}>TO BUY</Text>
+              <AnimatedPop
+                triggerKey={stats.itemsNeedingRestock}
+                peakScale={1.1}
               >
-                {formatPeso(stats.totalRestockCost)}
-              </Text>
-            </AnimatedPop>
+                <Text style={styles.summaryValue}>
+                  {stats.itemsNeedingRestock}{' '}
+                  {stats.itemsNeedingRestock === 1 ? 'item' : 'items'}
+                </Text>
+              </AnimatedPop>
+            </View>
+
+            <View style={styles.summaryDivider} />
+
+            <View style={[styles.summarySegment, styles.summarySegmentWide]}>
+              <Text style={styles.summaryLabel}>TOTAL COST</Text>
+              <AnimatedPop triggerKey={stats.totalRestockCost} peakScale={1.06}>
+                <Text
+                  style={styles.summaryCostValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {formatPeso(stats.totalRestockCost)}
+                </Text>
+              </AnimatedPop>
+            </View>
           </View>
-        </View>
+        </SpotlightTarget>
 
         {/* Smooth 60fps sliding 2-option segmented control */}
-        <SlidingSegmentedControl
-          options={tabOptions}
-          selectedKey={showAll ? 'all' : 'buy'}
-          onSelect={(key) => {
-            triggerLayoutAnimation(170);
-            setShowAll(key === 'all');
-          }}
-        />
+        <SpotlightTarget id="restock-tabs">
+          <SlidingSegmentedControl
+            options={tabOptions}
+            selectedKey={showAll ? 'all' : 'buy'}
+            onSelect={(key) => {
+              triggerLayoutAnimation(170);
+              setShowAll(key === 'all');
+            }}
+          />
+        </SpotlightTarget>
       </View>
 
       <FlatList
@@ -329,7 +336,7 @@ export function RestockScreen({
             progressBackgroundColor={theme.surface}
           />
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const isRestocking = restockingId === item.product_id;
           const roundedNeed = Math.round(item.predicted_7d_demand);
           const roundedDaily = Math.round(item.avg_daily_7d);
@@ -383,27 +390,53 @@ export function RestockScreen({
                     </Text>
                   </View>
 
-                  <ScalePressable
-                    scaleTo={0.96}
-                    haptic="medium"
-                    contentStyle={[
-                      styles.restockPill,
-                      isUrgent
-                        ? styles.restockPillUrgent
-                        : styles.restockPillStandard,
-                      isRestocking && styles.restockPillDisabled,
-                    ]}
-                    disabled={isRestocking}
-                    onPress={() => {
-                      handleMarkAsRestocked(item).catch(() => {});
-                    }}
-                  >
-                    {isRestocking ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.restockPillText}>Restock</Text>
-                    )}
-                  </ScalePressable>
+                  {index === 0 ? (
+                    <SpotlightTarget id="restock-action">
+                      <ScalePressable
+                        scaleTo={0.96}
+                        haptic="medium"
+                        contentStyle={[
+                          styles.restockPill,
+                          isUrgent
+                            ? styles.restockPillUrgent
+                            : styles.restockPillStandard,
+                          isRestocking && styles.restockPillDisabled,
+                        ]}
+                        disabled={isRestocking}
+                        onPress={() => {
+                          handleMarkAsRestocked(item).catch(() => {});
+                        }}
+                      >
+                        {isRestocking ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.restockPillText}>Restock</Text>
+                        )}
+                      </ScalePressable>
+                    </SpotlightTarget>
+                  ) : (
+                    <ScalePressable
+                      scaleTo={0.96}
+                      haptic="medium"
+                      contentStyle={[
+                        styles.restockPill,
+                        isUrgent
+                          ? styles.restockPillUrgent
+                          : styles.restockPillStandard,
+                        isRestocking && styles.restockPillDisabled,
+                      ]}
+                      disabled={isRestocking}
+                      onPress={() => {
+                        handleMarkAsRestocked(item).catch(() => {});
+                      }}
+                    >
+                      {isRestocking ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.restockPillText}>Restock</Text>
+                      )}
+                    </ScalePressable>
+                  )}
                 </View>
               ) : (
                 <Text style={styles.stockedNote}>
@@ -415,8 +448,31 @@ export function RestockScreen({
         }}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>All stocked up.</Text>
-            <Text style={styles.emptyText}>Nothing to buy right now.</Text>
+            <Text style={styles.emptyTitle}>
+              {suggestions.length === 0 ? 'No items yet.' : 'All stocked up.'}
+            </Text>
+            <Text style={styles.emptyText}>
+              {suggestions.length === 0
+                ? 'Add items in Stock to see restock tips.'
+                : 'Nothing to buy right now.'}
+            </Text>
+            {suggestions.length === 0 && onGoToAddItem ? (
+              <SpotlightTarget
+                id="restock-empty-add"
+                style={styles.emptyCtaWrap}
+              >
+                <ScalePressable
+                  scaleTo={0.96}
+                  haptic="tap"
+                  contentStyle={styles.emptyCtaBtn}
+                  onPress={onGoToAddItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add Item"
+                >
+                  <Text style={styles.emptyCtaText}>+ Add Item</Text>
+                </ScalePressable>
+              </SpotlightTarget>
+            ) : null}
           </View>
         }
       />
@@ -636,6 +692,22 @@ function createStyles(theme: ThemeColors) {
     fontFamily: FONTS.regular,
     color: theme.textSecondary,
     textAlign: 'center',
+  },
+  emptyCtaWrap: {
+    marginTop: 10,
+  },
+  emptyCtaBtn: {
+    backgroundColor: theme.sheetAccent,
+    minHeight: 44,
+    paddingHorizontal: 22,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCtaText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontFamily: FONTS.bold,
   },
   toastWrap: {
     position: 'absolute',

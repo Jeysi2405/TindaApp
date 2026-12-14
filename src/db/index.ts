@@ -1,6 +1,5 @@
 import type { TransactionalDatabase } from './client';
 import { runMigrations } from './migrations';
-import { seedInitialProducts } from './seed';
 
 export {
   DATABASE_NAME,
@@ -34,12 +33,11 @@ export interface InitDatabaseResult {
 
 /**
  * Single entry point called on app startup (e.g. via SQLiteProvider's onInit).
- * Applies pragmas, migrates schema, and seeds the 15 sari-sari items on first run.
+ * Applies pragmas and migrates schema cleanly with an empty database (no auto-seeded demo data).
  */
 export async function initializeDatabase(
   db: TransactionalDatabase
 ): Promise<InitDatabaseResult> {
   const schemaVersion = await runMigrations(db);
-  const seededProducts = await seedInitialProducts(db);
-  return { schemaVersion, seededProducts };
+  return { schemaVersion, seededProducts: 0 };
 }

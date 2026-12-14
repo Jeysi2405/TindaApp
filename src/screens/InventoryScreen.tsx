@@ -24,6 +24,7 @@ import {
   BarcodeScannerModal,
   FloatingToast,
   ScalePressable,
+  SpotlightTarget,
   triggerLayoutAnimation,
   useReducedMotion,
   type EditProductPayload,
@@ -51,7 +52,9 @@ import { hapticSelect, hapticSuccess } from '../utils/haptics';
 export interface InventoryScreenProps {
   refreshSignal: number;
   initialLowStockOnly?: boolean;
+  openAddNonce?: number;
   onDataMutated: () => void;
+  onOpenGuide?: () => void;
 }
 
 const TRAILING_SPEC_RE =
@@ -87,7 +90,9 @@ function RowDivider({
 export function InventoryScreen({
   refreshSignal,
   initialLowStockOnly = false,
+  openAddNonce = 0,
   onDataMutated,
+  onOpenGuide,
 }: InventoryScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
@@ -106,6 +111,7 @@ export function InventoryScreen({
   const [toast, setToast] = useState<FloatingToastData | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAddNonceRef = useRef(openAddNonce);
   const searchInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(
     null
   );
@@ -132,6 +138,15 @@ export function InventoryScreen({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (openAddNonce > 0 && openAddNonce !== lastAddNonceRef.current) {
+      lastAddNonceRef.current = openAddNonce;
+      Keyboard.dismiss();
+      setEditingProduct(null);
+      setSheetOpen(true);
+    }
+  }, [openAddNonce]);
 
   useEffect(() => {
     const target = searchExpanded ? 1 : 0;
@@ -283,32 +298,57 @@ export function InventoryScreen({
             </Text>
 
             <View style={styles.headerRightCluster}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.searchIconBtn,
-                  pressed && styles.searchIconBtnPressed,
-                ]}
-                onPress={handleOpenSearch}
-                accessibilityRole="button"
-                accessibilityLabel="Search stock"
-              >
-                <MaterialCommunityIcons
-                  name="magnify"
-                  size={22}
-                  color={theme.textSecondary}
-                />
-              </Pressable>
+              <SpotlightTarget id="stock-search">
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.searchIconBtn,
+                    pressed && styles.searchIconBtnPressed,
+                  ]}
+                  onPress={handleOpenSearch}
+                  accessibilityRole="button"
+                  accessibilityLabel="Search stock"
+                >
+                  <MaterialCommunityIcons
+                    name="magnify"
+                    size={22}
+                    color={theme.textSecondary}
+                  />
+                </Pressable>
+              </SpotlightTarget>
 
-              <ScalePressable
-                scaleTo={0.96}
-                haptic="tap"
-                contentStyle={styles.addPillBtn}
-                onPress={handleOpenAdd}
-                accessibilityRole="button"
-                accessibilityLabel="Add item"
-              >
-                <Text style={styles.addPillText}>+ Add</Text>
-              </ScalePressable>
+              {onOpenGuide ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.helpIconBtn,
+                    pressed && styles.searchIconBtnPressed,
+                  ]}
+                  onPress={() => {
+                    hapticSelect();
+                    onOpenGuide();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Stock guide"
+                >
+                  <MaterialCommunityIcons
+                    name="help-circle-outline"
+                    size={20}
+                    color={theme.textSecondary}
+                  />
+                </Pressable>
+              ) : null}
+
+              <SpotlightTarget id="stock-add">
+                <ScalePressable
+                  scaleTo={0.96}
+                  haptic="tap"
+                  contentStyle={styles.addPillBtn}
+                  onPress={handleOpenAdd}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add item"
+                >
+                  <Text style={styles.addPillText}>+ Add</Text>
+                </ScalePressable>
+              </SpotlightTarget>
             </View>
           </View>
         ) : (
@@ -383,7 +423,8 @@ export function InventoryScreen({
 
       {/* Slim Compact Stock Summary Strip with inline tappable Low filter pill */}
       <View style={styles.summaryWrap}>
-        <View style={styles.summaryStrip}>
+        <SpotlightTarget id="stock-summary">
+          <View style={styles.summaryStrip}>
           <View style={styles.summaryTopRow}>
             <Text style={styles.summaryCount}>
               {skuHealth.total} {skuHealth.total === 1 ? 'item' : 'items'}
@@ -457,6 +498,7 @@ export function InventoryScreen({
             </Text>
           </View>
         </View>
+        </SpotlightTarget>
       </View>
 
       {/* Minimal Product Rows (tap any card once to open Edit Item) */}
@@ -475,7 +517,7 @@ export function InventoryScreen({
           const isLast = index === products.length - 1;
           const { title, spec } = splitNameAndSpec(item.name);
 
-          return (
+          const rowContent = (
             <Pressable
               style={({ pressed }) => [
                 styles.groupRow,
@@ -522,12 +564,40 @@ export function InventoryScreen({
               </View>
             </Pressable>
           );
+
+          return index === 0 ? (
+            <SpotlightTarget id="stock-first-card">{rowContent}</SpotlightTarget>
+          ) : (
+            rowContent
+          );
         }}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>
-              {lowStockOnly ? 'No low stock.' : 'No items found.'}
+            <Text style={styles.emptyTitle}>
+              {allProducts.length === 0
+                ? 'No items yet.'
+                : lowStockOnly
+                  ? 'No low stock.'
+                  : 'No items found.'}
             </Text>
+            {allProducts.length === 0 ? (
+              <>
+                <Text style={styles.emptyText}>
+                  Add your first product to start tracking stock.
+                </Text>
+                <ScalePressable
+                  scaleTo={0.96}
+                  haptic="tap"
+                  style={styles.emptyCtaWrap}
+                  contentStyle={styles.emptyCtaBtn}
+                  onPress={handleOpenAdd}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add Item"
+                >
+                  <Text style={styles.emptyCtaText}>+ Add Item</Text>
+                </ScalePressable>
+              </>
+            ) : null}
           </View>
         }
       />
@@ -605,6 +675,13 @@ function createStyles(theme: ThemeColors) {
     },
     searchIconBtnPressed: {
       backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
+    },
+    helpIconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     addPillBtn: {
       backgroundColor: theme.sheetAccent,
@@ -830,12 +907,35 @@ function createStyles(theme: ThemeColors) {
       paddingVertical: 48,
       paddingHorizontal: 24,
       alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      color: theme.textPrimary,
+      fontSize: 15,
+      fontFamily: FONTS.bold,
+      textAlign: 'center',
     },
     emptyText: {
       color: theme.textSecondary,
-      fontSize: 14,
-      fontFamily: FONTS.medium,
+      fontSize: 13.5,
+      fontFamily: FONTS.regular,
       textAlign: 'center',
+    },
+    emptyCtaWrap: {
+      marginTop: 10,
+    },
+    emptyCtaBtn: {
+      backgroundColor: theme.sheetAccent,
+      minHeight: 44,
+      paddingHorizontal: 22,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyCtaText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontFamily: FONTS.bold,
     },
   });
 }

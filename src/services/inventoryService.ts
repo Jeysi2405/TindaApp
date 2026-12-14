@@ -539,6 +539,29 @@ export async function deleteProduct(
   });
 }
 
+/**
+ * Permanently wipes all store catalog, sales, stock movement history, forecasts,
+ * outbox rows, and archived product IDs while respecting SQLite foreign keys
+ * (`PRAGMA foreign_keys = ON`) and keeping user preferences (Theme, Owner PIN,
+ * and tutorial completion state) intact.
+ */
+export async function clearAllStoreData(
+  db: TransactionalDatabase
+): Promise<void> {
+  await runWriteTransaction(db, async (txn) => {
+    await txn.runAsync('DELETE FROM sale_items');
+    await txn.runAsync('DELETE FROM sales');
+    await txn.runAsync('DELETE FROM stock_movements');
+    await txn.runAsync('DELETE FROM demand_forecasts');
+    await txn.runAsync('DELETE FROM products');
+    await txn.runAsync('DELETE FROM outbox_mutations');
+    await txn.runAsync(
+      'DELETE FROM app_settings WHERE key = ?',
+      ARCHIVED_PRODUCTS_SETTINGS_KEY
+    );
+  });
+}
+
 export async function listProducts(
   db: DatabaseExecutor,
   filter?: ProductQueryFilter

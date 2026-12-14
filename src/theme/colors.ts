@@ -260,5 +260,5 @@ export function getCategoryDotColor(category: string): string {
   return CATEGORY_DOT_PALETTE[hash % CATEGORY_DOT_PALETTE.length];
 }
 
-/** Bottom scroll clearance (138dp) so content scrolls cleanly behind the raised 68dp floating dock. */
-export const FLOATING_TAB_CLEARANCE = 138;
+/** Bottom scroll clearance (112dp) so content scrolls cleanly behind the lowered floating dock. */
+export const FLOATING_TAB_CLEARANCE = 112;

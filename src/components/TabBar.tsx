@@ -66,14 +66,14 @@ const TABS: readonly {
   },
 ];
 
-export const DOCK_HEIGHT = 68;
+export const DOCK_HEIGHT = 66;
 const DOCK_PADDING = 5;
 const DOCK_RADIUS = DOCK_HEIGHT / 2;
 const INNER_PILL_HEIGHT = DOCK_HEIGHT - DOCK_PADDING * 2 - 2; // accounts for 1px outer border top+bottom
 const INNER_PILL_RADIUS = INNER_PILL_HEIGHT / 2;
 const SYSTEM_GESTURE_BAR_INSET = Platform.OS === 'ios' ? 24 : 24;
-/** Raised cleanly above the system gesture bar (~24dp inset + 26dp air) so open content passes underneath. */
-export const DOCK_BOTTOM_OFFSET = SYSTEM_GESTURE_BAR_INSET + 26;
+/** Raised cleanly above the system gesture bar (~24dp inset + 11dp open space) so it floats low without touching the edge. */
+export const DOCK_BOTTOM_OFFSET = SYSTEM_GESTURE_BAR_INSET + 11;
 /** Top edge of the floating dock from the bottom of the viewport. */
 export const DOCK_TOP_EDGE = DOCK_BOTTOM_OFFSET + DOCK_HEIGHT;
 

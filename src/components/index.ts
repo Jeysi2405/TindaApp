@@ -60,6 +60,14 @@ export { PinSetupModal, type PinSetupModalProps } from './PinSetupModal';
 export { ProductCard, type ProductCardProps } from './ProductCard';
 export { QrPaymentModal, type QrPaymentModalProps } from './QrPaymentModal';
 export {
+  SCREEN_TUTORIAL_STEPS,
+  SpotlightProvider,
+  SpotlightTarget,
+  useSpotlight,
+  type SpotlightRect,
+  type SpotlightStepDef,
+} from './SpotlightTutorial';
+export {
   StockDeltaModal,
   type StockDeltaModalProps,
 } from './StockDeltaModal';

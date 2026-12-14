@@ -21,13 +21,17 @@ import {
   SheetDivider,
   SheetInfoRow,
   SlidingSegmentedControl,
+  SpotlightTarget,
   UpdateModal,
+  type AppTab,
   type FloatingToastData,
   type SegmentedOption,
 } from '../components';
+import { seedInitialProducts } from '../db';
 import {
   APP_VERSION,
   checkForAppUpdatesManual,
+  clearAllStoreData,
   disableOwnerPinLock,
   enableOwnerPinLock,
   generateStoreCsvSnapshot,
@@ -75,6 +79,7 @@ export interface SettingsScreenProps {
   onDataMutated: () => void;
   onLockConfigChanged: () => void;
   onLockNow?: () => void;
+  onReplayGuide?: (screen: AppTab) => void;
 }
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -138,6 +143,7 @@ export function SettingsScreen({
   onDataMutated,
   onLockConfigChanged,
   onLockNow,
+  onReplayGuide,
 }: SettingsScreenProps) {
   const db = useSQLiteContext();
   const { theme, mode, setThemeMode } = useAppTheme();
@@ -168,11 +174,14 @@ export function SettingsScreen({
   );
   const [backupSheetVisible, setBackupSheetVisible] = useState(false);
   const [appInfoVisible, setAppInfoVisible] = useState(false);
+  const [guideSheetVisible, setGuideSheetVisible] = useState(false);
   const [demoConfirmVisible, setDemoConfirmVisible] = useState(false);
+  const [clearConfirmVisible, setClearConfirmVisible] = useState(false);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [refreshingTips, setRefreshingTips] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [clearingData, setClearingData] = useState(false);
   const [exportingType, setExportingType] = useState<'db' | 'csv' | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [toast, setToast] = useState<FloatingToastData | null>(null);
@@ -389,7 +398,8 @@ export function SettingsScreen({
   const handleLoadSampleSales = useCallback(async () => {
     setLoadingSample(true);
     try {
-      const seeded = await seedDemoSalesHistory(db);
+      const seededItems = await seedInitialProducts(db);
+      const seededSales = await seedDemoSalesHistory(db);
       await refreshDemandForecasts(db, {
         backend: androidLiteRtBackend,
       });
@@ -398,9 +408,9 @@ export function SettingsScreen({
       setAppInfoVisible(false);
       hapticSuccess();
       showToast(
-        seeded.salesCreated > 0
-          ? 'Demo sales added'
-          : 'Demo sales already added'
+        seededItems > 0 || seededSales.salesCreated > 0
+          ? 'Demo data added'
+          : 'Demo data already loaded'
       );
     } catch (err) {
       hapticError();
@@ -411,6 +421,27 @@ export function SettingsScreen({
       );
     } finally {
       setLoadingSample(false);
+    }
+  }, [db, onDataMutated, showToast]);
+
+  const handleClearAllData = useCallback(async () => {
+    setClearingData(true);
+    try {
+      await clearAllStoreData(db);
+      onDataMutated();
+      setClearConfirmVisible(false);
+      setAppInfoVisible(false);
+      hapticSuccess();
+      showToast('All store data cleared');
+    } catch (err) {
+      hapticError();
+      setClearConfirmVisible(false);
+      showToast(
+        err instanceof Error ? err.message : 'Could not clear store data.',
+        'error'
+      );
+    } finally {
+      setClearingData(false);
     }
   }, [db, onDataMutated, showToast]);
 
@@ -427,60 +458,64 @@ export function SettingsScreen({
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>GENERAL</Text>
           <View style={styles.group}>
-            <View style={styles.themeRow}>
-              <View style={styles.themeRowLeft}>
-                <BareRowIcon
-                  name={mode === 'dark' ? 'weather-night' : 'weather-sunny'}
-                  color={mode === 'dark' ? theme.brandAmber : theme.accent}
-                  styles={styles}
-                />
-                <Text style={styles.rowTitle}>Theme</Text>
+            <SpotlightTarget id="settings-theme">
+              <View style={styles.themeRow}>
+                <View style={styles.themeRowLeft}>
+                  <BareRowIcon
+                    name={mode === 'dark' ? 'weather-night' : 'weather-sunny'}
+                    color={mode === 'dark' ? theme.brandAmber : theme.accent}
+                    styles={styles}
+                  />
+                  <Text style={styles.rowTitle}>Theme</Text>
+                </View>
+                <View style={styles.themeToggleWrap}>
+                  <SlidingSegmentedControl
+                    options={THEME_OPTIONS}
+                    selectedKey={mode}
+                    accentThumb
+                    onSelect={setThemeMode}
+                  />
+                </View>
               </View>
-              <View style={styles.themeToggleWrap}>
-                <SlidingSegmentedControl
-                  options={THEME_OPTIONS}
-                  selectedKey={mode}
-                  accentThumb
-                  onSelect={setThemeMode}
-                />
-              </View>
-            </View>
+            </SpotlightTarget>
 
             <View style={styles.divider} />
 
-            <Pressable
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              onPress={() => {
-                hapticSelect();
-                setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
-              }}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: lockStatus.enabled }}
-              accessibilityLabel="App Lock"
-            >
-              <BareRowIcon name="lock-outline" styles={styles} />
-              <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>App Lock</Text>
-              </View>
-              <Switch
-                value={lockStatus.enabled}
-                onValueChange={() => {
+            <SpotlightTarget id="settings-lock">
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                onPress={() => {
                   hapticSelect();
                   setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
                 }}
-                trackColor={{
-                  false: theme.borderStrong,
-                  true: theme.accentDeep,
-                }}
-                thumbColor={
-                  lockStatus.enabled
-                    ? theme.accentBright
-                    : theme.textSecondary
-                }
-                ios_backgroundColor={theme.borderStrong}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: lockStatus.enabled }}
                 accessibilityLabel="App Lock"
-              />
-            </Pressable>
+              >
+                <BareRowIcon name="lock-outline" styles={styles} />
+                <View style={styles.rowTextBlock}>
+                  <Text style={styles.rowTitle}>App Lock</Text>
+                </View>
+                <Switch
+                  value={lockStatus.enabled}
+                  onValueChange={() => {
+                    hapticSelect();
+                    setPinModalMode(lockStatus.enabled ? 'disable' : 'enable');
+                  }}
+                  trackColor={{
+                    false: theme.borderStrong,
+                    true: theme.accentDeep,
+                  }}
+                  thumbColor={
+                    lockStatus.enabled
+                      ? theme.accentBright
+                      : theme.textSecondary
+                  }
+                  ios_backgroundColor={theme.borderStrong}
+                  accessibilityLabel="App Lock"
+                />
+              </Pressable>
+            </SpotlightTarget>
 
             {showBiometricRow ? (
               <>
@@ -559,30 +594,32 @@ export function SettingsScreen({
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>DATA</Text>
           <View style={styles.group}>
-            <Pressable
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              onPress={() => {
-                hapticSelect();
-                setBackupError(null);
-                setBackupSheetVisible(true);
-              }}
-              accessibilityRole="button"
-            >
-              <BareRowIcon name="content-save-outline" styles={styles} />
-              <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Backup</Text>
-                <Text style={styles.rowSubtitle} numberOfLines={1}>
-                  {lastBackup
-                    ? `Saved ${formatShortDate(lastBackup.exportedAt)}`
-                    : 'Save to phone'}
-                </Text>
-              </View>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={20}
-                color={theme.textMuted}
-              />
-            </Pressable>
+            <SpotlightTarget id="settings-backup">
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                onPress={() => {
+                  hapticSelect();
+                  setBackupError(null);
+                  setBackupSheetVisible(true);
+                }}
+                accessibilityRole="button"
+              >
+                <BareRowIcon name="content-save-outline" styles={styles} />
+                <View style={styles.rowTextBlock}>
+                  <Text style={styles.rowTitle}>Backup</Text>
+                  <Text style={styles.rowSubtitle} numberOfLines={1}>
+                    {lastBackup
+                      ? `Saved ${formatShortDate(lastBackup.exportedAt)}`
+                      : 'Save to phone'}
+                  </Text>
+                </View>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={20}
+                  color={theme.textMuted}
+                />
+              </Pressable>
+            </SpotlightTarget>
 
             <View style={styles.divider} />
 
@@ -624,35 +661,37 @@ export function SettingsScreen({
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>APP</Text>
           <View style={styles.group}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.row,
-                pressed && !checkingUpdates && styles.rowPressed,
-              ]}
-              disabled={checkingUpdates}
-              onPress={() => {
-                hapticSelect();
-                handleManualUpdateCheck().catch(() => {});
-              }}
-              accessibilityRole="button"
-            >
-              <BareRowIcon name="download-circle-outline" styles={styles} />
-              <View style={styles.rowTextBlock}>
-                <Text style={styles.rowTitle}>Check Update</Text>
-              </View>
-              {checkingUpdates ? (
-                <PulsingRadarIcon size={20} />
-              ) : (
-                <View style={styles.rightAccessory}>
-                  <Text style={styles.rightValue}>v{APP_VERSION}</Text>
-                  <MaterialCommunityIcons
-                    name="chevron-right"
-                    size={20}
-                    color={theme.textMuted}
-                  />
+            <SpotlightTarget id="settings-update">
+              <Pressable
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && !checkingUpdates && styles.rowPressed,
+                ]}
+                disabled={checkingUpdates}
+                onPress={() => {
+                  hapticSelect();
+                  handleManualUpdateCheck().catch(() => {});
+                }}
+                accessibilityRole="button"
+              >
+                <BareRowIcon name="download-circle-outline" styles={styles} />
+                <View style={styles.rowTextBlock}>
+                  <Text style={styles.rowTitle}>Check Update</Text>
                 </View>
-              )}
-            </Pressable>
+                {checkingUpdates ? (
+                  <PulsingRadarIcon size={20} />
+                ) : (
+                  <View style={styles.rightAccessory}>
+                    <Text style={styles.rightValue}>v{APP_VERSION}</Text>
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={20}
+                      color={theme.textMuted}
+                    />
+                  </View>
+                )}
+              </Pressable>
+            </SpotlightTarget>
 
             {showUpdateStatus && lastUpdateCheck ? (
               <FadeSlideIn offsetY={-4} duration={160}>
@@ -678,6 +717,36 @@ export function SettingsScreen({
                   </Text>
                 </Pressable>
               </FadeSlideIn>
+            ) : null}
+
+            {onReplayGuide ? (
+              <>
+                <View style={styles.divider} />
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed && styles.rowPressed,
+                  ]}
+                  onPress={() => {
+                    hapticSelect();
+                    setGuideSheetVisible(true);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <BareRowIcon name="compass-outline" styles={styles} />
+                  <View style={styles.rowTextBlock}>
+                    <Text style={styles.rowTitle}>Screen Guide</Text>
+                    <Text style={styles.rowSubtitle} numberOfLines={1}>
+                      Replay interactive tutorials
+                    </Text>
+                  </View>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={20}
+                    color={theme.textMuted}
+                  />
+                </Pressable>
+              </>
             ) : null}
 
             <View style={styles.divider} />
@@ -774,6 +843,63 @@ export function SettingsScreen({
         ) : null}
       </BottomSheet>
 
+      {/* Screen Guide Replay Picker */}
+      <BottomSheet
+        visible={guideSheetVisible}
+        title="Screen Guide"
+        onClose={() => setGuideSheetVisible(false)}
+      >
+        {(
+          [
+            {
+              key: 'pos' as AppTab,
+              icon: 'storefront-outline' as IconName,
+              title: 'POS',
+              subtitle: 'Categories, search, cart & checkout',
+            },
+            {
+              key: 'inventory' as AppTab,
+              icon: 'cube-outline' as IconName,
+              title: 'Stock',
+              subtitle: 'Add items, stock health & quick edit',
+            },
+            {
+              key: 'restock' as AppTab,
+              icon: 'package-variant-plus' as IconName,
+              title: 'Restock',
+              subtitle: 'Urgent alerts, refresh & restock',
+            },
+            {
+              key: 'ledger' as AppTab,
+              icon: 'receipt-text-outline' as IconName,
+              title: 'Sales',
+              subtitle: 'Daily profit, receipts & history',
+            },
+            {
+              key: 'settings' as AppTab,
+              icon: 'cog-outline' as IconName,
+              title: 'Settings',
+              subtitle: 'Theme, PIN lock, backup & updates',
+            },
+          ] as const
+        ).map((item, idx) => (
+          <React.Fragment key={item.key}>
+            {idx > 0 ? <SheetDivider insetLeft={38} /> : null}
+            <SheetActionRow
+              icon={item.icon}
+              title={item.title}
+              subtitle={item.subtitle}
+              onPress={() => {
+                setGuideSheetVisible(false);
+                setTimeout(() => {
+                  onReplayGuide?.(item.key);
+                }, 220);
+              }}
+            />
+          </React.Fragment>
+        ))}
+      </BottomSheet>
+
       {/* App Info & Diagnostics Bottom Sheet */}
       <BottomSheet
         visible={appInfoVisible}
@@ -798,12 +924,26 @@ export function SettingsScreen({
         <SheetActionRow
           icon="database-plus-outline"
           iconColor={theme.sheetAccent}
-          title="Load Demo Sales"
-          subtitle="Add 21 days of sample data"
+          title="Load Demo Data"
+          subtitle="Add 15 sample items & 21 days of sales"
           loading={loadingSample}
+          disabled={clearingData}
           onPress={() => {
             setAppInfoVisible(false);
             setDemoConfirmVisible(true);
+          }}
+        />
+        <SheetDivider insetLeft={38} />
+        <SheetActionRow
+          icon="delete-sweep-outline"
+          title="Clear All Data"
+          subtitle="Erase all items, sales & stock history"
+          destructive
+          loading={clearingData}
+          disabled={loadingSample}
+          onPress={() => {
+            setAppInfoVisible(false);
+            setClearConfirmVisible(true);
           }}
         />
       </BottomSheet>
@@ -811,13 +951,27 @@ export function SettingsScreen({
       {/* Demo Data Confirmation Sheet */}
       <ConfirmSheet
         visible={demoConfirmVisible}
-        title="Load Demo Sales?"
-        message="Adds 21 days of sample sales to test restock lists."
-        confirmLabel="Add Demo Data"
+        title="Load Demo Data?"
+        message="Adds 15 sample store items and 21 days of demo sales to explore POS and Restock."
+        confirmLabel="Load Demo Data"
         loading={loadingSample}
         onCancel={() => setDemoConfirmVisible(false)}
         onConfirm={() => {
           handleLoadSampleSales().catch(() => {});
+        }}
+      />
+
+      {/* Clear All Data Confirmation Sheet */}
+      <ConfirmSheet
+        visible={clearConfirmVisible}
+        title="Clear All Data?"
+        message="Permanently deletes all items, sales, stock history, and restock tips. Your theme and app lock settings stay safe."
+        confirmLabel="Clear All Data"
+        destructive
+        loading={clearingData}
+        onCancel={() => setClearConfirmVisible(false)}
+        onConfirm={() => {
+          handleClearAllData().catch(() => {});
         }}
       />
     </View>
