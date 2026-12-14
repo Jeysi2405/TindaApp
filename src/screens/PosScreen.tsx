@@ -60,7 +60,6 @@ export interface PosScreenProps {
   refreshSignal: number;
   onDataMutated: () => void;
   onGoToAddItem?: () => void;
-  onOpenGuide?: () => void;
 }
 
 const ALL_ITEMS_LABEL = 'All';
@@ -201,7 +200,6 @@ export function PosScreen({
   refreshSignal,
   onDataMutated,
   onGoToAddItem,
-  onOpenGuide,
 }: PosScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
@@ -609,7 +607,7 @@ export function PosScreen({
           </Animated.View>
         )}
 
-        {/* Right actions: Search / Clear (X) + subtle Guide (?) */}
+        {/* Single far-right 48dp button: morphs cleanly from Search -> Clear/Close (X) */}
         <SpotlightTarget id="pos-search">
           <Pressable
             style={({ pressed }) => [
@@ -633,27 +631,6 @@ export function PosScreen({
             />
           </Pressable>
         </SpotlightTarget>
-
-        {!searchExpanded && onOpenGuide ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.helpIconBtn,
-              pressed && styles.farRightIconBtnPressed,
-            ]}
-            onPress={() => {
-              hapticSelect();
-              onOpenGuide();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="POS guide"
-          >
-            <MaterialCommunityIcons
-              name="help-circle-outline"
-              size={20}
-              color={theme.textSecondary}
-            />
-          </Pressable>
-        ) : null}
       </View>
 
       {/* 2-Column Direct Tap-to-Add Product Grid */}
@@ -946,13 +923,6 @@ function createStyles(theme: ThemeColors) {
     },
     farRightIconBtnPressed: {
       backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
-    },
-    helpIconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     gridFirstSlot: {
       flex: 1,

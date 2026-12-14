@@ -54,7 +54,6 @@ export interface InventoryScreenProps {
   initialLowStockOnly?: boolean;
   openAddNonce?: number;
   onDataMutated: () => void;
-  onOpenGuide?: () => void;
 }
 
 const TRAILING_SPEC_RE =
@@ -92,7 +91,6 @@ export function InventoryScreen({
   initialLowStockOnly = false,
   openAddNonce = 0,
   onDataMutated,
-  onOpenGuide,
 }: InventoryScreenProps) {
   const db = useSQLiteContext();
   const { theme } = useAppTheme();
@@ -315,27 +313,6 @@ export function InventoryScreen({
                   />
                 </Pressable>
               </SpotlightTarget>
-
-              {onOpenGuide ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.helpIconBtn,
-                    pressed && styles.searchIconBtnPressed,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    onOpenGuide();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Stock guide"
-                >
-                  <MaterialCommunityIcons
-                    name="help-circle-outline"
-                    size={20}
-                    color={theme.textSecondary}
-                  />
-                </Pressable>
-              ) : null}
 
               <SpotlightTarget id="stock-add">
                 <ScalePressable
@@ -675,13 +652,6 @@ function createStyles(theme: ThemeColors) {
     },
     searchIconBtnPressed: {
       backgroundColor: theme.isDark ? '#181818' : '#F1F5F9',
-    },
-    helpIconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     addPillBtn: {
       backgroundColor: theme.sheetAccent,

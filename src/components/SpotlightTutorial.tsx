@@ -492,9 +492,12 @@ export function SpotlightProvider({
         hapticSelect();
       }
 
+      // Immediately persist the seen flag before exit animation so rapid tab switches
+      // or app closes can never trigger the tutorial a second time.
+      current.onFinish?.(current.screen);
+
       const closeNow = () => {
         setSession(null);
-        current.onFinish?.(current.screen);
       };
 
       if (reducedMotion) {

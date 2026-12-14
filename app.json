@@ -2,7 +2,7 @@
   "expo": {
     "name": "TindaApp",
     "slug": "tindaapp",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 21,
+      "versionCode": 22,
       "userInterfaceStyle": "dark",
       "backgroundColor": "#000000",
       "adaptiveIcon": {

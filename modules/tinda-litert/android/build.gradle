@@ -4,13 +4,13 @@ plugins {
 }
 
 group = 'com.tindaapp.modules'
-version = '1.2.0'
+version = '1.2.1'
 
 android {
   namespace "expo.modules.tindalitert"
   defaultConfig {
-    versionCode 21
-    versionName "1.2.0"
+    versionCode 22
+    versionName "1.2.1"
   }
   androidResources {
     noCompress += "tflite"

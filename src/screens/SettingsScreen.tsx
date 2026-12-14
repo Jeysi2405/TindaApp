@@ -23,7 +23,6 @@ import {
   SlidingSegmentedControl,
   SpotlightTarget,
   UpdateModal,
-  type AppTab,
   type FloatingToastData,
   type SegmentedOption,
 } from '../components';
@@ -79,7 +78,6 @@ export interface SettingsScreenProps {
   onDataMutated: () => void;
   onLockConfigChanged: () => void;
   onLockNow?: () => void;
-  onReplayGuide?: (screen: AppTab) => void;
 }
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -143,7 +141,6 @@ export function SettingsScreen({
   onDataMutated,
   onLockConfigChanged,
   onLockNow,
-  onReplayGuide,
 }: SettingsScreenProps) {
   const db = useSQLiteContext();
   const { theme, mode, setThemeMode } = useAppTheme();
@@ -174,7 +171,6 @@ export function SettingsScreen({
   );
   const [backupSheetVisible, setBackupSheetVisible] = useState(false);
   const [appInfoVisible, setAppInfoVisible] = useState(false);
-  const [guideSheetVisible, setGuideSheetVisible] = useState(false);
   const [demoConfirmVisible, setDemoConfirmVisible] = useState(false);
   const [clearConfirmVisible, setClearConfirmVisible] = useState(false);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
@@ -719,36 +715,6 @@ export function SettingsScreen({
               </FadeSlideIn>
             ) : null}
 
-            {onReplayGuide ? (
-              <>
-                <View style={styles.divider} />
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.row,
-                    pressed && styles.rowPressed,
-                  ]}
-                  onPress={() => {
-                    hapticSelect();
-                    setGuideSheetVisible(true);
-                  }}
-                  accessibilityRole="button"
-                >
-                  <BareRowIcon name="compass-outline" styles={styles} />
-                  <View style={styles.rowTextBlock}>
-                    <Text style={styles.rowTitle}>Screen Guide</Text>
-                    <Text style={styles.rowSubtitle} numberOfLines={1}>
-                      Replay interactive tutorials
-                    </Text>
-                  </View>
-                  <MaterialCommunityIcons
-                    name="chevron-right"
-                    size={20}
-                    color={theme.textMuted}
-                  />
-                </Pressable>
-              </>
-            ) : null}
-
             <View style={styles.divider} />
 
             <Pressable
@@ -841,63 +807,6 @@ export function SettingsScreen({
         {backupError ? (
           <Text style={styles.sheetErrorText}>{backupError}</Text>
         ) : null}
-      </BottomSheet>
-
-      {/* Screen Guide Replay Picker */}
-      <BottomSheet
-        visible={guideSheetVisible}
-        title="Screen Guide"
-        onClose={() => setGuideSheetVisible(false)}
-      >
-        {(
-          [
-            {
-              key: 'pos' as AppTab,
-              icon: 'storefront-outline' as IconName,
-              title: 'POS',
-              subtitle: 'Categories, search, cart & checkout',
-            },
-            {
-              key: 'inventory' as AppTab,
-              icon: 'cube-outline' as IconName,
-              title: 'Stock',
-              subtitle: 'Add items, stock health & quick edit',
-            },
-            {
-              key: 'restock' as AppTab,
-              icon: 'package-variant-plus' as IconName,
-              title: 'Restock',
-              subtitle: 'Urgent alerts, refresh & restock',
-            },
-            {
-              key: 'ledger' as AppTab,
-              icon: 'receipt-text-outline' as IconName,
-              title: 'Sales',
-              subtitle: 'Daily profit, receipts & history',
-            },
-            {
-              key: 'settings' as AppTab,
-              icon: 'cog-outline' as IconName,
-              title: 'Settings',
-              subtitle: 'Theme, PIN lock, backup & updates',
-            },
-          ] as const
-        ).map((item, idx) => (
-          <React.Fragment key={item.key}>
-            {idx > 0 ? <SheetDivider insetLeft={38} /> : null}
-            <SheetActionRow
-              icon={item.icon}
-              title={item.title}
-              subtitle={item.subtitle}
-              onPress={() => {
-                setGuideSheetVisible(false);
-                setTimeout(() => {
-                  onReplayGuide?.(item.key);
-                }, 220);
-              }}
-            />
-          </React.Fragment>
-        ))}
       </BottomSheet>
 
       {/* App Info & Diagnostics Bottom Sheet */}

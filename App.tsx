@@ -136,7 +136,7 @@ function TindaAppShell() {
   const [openAddItemNonce, setOpenAddItemNonce] = useState(0);
   const [seenTutorials, setSeenTutorials] = useState<TutorialSeenMap>({});
   const [tutorialsLoaded, setTutorialsLoaded] = useState(false);
-  const [pendingReplayTab, setPendingReplayTab] = useState<AppTab | null>(null);
+  const seenTutorialsRef = useRef<TutorialSeenMap>({});
 
   const [ownerLock, setOwnerLock] = useState<OwnerLockStatus>({
     enabled: false,
@@ -191,6 +191,7 @@ function TindaAppShell() {
     getSeenTutorials(db)
       .then((seen) => {
         if (!cancelled) {
+          seenTutorialsRef.current = seen;
           setSeenTutorials(seen);
           setTutorialsLoaded(true);
         }
@@ -273,24 +274,19 @@ function TindaAppShell() {
 
   const handleMarkTutorialSeen = useCallback(
     (screen: AppTab) => {
+      if (!seenTutorialsRef.current[screen]) {
+        const optimistic = { ...seenTutorialsRef.current, [screen]: true };
+        seenTutorialsRef.current = optimistic;
+        setSeenTutorials(optimistic);
+      }
       markTutorialSeen(db, screen)
-        .then((updated) => setSeenTutorials(updated))
+        .then((updated) => {
+          seenTutorialsRef.current = updated;
+          setSeenTutorials(updated);
+        })
         .catch(() => {});
     },
     [db]
-  );
-
-  const handleReplayGuide = useCallback(
-    (targetTab?: AppTab) => {
-      const resolvedTab = targetTab ?? activeTab;
-      if (resolvedTab === activeTab) {
-        startTutorial(resolvedTab, handleMarkTutorialSeen);
-      } else {
-        setPendingReplayTab(resolvedTab);
-        setActiveTab(resolvedTab);
-      }
-    },
-    [activeTab, handleMarkTutorialSeen, startTutorial]
   );
 
   const isLocked =
@@ -298,21 +294,15 @@ function TindaAppShell() {
     !ownerSessionUnlocked &&
     PROTECTED_TABS.has(activeTab);
 
-  // Auto-show each screen's interactive spotlight guide once on first visit (or on manual replay)
+  // Strictly one-time per screen: auto-show once on the user's first visit only
   useEffect(() => {
     if (!tutorialsLoaded || isLocked) return;
-    const isForcedReplay = pendingReplayTab === activeTab;
-    if (!isForcedReplay && seenTutorials[activeTab]) return;
+    if (seenTutorials[activeTab] || seenTutorialsRef.current[activeTab]) return;
 
-    const timer = setTimeout(
-      () => {
-        if (isForcedReplay) {
-          setPendingReplayTab(null);
-        }
-        startTutorial(activeTab, handleMarkTutorialSeen);
-      },
-      isForcedReplay ? 320 : 420
-    );
+    const timer = setTimeout(() => {
+      if (seenTutorialsRef.current[activeTab]) return;
+      startTutorial(activeTab, handleMarkTutorialSeen);
+    }, 420);
 
     return () => {
       clearTimeout(timer);
@@ -321,72 +311,43 @@ function TindaAppShell() {
     activeTab,
     handleMarkTutorialSeen,
     isLocked,
-    pendingReplayTab,
     seenTutorials,
     startTutorial,
     tutorialsLoaded,
   ]);
 
   const renderHeaderRightActions = () => {
-    if (isLocked) {
-      return null;
-    }
-
-    const helpBtn = (
-      <Pressable
-        style={({ pressed }) => [
-          styles.headerIconBtn,
-          pressed && styles.headerIconBtnPressed,
-        ]}
-        onPress={() => {
-          hapticSelect();
-          handleReplayGuide(activeTab);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${TAB_TITLES[activeTab]} guide`}
-      >
-        <MaterialCommunityIcons
-          name="help-circle-outline"
-          size={20}
-          color={theme.textSecondary}
-        />
-      </Pressable>
-    );
-
-    if (activeTab === 'restock') {
+    if (activeTab === 'restock' && !isLocked) {
       return (
-        <>
-          <SpotlightTarget id="restock-refresh">
-            <Pressable
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                pressed && styles.headerIconBtnPressed,
-              ]}
-              disabled={restockRefreshing}
-              onPress={() => {
-                hapticSelect();
-                setRestockRefreshNonce((n) => n + 1);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Refresh restock"
-            >
-              {restockRefreshing ? (
-                <ActivityIndicator size="small" color={theme.accentBright} />
-              ) : (
-                <MaterialCommunityIcons
-                  name="refresh"
-                  size={21}
-                  color={theme.textPrimary}
-                />
-              )}
-            </Pressable>
-          </SpotlightTarget>
-          {helpBtn}
-        </>
+        <SpotlightTarget id="restock-refresh">
+          <Pressable
+            style={({ pressed }) => [
+              styles.headerIconBtn,
+              pressed && styles.headerIconBtnPressed,
+            ]}
+            disabled={restockRefreshing}
+            onPress={() => {
+              hapticSelect();
+              setRestockRefreshNonce((n) => n + 1);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh restock"
+          >
+            {restockRefreshing ? (
+              <ActivityIndicator size="small" color={theme.accentBright} />
+            ) : (
+              <MaterialCommunityIcons
+                name="refresh"
+                size={21}
+                color={theme.textPrimary}
+              />
+            )}
+          </Pressable>
+        </SpotlightTarget>
       );
     }
 
-    return helpBtn;
+    return null;
   };
 
   return (
@@ -423,14 +384,12 @@ function TindaAppShell() {
             refreshSignal={refreshSignal}
             onDataMutated={handleDataMutated}
             onGoToAddItem={handleGoToAddItem}
-            onOpenGuide={() => handleReplayGuide('pos')}
           />
         ) : activeTab === 'inventory' ? (
           <InventoryScreen
             refreshSignal={refreshSignal}
             openAddNonce={openAddItemNonce}
             onDataMutated={handleDataMutated}
-            onOpenGuide={() => handleReplayGuide('inventory')}
           />
         ) : activeTab === 'restock' ? (
           <RestockScreen
@@ -453,7 +412,6 @@ function TindaAppShell() {
             onDataMutated={handleDataMutated}
             onLockConfigChanged={handleLockConfigChanged}
             onLockNow={handleLockNow}
-            onReplayGuide={handleReplayGuide}
           />
         )}
       </FadeSlideIn>
