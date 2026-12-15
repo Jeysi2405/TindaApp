@@ -16,11 +16,11 @@ module.exports = function withDarkModeAndroid(config) {
     let xml = cfg.modResults;
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'splashscreen_background',
-      value: '#121A26',
+      value: '#000000',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'iconBackground',
-      value: '#121A26',
+      value: '#000000',
     });
     xml = AndroidConfig.Colors.assignColorValue(xml, {
       name: 'colorPrimary',
