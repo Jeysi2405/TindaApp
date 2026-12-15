@@ -7,7 +7,7 @@ const {
 } = require('expo/config-plugins');
 
 /**
- * Forces TindaMind Dark Navy-Slate Mode across Android system chrome,
+ * Forces TindaPOS Dark Navy-Slate Mode across Android system chrome,
  * AppCompat night mode, splash screen colors, and status/navigation bars
  * regardless of OS settings.
  */

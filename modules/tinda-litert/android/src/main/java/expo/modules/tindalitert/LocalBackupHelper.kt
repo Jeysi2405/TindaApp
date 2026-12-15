@@ -15,14 +15,14 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Exports local TindaApp backups (WAL-checkpointed SQLite `.db` snapshots and
- * UTF-8 `.csv` reports) directly to Android's public `Downloads/TindaApp/`
+ * Exports local TindaPOS backups (WAL-checkpointed SQLite `.db` snapshots and
+ * UTF-8 `.csv` reports) directly to Android's public `Downloads/TindaPOS/`
  * folder using Scoped Storage (`MediaStore.Downloads`) on Android 10+.
  *
  * 100% offline — never transmits data off the device.
  */
 object LocalBackupHelper {
-  private const val DOWNLOAD_SUBFOLDER = "TindaApp"
+  private const val DOWNLOAD_SUBFOLDER = "TindaPOS"
 
   data class ExportResult(
     val fileName: String,
@@ -51,7 +51,7 @@ object LocalBackupHelper {
     }
 
     val stamp = fileTimestamp()
-    val fileName = "tindaapp_backup_$stamp.db"
+    val fileName = "tindapos_backup_$stamp.db"
     val bytes = writeStreamToDownloads(
       context = context,
       fileName = fileName,
@@ -79,7 +79,7 @@ object LocalBackupHelper {
     val cleanBase = requestedFileName
       .replace(Regex("[^A-Za-z0-9._-]"), "_")
       .trimStart('.')
-      .ifEmpty { "tindaapp_export_${fileTimestamp()}.csv" }
+      .ifEmpty { "tindapos_export_${fileTimestamp()}.csv" }
     val finalName = if (cleanBase.endsWith(".csv", ignoreCase = true)) {
       cleanBase
     } else {

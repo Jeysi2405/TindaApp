@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "TindaApp",
-    "slug": "tindaapp",
-    "version": "1.2.4",
+    "name": "TindaPOS",
+    "slug": "tindapos",
+    "version": "1.2.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.tindaapp.app",
-      "versionCode": 25,
+      "versionCode": 26,
       "userInterfaceStyle": "dark",
       "backgroundColor": "#000000",
       "adaptiveIcon": {
@@ -40,7 +40,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow TindaApp to use your camera to scan item barcodes.",
+          "cameraPermission": "Allow TindaPOS to use your camera to scan item barcodes.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -49,7 +49,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow TindaApp to unlock Settings and Sales with your face or fingerprint."
+          "faceIDPermission": "Allow TindaPOS to unlock Settings and Sales with your face or fingerprint."
         }
       ],
       "expo-font",
@@ -57,7 +57,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow TindaApp to pick your store payment QR image from your gallery."
+          "photosPermission": "Allow TindaPOS to pick your store payment QR image from your gallery."
         }
       ]
     ],

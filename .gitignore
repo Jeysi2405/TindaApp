@@ -41,6 +41,7 @@ local.properties
 *.sqlite
 *.sqlite3
 tindaapp_export_*.csv
+tindapos_export_*.csv
 
 # Debug logs & TypeScript build info
 npm-debug.*

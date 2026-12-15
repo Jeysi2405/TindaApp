@@ -14,7 +14,7 @@ export function parseStrictVersion(version) {
   const match = /^([0-9])\.([0-9])\.([0-9])$/.exec(String(version).trim());
   if (!match) {
     throw new Error(
-      `Invalid TindaApp version "${version}". Each segment X, Y, Z must be a single digit 0-9 (e.g. 1.0.1).`
+      `Invalid TindaPOS version "${version}". Each segment X, Y, Z must be a single digit 0-9 (e.g. 1.0.1).`
     );
   }
   return [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -40,12 +40,12 @@ export function computeNextStrictVersion(currentVersion) {
 
 export function formatReleaseTitle(version) {
   parseStrictVersion(version);
-  return `Tinda App v${version}`;
+  return `TindaPOS v${version}`;
 }
 
 export function formatApkFileName(version) {
   parseStrictVersion(version);
-  return `Tinda App v${version}.apk`;
+  return `TindaPOS v${version}.apk`;
 }
 
 export function parseGitHubOwnerRepo(remoteUrl) {
@@ -121,7 +121,7 @@ function runBump({ dryRun = false, checkOnly = false } = {}) {
   const releaseTitle = formatReleaseTitle(nextVersion);
   const apkFileName = formatApkFileName(nextVersion);
 
-  console.log(`Bumping TindaApp: v${currentVersion} (code ${currentCode}) -> v${nextVersion} (code ${nextCode})`);
+  console.log(`Bumping TindaPOS: v${currentVersion} (code ${currentCode}) -> v${nextVersion} (code ${nextCode})`);
   console.log(`Release title: ${releaseTitle}`);
   console.log(`Output APK:    ${apkFileName}`);
 

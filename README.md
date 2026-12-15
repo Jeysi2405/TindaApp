@@ -1,8 +1,8 @@
-# TindaApp
+# TindaPOS
 
 **Offline-first Android POS, commutative SQLite inventory ledger, and on-device LiteRT demand forecasting for solo sari-sari store owners.**
 
-TindaApp treats the embedded SQLite database on the owner's phone as the single source of truth so checkouts, restocks, and AI restock suggestions work with **0ms latency and zero internet connection**.
+TindaPOS treats the embedded SQLite database on the owner's phone as the single source of truth so checkouts, restocks, and AI restock suggestions work with **0ms latency and zero internet connection**.
 
 ---
 
@@ -30,16 +30,16 @@ TindaApp treats the embedded SQLite database on the owner's phone as the single 
   - Strictly parameterized SQLite queries throughout.
   - Zero automatic internet calls and zero store data sent to external servers (only an explicit, manual **"Check for App Updates"** button in Settings).
   - Optional local **Owner PIN (4–6 digits, salted 2,000-round SHA-256)** and **Android Biometrics** (`expo-local-authentication`) protecting Restock Analytics, Sales Ledger, and Owner Settings while keeping POS fast.
-  - **Export / Backup Database** to Android **`Downloads/TindaApp/`** (WAL-checkpointed `.db` snapshot and RFC-4180 `.csv` spreadsheet export via `MediaStore.Downloads`).
+  - **Export / Backup Database** to Android **`Downloads/TindaPOS/`** (WAL-checkpointed `.db` snapshot and RFC-4180 `.csv` spreadsheet export via `MediaStore.Downloads`).
 
 ---
 
 ## Download & Install the Android APK (No Play Store Needed)
 
-1. Open the **[GitHub Releases](../../releases)** page of this repository and download the latest `Tinda App v1.0.2.apk` onto your Android phone.
+1. Open the **[GitHub Releases](../../releases)** page of this repository and download the latest `TindaPOS v1.2.5.apk` onto your Android phone.
 2. Open your phone's **Files** / **Downloads** app and tap the downloaded `.apk` file.
 3. If prompted, tap **Settings** and allow **Install unknown apps** for your browser or file manager, then tap **Install**.
-4. Open **TindaApp** — the local SQLite database initializes and seeds 15 sample sari-sari items automatically with zero internet required.
+4. Open **TindaPOS** — the local SQLite database initializes and seeds 15 sample sari-sari items automatically with zero internet required.
 
 *(Optional: To install over USB from a computer with Android Platform Tools installed, run `adb install android/app/build/outputs/apk/release/app-release.apk`.)*
 
@@ -51,7 +51,7 @@ TindaApp treats the embedded SQLite database on the owner's phone as the single 
 TindaApp/
 ├── App.tsx                          # Root shell, SQLiteProvider, OwnerLockGate, 5-tab nav
 ├── app.json                         # Expo config (com.tindaapp.app, icons, splash, plugins)
-├── assets/                          # Branded TindaApp icons & splash screen assets
+├── assets/                          # Branded TindaPOS icons & splash screen assets
 ├── modules/
 │   └── tinda-litert/                # Local Expo native module (LiteRT, WorkManager, MediaStore backup)
 ├── src/

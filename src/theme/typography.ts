@@ -1,5 +1,5 @@
 /**
- * TindaApp Google Fonts (Sora) typography constants.
+ * TindaPOS Google Fonts (Sora) typography constants.
  * Always use explicit Sora weight families without numeric `fontWeight`
  * so Android never falls back to the system font.
  */

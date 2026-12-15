@@ -135,7 +135,7 @@ function createInMemorySqliteAdapter() {
   return adapter;
 }
 
-describe('TindaApp Offline SQLite Foundation', () => {
+describe('TindaPOS Offline SQLite Foundation', () => {
   it('creates all 5 normalized tables with exact required columns and foreign keys', async () => {
     const db = createInMemorySqliteAdapter();
     try {
@@ -645,30 +645,30 @@ describe('TindaApp Offline SQLite Foundation', () => {
             JSON.stringify([
               {
                 tag_name: 'v1.0.0',
-                name: 'Tinda App v1.0.0',
+                name: 'TindaPOS v1.0.0',
                 draft: false,
                 published_at: '2026-12-13T10:00:00Z',
                 assets: [
                   {
-                    name: 'Tinda.App.v1.0.0.apk',
+                    name: 'TindaPOS.v1.0.0.apk',
                     browser_download_url:
-                      'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.0/Tinda.App.v1.0.0.apk',
+                      'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.0/TindaPOS.v1.0.0.apk',
                     size: 115000000,
                   },
                 ],
               },
               {
                 tag_name: 'v1.0.1',
-                name: 'Tinda App v1.0.1',
+                name: 'TindaPOS v1.0.1',
                 body: 'Fast streaming updates & settings polish.',
                 draft: false,
                 prerelease: true,
                 published_at: '2026-12-13T15:00:00Z',
                 assets: [
                   {
-                    name: 'Tinda App v1.0.1.apk',
+                    name: 'TindaPOS v1.0.1.apk',
                     browser_download_url:
-                      'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.1/Tinda App v1.0.1.apk',
+                      'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.1/TindaPOS v1.0.1.apk',
                     size: 116000000,
                   },
                 ],
@@ -684,14 +684,14 @@ describe('TindaApp Offline SQLite Foundation', () => {
         'https://api.github.com/repos/Jeysi2405/TindaApp/releases?per_page=10'
       );
       assert.equal(seenHeaders[0].Accept, 'application/vnd.github+json');
-      assert.equal(seenHeaders[0]['User-Agent'], 'TindaApp');
+      assert.equal(seenHeaders[0]['User-Agent'], 'TindaPOS');
       assert.equal(fallbackRes.status, 'UPDATE_AVAILABLE');
       assert.equal(fallbackRes.latestVersion, '1.0.1');
-      assert.equal(fallbackRes.releaseTitle, 'Tinda App v1.0.1');
-      assert.equal(fallbackRes.apkFileName, 'Tinda App v1.0.1.apk');
+      assert.equal(fallbackRes.releaseTitle, 'TindaPOS v1.0.1');
+      assert.equal(fallbackRes.apkFileName, 'TindaPOS v1.0.1.apk');
       assert.equal(
         fallbackRes.apkDownloadUrl,
-        'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.1/Tinda%20App%20v1.0.1.apk'
+        'https://github.com/Jeysi2405/TindaApp/releases/download/v1.0.1/TindaPOS%20v1.0.1.apk'
       );
 
       // Private repo / no releases returns friendly message without raw HTTP 404
@@ -713,8 +713,8 @@ describe('TindaApp Offline SQLite Foundation', () => {
     assert.equal(computeNextStrictVersion('1.1.9'), '1.2.0');
     assert.equal(computeNextStrictVersion('1.9.9'), '2.0.0');
     assert.throws(() => parseStrictVersion('1.0.10'), /single digit 0-9/i);
-    assert.equal(formatReleaseTitle('1.0.1'), 'Tinda App v1.0.1');
-    assert.equal(formatApkFileName('1.0.1'), 'Tinda App v1.0.1.apk');
+    assert.equal(formatReleaseTitle('1.0.1'), 'TindaPOS v1.0.1');
+    assert.equal(formatApkFileName('1.0.1'), 'TindaPOS v1.0.1.apk');
     assert.equal(
       parseGitHubOwnerRepo('https://github.com/Jeysi2405/TindaApp.git'),
       'Jeysi2405/TindaApp'
@@ -841,7 +841,7 @@ describe('TindaApp Offline SQLite Foundation', () => {
       await recordLastBackupMetadata(db, {
         format: 'CSV',
         fileName: bundle.fileName,
-        locationLabel: `Downloads/TindaApp/${bundle.fileName}`,
+        locationLabel: `Downloads/TindaPOS/${bundle.fileName}`,
         bytesWritten: bundle.csvContent.length,
         exportedAt: '2026-12-13T14:30:00.000Z',
       });

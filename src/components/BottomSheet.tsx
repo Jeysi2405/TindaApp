@@ -46,7 +46,7 @@ const TOP_SAFE_INSET =
 const SAFE_BOTTOM_INSET = Platform.OS === 'ios' ? 30 : 24;
 
 /**
- * Unified native bottom sheet for all TindaApp modals & sheets.
+ * Unified native bottom sheet for all TindaPOS modals & sheets.
  *
  * - Strictly constrained below the Android/iOS status bar (never overlaps clock/status bar)
  * - Live keyboard height + viewport resize detection so inputs and sticky footer stay

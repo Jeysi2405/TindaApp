@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generates a spec-compliant TensorFlow Lite / LiteRT v3 FlatBuffer model
-(`demand_forecaster.tflite`) for TindaApp's 7-day demand forecasting.
+(`demand_forecaster.tflite`) for TindaPOS's 7-day demand forecasting.
 
 Model topology:
   - Input  tensor 0: "sales_features"      float32[1, 21]
@@ -284,7 +284,7 @@ def build_tflite_model() -> bytes:
 
     subgraphs_vec = b.create_offset_vector([subgraph0])
     description = b.create_string(
-        "TindaApp 7-Day Sari-Sari Demand Forecaster (LiteRT v3)"
+        "TindaPOS 7-Day Sari-Sari Demand Forecaster (LiteRT v3)"
     )
 
     # Root Model

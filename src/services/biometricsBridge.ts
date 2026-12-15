@@ -44,7 +44,7 @@ export async function getBiometricCapabilityAsync(): Promise<BiometricCapability
 }
 
 export async function promptBiometricUnlockAsync(
-  promptMessage = 'Unlock TindaApp Owner Controls'
+  promptMessage = 'Unlock TindaPOS Owner Controls'
 ): Promise<boolean> {
   try {
     const result = await LocalAuthentication.authenticateAsync({

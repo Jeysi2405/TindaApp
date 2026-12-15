@@ -5,7 +5,7 @@ import {
 } from '../db/client';
 import type { UpdateCheckResult } from '../types/models';
 
-export const APP_VERSION = '1.2.4';
+export const APP_VERSION = '1.2.5';
 
 /**
  * GitHub owner/repo derived from `git remote get-url origin`.
@@ -124,7 +124,7 @@ function findApkAsset(
       apkFileName = rawName;
     }
   } else {
-    apkFileName = `Tinda App v${resolvedVersion}.apk`;
+    apkFileName = `TindaPOS v${resolvedVersion}.apk`;
   }
 
   return {
@@ -220,7 +220,7 @@ export async function checkForAppUpdatesManual(
 
   const requestHeaders = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'TindaApp',
+    'User-Agent': 'TindaPOS',
   };
 
   const fetchWithTimeout = async (url: string): Promise<Response> => {
@@ -315,7 +315,7 @@ export async function checkForAppUpdatesManual(
       latestVersion
     );
     const releaseTitle =
-      selectedRelease.name?.trim() || `Tinda App v${latestVersion}`;
+      selectedRelease.name?.trim() || `TindaPOS v${latestVersion}`;
 
     result = isNewer
       ? {

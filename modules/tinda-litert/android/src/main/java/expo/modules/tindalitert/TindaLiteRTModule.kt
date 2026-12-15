@@ -15,7 +15,7 @@ import kotlin.math.max
 
 /**
  * Expo Native Module exposing on-device LiteRT demand forecasting and
- * Android WorkManager background scheduling to TindaApp's React Native layer.
+ * Android WorkManager background scheduling to TindaPOS's React Native layer.
  */
 class TindaLiteRTModule : Module() {
   private var demandModel: LiteRtDemandModel? = null

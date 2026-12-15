@@ -207,7 +207,7 @@ function UpdateModalSheet({
 
     const fileName =
       updateInfo.apkFileName ??
-      `Tinda App v${updateInfo.latestVersion ?? '1.0.1'}.apk`;
+      `TindaPOS v${updateInfo.latestVersion ?? '1.0.1'}.apk`;
 
     setPhase('downloading');
     setErrorMsg(null);
@@ -249,7 +249,7 @@ function UpdateModalSheet({
 
   const releaseTitle =
     updateInfo.releaseTitle ??
-    `Tinda App v${updateInfo.latestVersion ?? updateInfo.currentVersion}`;
+    `TindaPOS v${updateInfo.latestVersion ?? updateInfo.currentVersion}`;
   const pct =
     progress.progress >= 0
       ? Math.round(Math.min(1, progress.progress) * 100)
@@ -366,7 +366,7 @@ function UpdateModalSheet({
             <Text style={styles.statusTitle}>Ready to Install</Text>
             <Text style={styles.statusSub}>
               {needsInstallPerm
-                ? 'Allow installs for TindaApp in phone settings, then tap Install Now.'
+                ? 'Allow installs for TindaPOS in phone settings, then tap Install Now.'
                 : downloadedName ?? releaseTitle}
             </Text>
           </View>

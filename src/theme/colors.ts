@@ -226,7 +226,7 @@ export function getThemeColors(mode: ThemeMode): ThemeColors {
   return mode === 'light' ? LIGHT_THEME : PITCH_BLACK_THEME;
 }
 
-/** Deterministic category dot color for TindaMind POS product cards. */
+/** Deterministic category dot color for TindaPOS product cards. */
 const CATEGORY_DOT_PALETTE = [
   '#3B82F6', // blue
   '#F59E0B', // amber

@@ -732,7 +732,7 @@ export function PosScreen({
                   accessibilityLabel="Terms and Privacy Policy"
                 >
                   <Text style={styles.welcomeLegalText}>
-                    By using TindaApp, you agree to our{' '}
+                    By using TindaPOS, you agree to our{' '}
                     <Text style={styles.welcomeLegalLink}>
                       Terms & Privacy Policy
                     </Text>

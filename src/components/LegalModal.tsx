@@ -31,7 +31,7 @@ interface LegalSection {
 const TERMS_SECTIONS: readonly LegalSection[] = [
   {
     heading: 'Personal & Store Use License',
-    body: 'TindaApp is licensed for personal and sari-sari or small retail store use to help you track products, stock levels, and daily sales on your Android device.',
+    body: 'TindaPOS is licensed for personal and sari-sari or small retail store use to help you track products, stock levels, and daily sales on your Android device.',
   },
   {
     heading: 'Your Local Data & Backups',
@@ -39,7 +39,7 @@ const TERMS_SECTIONS: readonly LegalSection[] = [
   },
   {
     heading: 'Provided "As-Is"',
-    body: 'TindaApp is provided "as-is" without warranties of any kind. You are responsible for double-checking item prices, totals, change amounts, and store records. The developers are not liable for lost data, pricing mistakes, or business losses.',
+    body: 'TindaPOS is provided "as-is" without warranties of any kind. You are responsible for double-checking item prices, totals, change amounts, and store records. The developers are not liable for lost data, pricing mistakes, or business losses.',
   },
 ];
 
@@ -50,11 +50,11 @@ const PRIVACY_SECTIONS: readonly LegalSection[] = [
   },
   {
     heading: 'Zero Data Collection or Tracking',
-    body: 'TindaApp collects zero personal information, shows no ads, and runs no third-party analytics, crash trackers, or background telemetry.',
+    body: 'TindaPOS collects zero personal information, shows no ads, and runs no third-party analytics, crash trackers, or background telemetry.',
   },
   {
     heading: 'Manual Internet Use Only',
-    body: 'TindaApp only connects to the internet when you manually tap Check Update in Settings to look for a newer release on GitHub. Normal daily POS and inventory use works 100% offline.',
+    body: 'TindaPOS only connects to the internet when you manually tap Check Update in Settings to look for a newer release on GitHub. Normal daily POS and inventory use works 100% offline.',
   },
   {
     heading: 'Philippine Data Privacy Act (RA 10173)',
@@ -65,11 +65,11 @@ const PRIVACY_SECTIONS: readonly LegalSection[] = [
 const DISCLAIMER_SECTIONS: readonly LegalSection[] = [
   {
     heading: 'E-Wallet & QR Payments',
-    body: 'TindaApp only displays the payment QR image you upload. It does not process, hold, or verify GCash, Maya, or QRPh transfers. Always confirm that payment has arrived in your own e-wallet app before tapping Paid.',
+    body: 'TindaPOS only displays the payment QR image you upload. It does not process, hold, or verify GCash, Maya, or QRPh transfers. Always confirm that payment has arrived in your own e-wallet app before tapping Paid.',
   },
   {
     heading: 'Not a BIR-Accredited POS',
-    body: 'TindaApp is an internal store sales and inventory tracker. It is not a BIR-accredited Point-of-Sale system and does not issue official tax receipts or sales invoices.',
+    body: 'TindaPOS is an internal store sales and inventory tracker. It is not a BIR-accredited Point-of-Sale system and does not issue official tax receipts or sales invoices.',
   },
   {
     heading: 'Restock Suggestions',

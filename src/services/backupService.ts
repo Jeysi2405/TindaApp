@@ -74,7 +74,7 @@ export async function generateStoreCsvSnapshot(
 
   const lines: string[] = [];
 
-  lines.push('# TindaApp Offline Backup (CSV)');
+  lines.push('# TindaPOS Offline Backup (CSV)');
   lines.push(`# Exported At,${escapeCsvCell(now.toISOString())}`);
   lines.push('');
 
@@ -150,7 +150,7 @@ export async function generateStoreCsvSnapshot(
     .slice(0, 15);
 
   return {
-    fileName: `tindaapp_export_${stamp}.csv`,
+    fileName: `tindapos_export_${stamp}.csv`,
     csvContent: lines.join('\r\n') + '\r\n',
     productCount: products.length,
     saleCount: sales.length,

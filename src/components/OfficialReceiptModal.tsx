@@ -63,7 +63,7 @@ function buildPrintableReceiptText(receipt: OfficialReceiptData): string {
   const methodLabel = receipt.paymentMethod === 'QR_EWALLET' ? 'QR' : 'Cash';
 
   const lines = [
-    'TINDAAPP',
+    'TINDAPOS',
     'RECEIPT',
     '------------------------------',
     `ID:   ${txnId}`,

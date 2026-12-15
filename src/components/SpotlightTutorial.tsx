@@ -228,7 +228,7 @@ export const SCREEN_TUTORIAL_STEPS: Record<
       id: 'settings-update',
       targetId: 'settings-update',
       title: 'Check Update',
-      description: 'Check for the latest Tinda App version.',
+      description: 'Check for the latest TindaPOS version.',
       padding: 6,
       borderRadius: 14,
     },

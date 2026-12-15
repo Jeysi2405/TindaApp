@@ -1,10 +1,10 @@
-# TindaApp Permanent Versioning & Release Rules
+# TindaPOS Permanent Versioning & Release Rules
 
-Every version update and release in TindaApp MUST strictly follow these rules:
+Every version update and release in TindaPOS MUST strictly follow these rules:
 
 1. **Exact Naming Format**:
-   - Release title: `Tinda App vX.Y.Z` (for example: `Tinda App v1.0.1`)
-   - Output APK filename: `Tinda App vX.Y.Z.apk` (for example: `Tinda App v1.0.1.apk`)
+   - Release title: `TindaPOS vX.Y.Z` (for example: `TindaPOS v1.0.1`)
+   - Output APK filename: `TindaPOS vX.Y.Z.apk` (for example: `TindaPOS v1.0.1.apk`)
 
 2. **Strict Single-Digit Rollover Versioning (`X.Y.Z`)**:
    - Only increment the rightmost digit (`Z`) on each update.
@@ -19,4 +19,4 @@ Every version update and release in TindaApp MUST strictly follow these rules:
    - Never manually set multi-digit version segments (e.g., `1.0.10`).
 
 4. **Always Bump & Release After App Changes**:
-   - Whenever any change is made to the app, always bump the version with `npm run bump-version`, build the signed release APK as `Tinda App vX.Y.Z.apk`, commit and push to GitHub, and publish the GitHub Release titled `Tinda App vX.Y.Z` with `Tinda App vX.Y.Z.apk` attached.
+   - Whenever any change is made to the app, always bump the version with `npm run bump-version`, build the signed release APK as `TindaPOS vX.Y.Z.apk`, commit and push to GitHub, and publish the GitHub Release titled `TindaPOS vX.Y.Z` with `TindaPOS vX.Y.Z.apk` attached.

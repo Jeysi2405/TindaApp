@@ -15,7 +15,7 @@ PRAGMA busy_timeout = 5000;
 export const SCHEMA_VERSION = 2;
 
 /**
- * Normalized relational schema (Version 1) for TindaApp.
+ * Normalized relational schema (Version 1) for TindaPOS.
  * Inventory counts are mutated exclusively via commutative delta operations
  * (UPDATE products SET current_stock = current_stock + ?) paired with an
  * immutable stock_movements ledger row inside a single SQLite transaction.

@@ -166,7 +166,7 @@ object ApkUpdateManager {
         connectTimeout = CONNECT_TIMEOUT_MS
         readTimeout = READ_TIMEOUT_MS
         requestMethod = "GET"
-        setRequestProperty("User-Agent", "TindaApp")
+        setRequestProperty("User-Agent", "TindaPOS")
       }
       val code = conn.responseCode
       if (code in listOf(
@@ -195,7 +195,7 @@ object ApkUpdateManager {
       .replace(Regex("[\\\\/:*?\"<>|]"), "_")
       .trim()
       .trimStart('.')
-      .ifEmpty { "Tinda App Update.apk" }
+      .ifEmpty { "TindaPOS Update.apk" }
     return if (cleaned.endsWith(".apk", ignoreCase = true)) {
       cleaned
     } else {

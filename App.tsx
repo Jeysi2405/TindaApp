@@ -104,7 +104,7 @@ const TAB_TITLES: Record<AppTab, string> = {
   settings: 'Settings',
 };
 
-function TindaAppShell() {
+function TindaPOSShell() {
   const db = useSQLiteContext();
   const { theme, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
@@ -466,7 +466,7 @@ export default function App() {
       >
         <ThemeProvider>
           <SpotlightProvider>
-            <TindaAppShell />
+            <TindaPOSShell />
           </SpotlightProvider>
         </ThemeProvider>
       </SQLiteProvider>

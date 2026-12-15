@@ -824,7 +824,7 @@ export function SettingsScreen({
           accessibilityLabel="Terms and Privacy Policy"
         >
           <Text style={styles.legalFooterText}>
-            By using TindaApp, you agree to our{' '}
+            By using TindaPOS, you agree to our{' '}
             <Text style={styles.legalFooterLink}>Terms & Privacy Policy</Text>.
           </Text>
         </Pressable>
@@ -882,7 +882,7 @@ export function SettingsScreen({
         <Text style={styles.sheetStatusLine}>
           {lastBackup
             ? `Saved ${lastBackup.format === 'SQLITE_DB' ? '.db' : '.csv'} · ${formatBytes(lastBackup.bytesWritten)} · ${formatShortDate(lastBackup.exportedAt)}`
-            : 'Saves to Downloads/TindaApp'}
+            : 'Saves to Downloads/TindaPOS'}
         </Text>
 
         <SheetDivider />
